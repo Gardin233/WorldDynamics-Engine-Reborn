@@ -83,7 +83,7 @@ import org.bukkit.scheduler.BukkitRunnable;
  */
 public class WorldDynamicsEngine extends JavaPlugin {
     private static final String PLUGIN_BRAND_EN = "WorldDynamicsEngine:Reborn";
-    private static final String PLUGIN_BRAND_ZH = "万邦演变引擎:重生";
+    private static final String PLUGIN_BRAND_ZH = "万邦演进引擎:重生";
     private static final Pattern RELEASE_TAG_PATTERN = Pattern.compile("\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
     private static WorldDynamicsEngine instance;
 

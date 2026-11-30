@@ -4,7 +4,7 @@
 
 ## 项目来源
 
-万邦演变引擎：重生基于 [WorldDynamics-Engine v0.2.1 发布源码](https://github.com/stoleyourharvs/WorldDynamics-Engine/releases/tag/v0.2.1) 演进，主要面向 Paper 服务端。本地分支在该版本基础上继续扩展 Towny 国家治理、国家集团、主权帝国、战争与和约玩法。
+万邦演进引擎：重生基于 [WorldDynamics-Engine v0.2.1 发布源码](https://github.com/stoleyourharvs/WorldDynamics-Engine/releases/tag/v0.2.1) 演进，主要面向 Paper 服务端。本地分支在该版本基础上继续扩展 Towny 国家治理、国家集团、主权帝国、战争与和约玩法。
 
 ## 当前构建目标
 

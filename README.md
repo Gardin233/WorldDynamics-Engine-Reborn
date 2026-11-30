@@ -1,11 +1,10 @@
 # WorldDynamicsEngine:Reborn
 
-![icon](icon.png)
-<br />
+![icon](icon.png) <br />
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 ![GitHub stars](https://img.shields.io/github/stars/Gardin233/WorldDynamics-Engine-Reborn)
 
-**万邦演变引擎：重生（WDER）** 基于 [WorldDynamics-Engine v0.2.1 发布源码](https://github.com/stoleyourharvs/WorldDynamics-Engine/releases/tag/v0.2.1) 演进，主要面向 Paper 与 Towny 服务器。
+**万邦演进引擎：重生（WDER）** 基于 [WorldDynamics-Engine v0.2.1 发布源码](https://github.com/stoleyourharvs/WorldDynamics-Engine/releases/tag/v0.2.1) 演进，主要面向 Paper 与 Towny 服务器。
 
 WDER 为 Towny 城镇和国家增加治理、国家集团、主权帝国、外交、战争与战后条约规则。它不替代 Towny 的建镇、建国和领土保护。
 
