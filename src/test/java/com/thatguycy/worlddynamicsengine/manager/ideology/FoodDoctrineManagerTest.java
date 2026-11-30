@@ -1,5 +1,6 @@
 package com.thatguycy.worlddynamicsengine.manager.ideology;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -8,28 +9,46 @@ import org.junit.jupiter.api.Test;
 
 class FoodDoctrineManagerTest {
     @Test
-    void tierBonusIsAllowedWhenNoDietaryDoctrineApplies() {
+    void tierMoodChangeIsAllowedWhenNoDietaryDoctrineApplies() {
         FoodDoctrineManager.Assessment assessment = FoodDoctrineManager.evaluate(
                 FoodDoctrineManager.FoodCategory.MEAT, Map.of());
 
-        assertTrue(FoodDoctrineManager.shouldGrantTierMoodBonus(assessment));
+        assertTrue(FoodDoctrineManager.shouldApplyTierMoodChange(assessment));
     }
 
     @Test
-    void tierBonusIsAllowedForCompliantFood() {
+    void tierMoodChangeIsAllowedForCompliantFood() {
         FoodDoctrineManager.Assessment assessment = FoodDoctrineManager.evaluate(
                 FoodDoctrineManager.FoodCategory.MEAT,
                 Map.of("namespace:wder/meat_eating", "namespace:wder/meat_eating/anti_vegetarian_hate"));
 
-        assertTrue(FoodDoctrineManager.shouldGrantTierMoodBonus(assessment));
+        assertTrue(FoodDoctrineManager.shouldApplyTierMoodChange(assessment));
     }
 
     @Test
-    void tierBonusIsSuppressedForFoodThatViolatesDietaryDoctrine() {
+    void tierMoodChangeIsSuppressedForFoodThatViolatesDietaryDoctrine() {
         FoodDoctrineManager.Assessment assessment = FoodDoctrineManager.evaluate(
                 FoodDoctrineManager.FoodCategory.MEAT,
                 Map.of("namespace:wder/meat_eating", "namespace:wder/meat_eating/abhor_meat"));
 
-        assertFalse(FoodDoctrineManager.shouldGrantTierMoodBonus(assessment));
+        assertFalse(FoodDoctrineManager.shouldApplyTierMoodChange(assessment));
+    }
+
+    @Test
+    void disgustingFoodAppliesConfiguredMoodPenalty() {
+        assertEquals(-7, FoodDoctrineManager.tierMoodChange(
+                FoodDoctrineManager.FoodTier.DISGUSTING, 5, 10, 7));
+    }
+
+    @Test
+    void foodTierMoodChangesAreBoundedAndPositiveForFineAndLuxury() {
+        assertEquals(5, FoodDoctrineManager.tierMoodChange(
+                FoodDoctrineManager.FoodTier.FINE, 5, 10, 7));
+        assertEquals(10, FoodDoctrineManager.tierMoodChange(
+                FoodDoctrineManager.FoodTier.LUXURY, 5, 10, 7));
+        assertEquals(-100, FoodDoctrineManager.tierMoodChange(
+                FoodDoctrineManager.FoodTier.DISGUSTING, 5, 10, 500));
+        assertEquals(0, FoodDoctrineManager.tierMoodChange(
+                FoodDoctrineManager.FoodTier.DISGUSTING, 5, 10, -1));
     }
 }

@@ -58,8 +58,8 @@ mapping:
     "world_dynamics_engine:blood_meat": HUMAN_MEAT
 
 # 食物品质独立于上方食物类型；品质列表中的物品仍须先在 mapping 中定义食物类型。
-# 精致和奢侈各自带来一次临时心情加成；违背饮食戒律时不会获得品质加成。
-# 同一物品同时出现在多个等级时，以列表后加载的奢侈等级为准。
+# 精致和奢侈带来临时心情加成，恶心食物带来临时心情惩罚；违背饮食戒律时不会获得品质效果。
+# 同一物品同时出现在多个等级时，以列表后加载的等级为准（恶心食物最后加载）。
 quality:
   enabled: true
   durationMinutes: 30
@@ -72,4 +72,12 @@ quality:
     moodBonus: 10
     vanilla:
       - ENCHANTED_GOLDEN_APPLE
+    craftengine: []
+  disgusting:
+    moodPenalty: 5
+    vanilla:
+      - ROTTEN_FLESH
+      - POISONOUS_POTATO
+      - SPIDER_EYE
+      - PUFFERFISH
     craftengine: []

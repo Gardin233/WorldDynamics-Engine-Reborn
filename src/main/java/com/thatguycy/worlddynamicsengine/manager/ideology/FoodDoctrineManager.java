@@ -30,7 +30,7 @@ public final class FoodDoctrineManager {
      */
     public enum FoodCategory { VEGETARIAN, MEAT, HUMAN_MEAT, BLOOD }
     /** 独立于食物类型的品质等级；品质清单不会改变素食、肉食等分类。 */
-    public enum FoodTier { FINE, LUXURY }
+    public enum FoodTier { FINE, LUXURY, DISGUSTING }
     /** 保存饮食规则是否适用、心情增减值及所有违规项。 */
     public record Assessment(boolean applicable, int compliantCount, int compliantMoodWeight,
                              int violationMoodWeight, int compliantMoodChange, int violationMoodChange,
@@ -54,6 +54,7 @@ public final class FoodDoctrineManager {
     private boolean qualityEnabled;
     private int fineMoodBonus;
     private int luxuryMoodBonus;
+    private int disgustingMoodPenalty;
     private long qualityDurationMillis;
 
     public FoodDoctrineManager(WorldDynamicsEngine plugin) {
@@ -109,6 +110,7 @@ public final class FoodDoctrineManager {
         qualityEnabled = config.getBoolean("quality.enabled", true);
         fineMoodBonus = configuredMoodBonus(config.getInt("quality.fine.moodBonus", 5));
         luxuryMoodBonus = configuredMoodBonus(config.getInt("quality.luxury.moodBonus", 10));
+        disgustingMoodPenalty = configuredMoodBonus(config.getInt("quality.disgusting.moodPenalty", 5));
         long durationMinutes = Math.max(0L, Math.min(3650L * 24L * 60L,
                 config.getLong("quality.durationMinutes", 30L)));
         qualityDurationMillis = durationMinutes * 60_000L;
@@ -150,7 +152,10 @@ public final class FoodDoctrineManager {
                     "quality.fine.craftengine",
                     "quality.luxury.moodBonus",
                     "quality.luxury.vanilla",
-                    "quality.luxury.craftengine")) {
+                    "quality.luxury.craftengine",
+                    "quality.disgusting.moodPenalty",
+                    "quality.disgusting.vanilla",
+                    "quality.disgusting.craftengine")) {
                 if (!config.contains(path) && defaults.contains(path)) {
                     config.set(path, defaults.get(path));
                     changed = true;
@@ -225,16 +230,26 @@ public final class FoodDoctrineManager {
             }
         }
         if (qualityEnabled && tier != null && qualityDurationMillis > 0
-                && shouldGrantTierMoodBonus(assessment)) {
-            int bonus = tier == FoodTier.LUXURY ? luxuryMoodBonus : fineMoodBonus;
+                && shouldApplyTierMoodChange(assessment)) {
+            int moodChange = tierMoodChange(tier, fineMoodBonus, luxuryMoodBonus, disgustingMoodPenalty);
             String source = "food:" + tier.name().toLowerCase(Locale.ROOT);
             plugin.getMoodManager().applyTemporaryMoodChange(
-                    player.getUniqueId(), source, bonus, qualityDurationMillis);
+                    player.getUniqueId(), source, moodChange, qualityDurationMillis);
         }
     }
 
-    static boolean shouldGrantTierMoodBonus(Assessment assessment) {
+    static boolean shouldApplyTierMoodChange(Assessment assessment) {
         return assessment != null && assessment.violations().isEmpty();
+    }
+
+    static int tierMoodChange(FoodTier tier, int fineMoodBonus, int luxuryMoodBonus,
+                              int disgustingMoodPenalty) {
+        if (tier == null) return 0;
+        return switch (tier) {
+            case FINE -> Math.max(0, Math.min(100, fineMoodBonus));
+            case LUXURY -> Math.max(0, Math.min(100, luxuryMoodBonus));
+            case DISGUSTING -> -Math.max(0, Math.min(100, disgustingMoodPenalty));
+        };
     }
 
     public static Assessment evaluate(FoodCategory category, Map<String, String> attitudes) {
