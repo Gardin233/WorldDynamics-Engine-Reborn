@@ -40,8 +40,8 @@ final class NetherInvasionEvent implements AttackGameEvent {
     @Override
     public double minimumTownWealth() {
         double minimum = plugin.getEventManager().getConfig()
-                .getDouble("nether-invasion.minimum-town-wealth", 10000.0D);
-        return Double.isFinite(minimum) ? Math.max(0.0D, minimum) : 10000.0D;
+                .getDouble("nether-invasion.minimum-town-wealth", 1200.0D);
+        return Double.isFinite(minimum) ? Math.max(0.0D, minimum) : 1200.0D;
     }
 
     @Override
@@ -76,11 +76,13 @@ final class NetherInvasionEvent implements AttackGameEvent {
                 config.getInt("nether-invasion.reinforcement.maximum-active-mobs", 30));
         int blockProtectionRadius = Math.max(0,
                 config.getInt("nether-invasion.protection-radius", 5));
+        int durationMinutes = Math.max(1,
+                config.getInt("nether-invasion.duration-minutes", 60));
 
         portalSite.place();
         ActiveInvasion invasion = new ActiveInvasion(
                 context, portalSite, mobWeights, minimumMobRadius, maximumMobRadius,
-                mobAttempts, maximumActiveMobs, blockProtectionRadius);
+                mobAttempts, maximumActiveMobs, blockProtectionRadius, durationMinutes);
         int spawnedMobs = 0;
         for (int i = 0; i < initialMobCount; i++) {
             if (invasion.spawnMob(context.target())) {
@@ -94,10 +96,15 @@ final class NetherInvasionEvent implements AttackGameEvent {
 
         invasion.startReinforcements();
         invasion.startExpiration();
+        Location portalCenter = portalSite.center();
         context.target().sendMessage(plugin.getEventManager().message("nether-invasion", "started")
                 .replace("%town%", context.townName())
                 .replace("%count%", String.valueOf(spawnedMobs))
-                .replace("%points%", String.valueOf(context.strengthPoints())));
+                .replace("%points%", String.valueOf(context.strengthPoints()))
+                .replace("%world%", portalSite.world().getName())
+                .replace("%x%", String.valueOf(portalCenter.getBlockX()))
+                .replace("%y%", String.valueOf(portalCenter.getBlockY()))
+                .replace("%z%", String.valueOf(portalCenter.getBlockZ())));
         return invasion;
     }
 
@@ -139,9 +146,11 @@ final class NetherInvasionEvent implements AttackGameEvent {
         private final int mobAttempts;
         private final int maximumActiveMobs;
         private final int blockProtectionRadius;
+        private final int durationMinutes;
         private final RaidSuccessTracker successTracker = new RaidSuccessTracker();
         private final String ownerWorld;
         private final Random random = new Random();
+        private final RaidProgressBar progressBar;
         private BukkitTask reinforcementTask;
         private BukkitTask expirationTask;
         private org.bukkit.block.Block brokenFrameBlock;
@@ -153,7 +162,7 @@ final class NetherInvasionEvent implements AttackGameEvent {
         private ActiveInvasion(RandomEventContext context, NetherPortalSite portalSite,
                                Map<EntityType, Double> mobWeights, int minimumMobRadius,
                                int maximumMobRadius, int mobAttempts, int maximumActiveMobs,
-                               int blockProtectionRadius) {
+                               int blockProtectionRadius, int durationMinutes) {
             this.context = context;
             this.portalSite = portalSite;
             this.mobWeights = Map.copyOf(mobWeights);
@@ -162,10 +171,14 @@ final class NetherInvasionEvent implements AttackGameEvent {
             this.mobAttempts = mobAttempts;
             this.maximumActiveMobs = maximumActiveMobs;
             this.blockProtectionRadius = blockProtectionRadius;
+            this.durationMinutes = durationMinutes;
             this.currentTarget = context.target();
             this.ownerWorld = context.target().getWorld().getName();
             context.townPlayers().forEach(this::addParticipant);
             addParticipant(context.target());
+            this.progressBar = new RaidProgressBar(
+                    plugin, context.townName(), "下界入侵", durationMinutes,
+                    this::countActiveMobs, context.townPlayers());
         }
 
         @Override
@@ -249,6 +262,7 @@ final class NetherInvasionEvent implements AttackGameEvent {
         @Override
         public void updateTownPlayers(List<Player> onlinePlayers) {
             onlinePlayers.forEach(this::addParticipant);
+            progressBar.updatePlayers(onlinePlayers);
             List<Player> livingPlayers = onlinePlayers.stream()
                     .filter(player -> player.isOnline() && !player.isDead())
                     .toList();
@@ -281,11 +295,13 @@ final class NetherInvasionEvent implements AttackGameEvent {
                 expirationTask.cancel();
                 expirationTask = null;
             }
+            progressBar.close();
             removeInvasionMobs();
             portalSite.remove(brokenFrameBlock);
-            boolean raidSucceeded = successful && !portalBroken && successTracker.wasSuccessful();
+            boolean raidSucceeded = successful && !portalBroken
+                    && (successTracker.wasSuccessful() || expired);
             if (raidSucceeded) {
-                plugin.getEventManager().chargeSuccessfulRaidLoss(ownerId(), ownerWorld);
+                plugin.getEventManager().chargeSuccessfulRaidLoss(ownerId(), ownerWorld, townName());
             }
             Player owner = plugin.getServer().getPlayer(ownerId());
             if (owner == null) {
@@ -336,6 +352,7 @@ final class NetherInvasionEvent implements AttackGameEvent {
                 entity.remove();
                 return false;
             }
+            EventMobEffects.applyHighlight(mob);
             mob.setPersistent(true);
             mob.getPersistentDataContainer().set(
                     plugin.getEventManager().getNetherInvasionKey(),
@@ -357,12 +374,10 @@ final class NetherInvasionEvent implements AttackGameEvent {
         }
 
         private void startExpiration() {
-            int durationMinutes = Math.max(1,
-                    plugin.getEventManager().getConfig().getInt("nether-invasion.duration-minutes", 60));
             long timeoutTicks = durationMinutes * 1200L;
             expirationTask = plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
                 expired = true;
-                plugin.getEventManager().finishEvent(eventId(), false);
+                plugin.getEventManager().finishEvent(eventId(), true);
             }, timeoutTicks);
         }
 

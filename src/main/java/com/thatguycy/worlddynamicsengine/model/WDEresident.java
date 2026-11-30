@@ -276,6 +276,27 @@ public class WDEresident implements ConfigurationSerializable {
         return map;
     }
 
+    public WDEresident withoutBackgroundStageData() {
+        Map<String, Object> map = new HashMap<>(serialize());
+        for (String key : List.of(
+                "childhoodBackgroundId",
+                "adulthoodBackgroundId",
+                "childhoodBackgroundTitle",
+                "adulthoodBackgroundTitle",
+                "childhoodBackgroundStory",
+                "adulthoodBackgroundStory",
+                "childhoodBackgroundSkillPoints",
+                "adulthoodBackgroundSkillPoints",
+                "roleBackgroundId",
+                "roleBackgroundTitle",
+                "roleBackgroundStory",
+                "roleBackgroundSkillPoints",
+                "appliedBackgroundBonusIds")) {
+            map.remove(key);
+        }
+        return new WDEresident(map);
+    }
+
 
     // Getters and Setters
     public UUID getUserUUID() {

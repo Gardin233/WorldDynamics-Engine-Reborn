@@ -68,12 +68,12 @@ final class LegacyConfigMigration {
 
         if (ideologyConfig != null && hasLegacyIdeologyKeys) {
             migrateLegacyValue("religionEnabled", root, ideologyConfig);
-            migrateLegacyCharge(root, "religionCreationCost", "economy.charges.religionCreation", "15000.00", ideologyConfig);
-            migrateLegacyCharge(root, "religionPlayerConversionCost", "economy.charges.religionPlayerConversion", "3000.00", ideologyConfig);
-            migrateLegacyCharge(root, "religionTownConversionCost", "economy.charges.religionTownConversion", "12000.00", ideologyConfig);
-            migrateLegacyCharge(root, "religionNationConversionCost", "economy.charges.religionNationConversion", "30000.00", ideologyConfig);
-            migrateLegacyCharge(root, "religionForcedPlayerConversionCost", "economy.charges.religionForcedPlayerConversion", "5000.00", ideologyConfig);
-            migrateLegacyCharge(root, "religionForcedTownConversionCost", "economy.charges.religionForcedTownConversion", "20000.00", ideologyConfig);
+            migrateLegacyCharge(root, "religionCreationCost", "economy.charges.religionCreation", "1250.00", ideologyConfig);
+            migrateLegacyCharge(root, "religionPlayerConversionCost", "economy.charges.religionPlayerConversion", "750.00", ideologyConfig);
+            migrateLegacyCharge(root, "religionTownConversionCost", "economy.charges.religionTownConversion", "500.00", ideologyConfig);
+            migrateLegacyCharge(root, "religionNationConversionCost", "economy.charges.religionNationConversion", "750.00", ideologyConfig);
+            migrateLegacyCharge(root, "religionForcedPlayerConversionCost", "economy.charges.religionForcedPlayerConversion", "1250.00", ideologyConfig);
+            migrateLegacyCharge(root, "religionForcedTownConversionCost", "economy.charges.religionForcedTownConversion", "500.00", ideologyConfig);
 
             copySectionIfMissing(root, ideologyConfig, "economy.charges.religionCreation");
             copySectionIfMissing(root, ideologyConfig, "economy.charges.religionPlayerConversion");
@@ -100,11 +100,11 @@ final class LegacyConfigMigration {
         }
 
         if (root.getInt("config-version", 0) < 5 || hasLegacyEconomyCostKeys || !root.isConfigurationSection("economy")) {
-            migrateLegacyCharge(root, "diplomacyVisitCostNeutralNone", "economy.charges.diplomacyVisitNeutralNone", "1000.00");
-            migrateLegacyCharge(root, "diplomacyVisitCostFriendly", "economy.charges.diplomacyVisitFriendly", "750.00");
-            migrateLegacyCharge(root, "diplomacyFormCostTrade", "economy.charges.diplomacyFormTrade", "10000.00");
+            migrateLegacyCharge(root, "diplomacyVisitCostNeutralNone", "economy.charges.diplomacyVisitNeutralNone", "250.00");
+            migrateLegacyCharge(root, "diplomacyVisitCostFriendly", "economy.charges.diplomacyVisitFriendly", "187.50");
+            migrateLegacyCharge(root, "diplomacyFormCostTrade", "economy.charges.diplomacyFormTrade", "250.00");
             if (organizationConfig != null) {
-                migrateLegacyCharge(organizationConfig, "orgFormationCost", "economy.charges.orgFormation", "25000.00");
+                migrateLegacyCharge(organizationConfig, "orgFormationCost", "economy.charges.orgFormation", "6250.00");
             }
 
             if (!root.isString("economy.defaultCurrency")) {

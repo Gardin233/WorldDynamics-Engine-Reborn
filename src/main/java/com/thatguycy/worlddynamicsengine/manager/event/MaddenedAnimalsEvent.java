@@ -39,8 +39,8 @@ final class MaddenedAnimalsEvent implements AttackGameEvent {
     @Override
     public double minimumTownWealth() {
         double minimum = plugin.getEventManager().getConfig()
-                .getDouble("maddened-animals.minimum-town-wealth", 10000.0D);
-        return Double.isFinite(minimum) ? Math.max(0.0D, minimum) : 10000.0D;
+                .getDouble("maddened-animals.minimum-town-wealth", 1200.0D);
+        return Double.isFinite(minimum) ? Math.max(0.0D, minimum) : 1200.0D;
     }
 
     @Override
@@ -87,6 +87,7 @@ final class MaddenedAnimalsEvent implements AttackGameEvent {
                 entity.remove();
                 continue;
             }
+            EventMobEffects.applyHighlight(mob);
             if (mob instanceof Ageable ageable) {
                 ageable.setAdult();
             }

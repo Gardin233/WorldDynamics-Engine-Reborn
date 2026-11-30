@@ -3,6 +3,10 @@ package com.thatguycy.worlddynamicsengine.manager.ideology;
 import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import java.io.File;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -25,6 +29,8 @@ public final class FoodDoctrineManager {
      * 定义素食、肉食、人肉和血食四类映射标签；标签本身不会使物品变得可食用。
      */
     public enum FoodCategory { VEGETARIAN, MEAT, HUMAN_MEAT, BLOOD }
+    /** 独立于食物类型的品质等级；品质清单不会改变素食、肉食等分类。 */
+    public enum FoodTier { FINE, LUXURY }
     /** 保存饮食规则是否适用、心情增减值及所有违规项。 */
     public record Assessment(boolean applicable, int compliantCount, int compliantMoodWeight,
                              int violationMoodWeight, int compliantMoodChange, int violationMoodChange,
@@ -42,7 +48,13 @@ public final class FoodDoctrineManager {
     private final WorldDynamicsEngine plugin;
     private Map<Material, FoodCategory> vanilla = Map.of();
     private Map<String, FoodCategory> craftengine = Map.of();
+    private Map<Material, FoodTier> vanillaTiers = Map.of();
+    private Map<String, FoodTier> craftengineTiers = Map.of();
     private boolean enabled;
+    private boolean qualityEnabled;
+    private int fineMoodBonus;
+    private int luxuryMoodBonus;
+    private long qualityDurationMillis;
 
     public FoodDoctrineManager(WorldDynamicsEngine plugin) {
         this.plugin = plugin;
@@ -58,6 +70,7 @@ public final class FoodDoctrineManager {
             config.set("effects", null);
             changed = true;
         }
+        changed |= addMissingQualityDefaults(config);
         for (var entry : Map.<String, Object>of("enabled", true).entrySet()) {
             if (!config.contains(entry.getKey())) {
                 config.set(entry.getKey(), entry.getValue());
@@ -92,6 +105,66 @@ public final class FoodDoctrineManager {
         }
         vanilla = Collections.unmodifiableMap(loadedVanilla);
         craftengine = Collections.unmodifiableMap(loadedCe);
+
+        qualityEnabled = config.getBoolean("quality.enabled", true);
+        fineMoodBonus = configuredMoodBonus(config.getInt("quality.fine.moodBonus", 5));
+        luxuryMoodBonus = configuredMoodBonus(config.getInt("quality.luxury.moodBonus", 10));
+        long durationMinutes = Math.max(0L, Math.min(3650L * 24L * 60L,
+                config.getLong("quality.durationMinutes", 30L)));
+        qualityDurationMillis = durationMinutes * 60_000L;
+        Map<Material, FoodTier> loadedVanillaTiers = new EnumMap<>(Material.class);
+        Map<String, FoodTier> loadedCraftEngineTiers = new LinkedHashMap<>();
+        for (FoodTier tier : FoodTier.values()) {
+            String tierPath = "quality." + tier.name().toLowerCase(Locale.ROOT);
+            for (String materialName : config.getStringList(tierPath + ".vanilla")) {
+                Material material = Material.matchMaterial(materialName);
+                if (material == null || material.isAir()) {
+                    plugin.getLogger().warning("Invalid vanilla food tier mapping: " + materialName);
+                } else {
+                    loadedVanillaTiers.put(material, tier);
+                }
+            }
+            for (String itemId : config.getStringList(tierPath + ".craftengine")) {
+                if (itemId != null && !itemId.isBlank()) {
+                    loadedCraftEngineTiers.put(itemId, tier);
+                }
+            }
+        }
+        vanillaTiers = Collections.unmodifiableMap(loadedVanillaTiers);
+        craftengineTiers = Collections.unmodifiableMap(loadedCraftEngineTiers);
+    }
+
+    private boolean addMissingQualityDefaults(YamlConfiguration config) {
+        try (InputStream input = plugin.getResource("foods.yml")) {
+            if (input == null) {
+                return false;
+            }
+            YamlConfiguration defaults = YamlConfiguration.loadConfiguration(
+                    new InputStreamReader(input, StandardCharsets.UTF_8));
+            boolean changed = false;
+            for (String path : List.of(
+                    "quality.enabled",
+                    "quality.durationMinutes",
+                    "quality.fine.moodBonus",
+                    "quality.fine.vanilla",
+                    "quality.fine.craftengine",
+                    "quality.luxury.moodBonus",
+                    "quality.luxury.vanilla",
+                    "quality.luxury.craftengine")) {
+                if (!config.contains(path) && defaults.contains(path)) {
+                    config.set(path, defaults.get(path));
+                    changed = true;
+                }
+            }
+            return changed;
+        } catch (IOException exception) {
+            plugin.getLogger().warning("Failed to load food quality defaults: " + exception.getMessage());
+            return false;
+        }
+    }
+
+    private int configuredMoodBonus(int value) {
+        return Math.max(0, Math.min(100, value));
     }
 
     public FoodCategory classify(ItemStack item) {
@@ -101,37 +174,67 @@ public final class FoodDoctrineManager {
         return classifyId(item.getType(), id);
     }
 
+    public FoodTier classifyTier(ItemStack item) {
+        if (item == null || item.getType().isAir()) return null;
+        var ce = plugin.getCraftEngineIntegration();
+        String id = ce == null ? null : ce.getItemId(item);
+        return classifyTierId(item.getType(), id);
+    }
+
     // A recognized CE item must never inherit the classification of its vanilla base material.
     public FoodCategory classifyId(Material material, String ceId) {
         return ceId == null ? vanilla.get(material) : craftengine.get(ceId);
     }
 
+    // A recognized CE item must never inherit the tier of its vanilla base material.
+    public FoodTier classifyTierId(Material material, String ceId) {
+        return ceId == null ? vanillaTiers.get(material) : craftengineTiers.get(ceId);
+    }
+
     public void apply(Player player, FoodCategory category) {
-        if (!enabled || !plugin.religionEnabled || category == null || !player.isOnline() || player.isDead()) {
+        apply(player, category, null);
+    }
+
+    public void apply(Player player, FoodCategory category, FoodTier tier) {
+        if (!enabled || !plugin.religionEnabled || category == null
+                || player == null || !player.isOnline() || player.isDead()) {
             return;
         }
         var resident = plugin.getResidentManager().getResident(player.getUniqueId());
-        WDEreligion religion = resident == null ? null : plugin.getReligionManager().getReligion(resident.getReligionName());
-        if (religion == null) {
-            return;
+        WDEreligion religion = resident == null ? null
+                : plugin.getReligionManager().getReligion(resident.getReligionName());
+        Assessment assessment = new Assessment(false, 0, 0, 0, 0, 0, List.of());
+        if (religion != null) {
+            Map<String, String> attitudes = plugin.getReligionManager().getConfiguredDoctrineAttitudes(religion);
+            String instantAction = category == FoodCategory.HUMAN_MEAT ? "humanMeat" : null;
+            assessment = evaluate(category, attitudes, plugin.getReligionManager()::getDoctrineMoodWeight,
+                    (doctrine, attitude, compliant) -> plugin.getReligionManager()
+                            .getDoctrineMoodChangePerWeight(doctrine, attitude, compliant, instantAction));
+            if (assessment.applicable()) {
+                for (DoctrineMoodEntry entry : assessment.moodEntries()) {
+                    plugin.getMoodManager().applyDoctrineMoodChanges(player,
+                            entry.compliant() ? entry.moodChange() : 0,
+                            entry.compliant() ? 0 : entry.moodChange(),
+                            entry.source());
+                }
+            }
+            for (String doctrine : assessment.violations()) {
+                if (plugin.getPlayerMenuManager() != null) {
+                    plugin.getPlayerMenuManager().sendDoctrineViolation(player, doctrine);
+                }
+            }
         }
-        Map<String, String> attitudes = plugin.getReligionManager().getConfiguredDoctrineAttitudes(religion);
-        String instantAction = category == FoodCategory.HUMAN_MEAT ? "humanMeat" : null;
-        Assessment assessment = evaluate(category, attitudes, plugin.getReligionManager()::getDoctrineMoodWeight,
-                (doctrine, attitude, compliant) -> plugin.getReligionManager()
-                        .getDoctrineMoodChangePerWeight(doctrine, attitude, compliant, instantAction));
-        if (!assessment.applicable()) {
-            return;
+        if (qualityEnabled && tier != null && qualityDurationMillis > 0
+                && shouldGrantTierMoodBonus(assessment)) {
+            int bonus = tier == FoodTier.LUXURY ? luxuryMoodBonus : fineMoodBonus;
+            String source = "food:" + tier.name().toLowerCase(Locale.ROOT);
+            plugin.getMoodManager().applyTemporaryMoodChange(
+                    player.getUniqueId(), source, bonus, qualityDurationMillis);
         }
-        for (DoctrineMoodEntry entry : assessment.moodEntries()) {
-            plugin.getMoodManager().applyDoctrineMoodChanges(player,
-                    entry.compliant() ? entry.moodChange() : 0,
-                    entry.compliant() ? 0 : entry.moodChange(),
-                    entry.source());
-        }
-        for (String doctrine : assessment.violations()) {
-            if (plugin.getPlayerMenuManager() != null) plugin.getPlayerMenuManager().sendDoctrineViolation(player, doctrine);
-        }
+    }
+
+    static boolean shouldGrantTierMoodBonus(Assessment assessment) {
+        return assessment != null && assessment.violations().isEmpty();
     }
 
     public static Assessment evaluate(FoodCategory category, Map<String, String> attitudes) {

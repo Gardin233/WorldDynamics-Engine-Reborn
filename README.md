@@ -48,6 +48,7 @@ VaultUnlocked 可提供现代多币种能力；AuraSkills、CraftEngine 和 Real
 /wde war             战争菜单
 /wde ideology        意识形态
 /wde background      角色背景
+/wde tasks           暂存随机文本任务
 ```
 
 菜单是命令的图形入口，不覆盖所有管理操作。国家、城镇和集团事务仍会检查游戏内身份、职位、状态和费用。

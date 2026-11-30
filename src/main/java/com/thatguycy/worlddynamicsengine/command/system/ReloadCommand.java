@@ -7,7 +7,7 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 
 /**
- * 触发插件内置配置热重载并反馈结果；存储连接的变更仍需重启服务器。
+ * 触发插件内置配置热重载并反馈结果；全局数据库连接的变更仍需重启服务器。
  */
 public class ReloadCommand implements CommandExecutor {
     private final WorldDynamicsEngine plugin;

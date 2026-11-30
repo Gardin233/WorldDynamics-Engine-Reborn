@@ -25,15 +25,16 @@ final class MisleadEnemiesTextEvent extends RandomTextEvent {
 
     @Override
     protected String dialogBody(String personName, String generatedText,
-                                RandomTextRewardPool.Reward reward, RandomEventContext context) {
-        String itemName = reward.item() == null ? "无" : reward.itemName();
+                                String rewardSummary, String rewardMoney, String rewardItem,
+                                RandomEventContext context) {
         return message("body")
                 .replace("%name%", personName)
                 .replace("%town%", context.townName())
                 .replace("%story%", generatedText)
                 .replace("%points%", String.valueOf(context.strengthPoints()))
-                .replace("%reward_money%", reward.money().toPlainString())
-                .replace("%reward_item%", itemName);
+                .replace("%reward_summary%", rewardSummary)
+                .replace("%reward_money%", rewardMoney)
+                .replace("%reward_item%", rewardItem);
     }
 
     @Override

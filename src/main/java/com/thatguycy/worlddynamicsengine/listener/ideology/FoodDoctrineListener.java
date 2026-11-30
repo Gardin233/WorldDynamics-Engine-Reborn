@@ -23,8 +23,10 @@ public final class FoodDoctrineListener implements Listener {
         var item = event.getItem().clone();
         // Apply after vanilla consumption, including milk's effect removal.
         plugin.getServer().getScheduler().runTask(plugin, () -> {
-            if (!event.isCancelled()) plugin.getFoodDoctrineManager().apply(event.getPlayer(),
-                    plugin.getFoodDoctrineManager().classify(item));
+            if (!event.isCancelled()) {
+                var manager = plugin.getFoodDoctrineManager();
+                manager.apply(event.getPlayer(), manager.classify(item), manager.classifyTier(item));
+            }
         });
     }
 
@@ -40,8 +42,10 @@ public final class FoodDoctrineListener implements Listener {
             if (event.useInteractedBlock() == Event.Result.DENY || event.getPlayer().getFoodLevel() <= food) return;
             if (block.getBlockData() instanceof Cake after && after.getBites() > bites
                     || bites == cake.getMaximumBites() && block.getType().isAir()) {
-                var category = plugin.getFoodDoctrineManager().classifyId(Material.CAKE, ceId);
-                plugin.getFoodDoctrineManager().apply(event.getPlayer(), category);
+                var manager = plugin.getFoodDoctrineManager();
+                var category = manager.classifyId(Material.CAKE, ceId);
+                var tier = manager.classifyTierId(Material.CAKE, ceId);
+                manager.apply(event.getPlayer(), category, tier);
             }
         });
     }

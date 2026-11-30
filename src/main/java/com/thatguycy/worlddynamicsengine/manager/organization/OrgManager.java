@@ -658,12 +658,12 @@ public class OrgManager {
         com.thatguycy.worlddynamicsengine.WorldDynamicsEngine engine =
                 (com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin;
 
-        String amountText = config.getString("sovereignEmpire.subjectControl.autonomyUpgradeCost.amount", "10000.00");
+        String amountText = config.getString("sovereignEmpire.subjectControl.autonomyUpgradeCost.amount", "2500.00");
         BigDecimal amount;
         try {
             amount = new BigDecimal(amountText);
         } catch (NumberFormatException ex) {
-            amount = new BigDecimal("10000.00");
+            amount = new BigDecimal("2500.00");
         }
 
         String currency = config.getString("sovereignEmpire.subjectControl.autonomyUpgradeCost.currency", "default");

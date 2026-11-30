@@ -27,8 +27,8 @@ wealth:
   enabled: true
   # 每位镇民计入城镇财富的固定估值。
   population-value: "1000.00"
-  # 每块城镇地块折算的财富值。
-  plot-value: "100.00"
+  # 与服务器地皮售价一致，每块地皮折算 50 默认货币财富值。
+  plot-value: "50.00"
   # 财富值刷新间隔（20 ticks = 1 秒），默认每 5 分钟刷新。
   refresh-interval-ticks: 6000
 
@@ -42,4 +42,4 @@ allowRegularWarParticipation: false
 # 传送被取消时尝试原额退回金库；支持 /wde reload。
 rally:
   enabled: true
-  cost: "100.00"
+  cost: "25.00"

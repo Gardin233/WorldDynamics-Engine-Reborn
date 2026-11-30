@@ -3,6 +3,7 @@ package com.thatguycy.worlddynamicsengine.manager.event;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Random;
@@ -33,5 +34,40 @@ class RaidCompositionTest {
 
         assertEquals(2, RaidComposition.create(4, costs, 2, new Random(1)).size());
         assertTrue(RaidComposition.create(0, costs, 2, new Random(1)).isEmpty());
+    }
+
+    @Test
+    void pendingPoolIsFilledBeforeApplyingSpawnLimit() {
+        List<RaidComposition.PendingMob> pending = RaidComposition.createPending(
+                8, Map.of(EntityType.PILLAGER, 1), new Random(1));
+
+        assertEquals(8, pending.size());
+        assertEquals(3, RaidComposition.selectForSpawn(pending, 3, new Random(1)).size());
+    }
+
+    @Test
+    void foldsOnlyMobsOfEqualQualityAndTracksMergedValues() {
+        List<RaidComposition.PendingMob> pending = List.of(
+                new RaidComposition.PendingMob(EntityType.VINDICATOR, 2, 0, 1),
+                new RaidComposition.PendingMob(EntityType.WITCH, 2, 0, 1),
+                new RaidComposition.PendingMob(EntityType.PILLAGER, 1, 0, 1));
+
+        List<RaidComposition.PendingMob> folded = RaidComposition.fold(pending, 1, new Random(1));
+
+        assertEquals(2, folded.size());
+        RaidComposition.PendingMob merged = folded.stream()
+                .filter(mob -> mob.quality() == 2)
+                .findFirst()
+                .orElseThrow();
+        assertEquals(1, merged.mergeCount());
+        assertEquals(2, merged.memberCount());
+    }
+
+    @Test
+    void strengthThresholdControlsAvailableFoldCount() {
+        assertEquals(0, RaidComposition.foldsForStrength(19, 20, 2));
+        assertEquals(1, RaidComposition.foldsForStrength(20, 20, 2));
+        assertEquals(2, RaidComposition.foldsForStrength(60, 20, 2));
+        assertEquals(0, RaidComposition.foldsForStrength(100, 0, 2));
     }
 }

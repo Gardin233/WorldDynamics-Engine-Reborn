@@ -56,3 +56,20 @@ mapping:
     # 对接当前项目的掉落物品；食品本身还需在 CraftEngine 中配置为可食用。
     "world_dynamics_engine:blood": BLOOD
     "world_dynamics_engine:blood_meat": HUMAN_MEAT
+
+# 食物品质独立于上方食物类型；品质列表中的物品仍须先在 mapping 中定义食物类型。
+# 精致和奢侈各自带来一次临时心情加成；违背饮食戒律时不会获得品质加成。
+# 同一物品同时出现在多个等级时，以列表后加载的奢侈等级为准。
+quality:
+  enabled: true
+  durationMinutes: 30
+  fine:
+    moodBonus: 5
+    vanilla:
+      - GOLDEN_APPLE
+    craftengine: []
+  luxury:
+    moodBonus: 10
+    vanilla:
+      - ENCHANTED_GOLDEN_APPLE
+    craftengine: []

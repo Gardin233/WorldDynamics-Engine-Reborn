@@ -26,7 +26,7 @@ public final class InnCommand implements CommandExecutor {
             sender.sendMessage(plugin.getLocaleMessage("inn_player_only"));
             return true;
         }
-        if (args.length < 3 || args.length > 4 || !args[1].equalsIgnoreCase("set")) {
+        if (args.length != 3 || !args[1].equalsIgnoreCase("set")) {
             manager.message(player, "usage");
             return true;
         }
@@ -35,8 +35,7 @@ public final class InnCommand implements CommandExecutor {
             manager.message(player, "edit_denied");
             return true;
         }
-        String currency = args.length == 4 ? args[3] : plugin.getEconomyBridge().getDefaultCurrency();
-        if (currency.equals("default")) currency = plugin.getEconomyBridge().getDefaultCurrency();
+        String currency = plugin.getDefaultEconomyCurrency();
         try {
             manager.setPrice(player, target, new BigDecimal(args[2]), currency);
         } catch (NumberFormatException e) {

@@ -19,4 +19,13 @@ class PhantomMigrationCompositionTest {
         assertEquals(0, PhantomMigrationComposition.phantomCount(10, Double.NaN, 3, 40));
         assertEquals(0, PhantomMigrationComposition.phantomCount(10, 0.5D, 3, 0));
     }
+
+    @Test
+    void phantomMigrationIsEligibleOnlyDuringNight() {
+        assertEquals(false, PhantomMigrationEvent.isNight(12_999L));
+        assertEquals(true, PhantomMigrationEvent.isNight(13_000L));
+        assertEquals(true, PhantomMigrationEvent.isNight(22_999L));
+        assertEquals(false, PhantomMigrationEvent.isNight(23_000L));
+        assertEquals(false, PhantomMigrationEvent.isNight(24_000L));
+    }
 }

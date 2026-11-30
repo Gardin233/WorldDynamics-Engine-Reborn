@@ -20,6 +20,18 @@ class TownWealthCalculatorTest {
     }
 
     @Test
+    void oneResidentAndFourPlotsMatchTheConfiguredRaidThreshold() {
+        BigDecimal wealth = TownWealthCalculator.calculate(
+                1,
+                new BigDecimal("1000.00"),
+                4,
+                new BigDecimal("50.00"),
+                List.of());
+
+        assertEquals(new BigDecimal("1200.00"), wealth);
+    }
+
+    @Test
     void clampsNegativeInputsAndRoundsToCurrencyPrecision() {
         BigDecimal wealth = TownWealthCalculator.calculate(
                 -2,

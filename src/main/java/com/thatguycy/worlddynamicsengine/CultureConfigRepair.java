@@ -56,12 +56,12 @@ final class CultureConfigRepair {
             ideologyConfig.set("cooldowns.doctrines.days", 7);
             changed = true;
         }
-        changed |= ensureChargeDefaults(ideologyConfig, "economy.charges.religionCreation", "15000.00");
-        changed |= ensureChargeDefaults(ideologyConfig, "economy.charges.religionPlayerConversion", "3000.00");
-        changed |= ensureChargeDefaults(ideologyConfig, "economy.charges.religionTownConversion", "12000.00");
-        changed |= ensureChargeDefaults(ideologyConfig, "economy.charges.religionNationConversion", "30000.00");
-        changed |= ensureChargeDefaults(ideologyConfig, "economy.charges.religionForcedPlayerConversion", "5000.00");
-        changed |= ensureChargeDefaults(ideologyConfig, "economy.charges.religionForcedTownConversion", "20000.00");
+        changed |= ensureChargeDefaults(ideologyConfig, "economy.charges.religionCreation", "1250.00");
+        changed |= ensureChargeDefaults(ideologyConfig, "economy.charges.religionPlayerConversion", "750.00");
+        changed |= ensureChargeDefaults(ideologyConfig, "economy.charges.religionTownConversion", "500.00");
+        changed |= ensureChargeDefaults(ideologyConfig, "economy.charges.religionNationConversion", "750.00");
+        changed |= ensureChargeDefaults(ideologyConfig, "economy.charges.religionForcedPlayerConversion", "1250.00");
+        changed |= ensureChargeDefaults(ideologyConfig, "economy.charges.religionForcedTownConversion", "500.00");
         Map<String, Object> governanceDefaults = Map.ofEntries(
                 Map.entry("governance.defaultMode", "LIFETIME"),
                 Map.entry("cardinals.baseSeats", 2),
@@ -80,10 +80,10 @@ final class CultureConfigRepair {
                 Map.entry("elections.absenceCountsTowardQuorum", false),
                 Map.entry("elections.abstentionCountsTowardQuorum", true),
                 Map.entry("elections.noWinnerRetryDays", 30),
-                Map.entry("economy.governance.appointCardinalCost", "500.00"),
-                Map.entry("economy.governance.revokeCardinalCost", "250.00"),
-                Map.entry("economy.governance.churchCreation.amount", "5000.00"),
-                Map.entry("economy.governance.churchCreation.currency", "USD"),
+                Map.entry("economy.governance.appointCardinalCost", "125.00"),
+                Map.entry("economy.governance.revokeCardinalCost", "62.50"),
+                Map.entry("economy.governance.churchCreation.amount", "1250.00"),
+                Map.entry("economy.governance.churchCreation.currency", "default"),
                 Map.entry("churches.maximumPerIdeology", 32),
                 Map.entry("churches.membershipCooldownHours", 24),
                 Map.entry("churches.governanceActionCooldownHours", 24),

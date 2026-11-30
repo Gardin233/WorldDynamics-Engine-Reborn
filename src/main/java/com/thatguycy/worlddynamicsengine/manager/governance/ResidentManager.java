@@ -2,6 +2,7 @@ package com.thatguycy.worlddynamicsengine.manager.governance;
 
 import com.palmergames.bukkit.towny.object.Resident;
 import com.palmergames.bukkit.towny.TownyUniverse;
+import com.thatguycy.worlddynamicsengine.manager.background.BackgroundStageStorage;
 import com.thatguycy.worlddynamicsengine.manager.storage.DataStorageManager;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
 import java.util.LinkedHashMap;
@@ -19,6 +20,7 @@ public class ResidentManager {
     private final JavaPlugin plugin;
     private final DataStorageManager dataStorageManager;
     private final Map<UUID, WDEresident> residents;
+    private BackgroundStageStorage backgroundStageStorage;
 
     public ResidentManager(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -34,12 +36,18 @@ public class ResidentManager {
     }
 
     public synchronized void saveResidents() {
+        if (backgroundStageStorage != null) {
+            backgroundStageStorage.saveResidents(residents.values());
+        }
         dataStorageManager.saveUuidKeyed(STORAGE_CATEGORY, residents);
     }
 
     public synchronized void saveResident(WDEresident resident) {
         if (resident == null) return;
         residents.put(resident.getUserUUID(), resident);
+        if (backgroundStageStorage != null) {
+            backgroundStageStorage.saveResident(resident);
+        }
         dataStorageManager.saveEntity(STORAGE_CATEGORY, resident.getUserUUID().toString(), resident);
     }
 
@@ -64,6 +72,10 @@ public class ResidentManager {
 
     public void addResident(WDEresident resident) {
         residents.put(resident.getUserUUID(), resident);
+    }
+
+    public void setBackgroundStageStorage(BackgroundStageStorage storage) {
+        this.backgroundStageStorage = storage;
     }
 
     public synchronized void publishResidents(java.util.Collection<WDEresident> updatedResidents) {

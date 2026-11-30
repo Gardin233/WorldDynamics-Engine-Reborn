@@ -190,7 +190,7 @@ public class HelpCommand implements CommandExecutor {
                 add(lines, plugin, "/wde town <城镇> setconscript <玩家> <enabled|disabled>", "help_cmd_town_setconscript");
                 add(lines, plugin, "/wde town <城镇> setconscriptprivilege <玩家> <taxfree> <enabled|disabled>", "help_cmd_town_setconscriptprivilege");
             }
-            case "inn" -> add(lines, plugin, "/wde inn set <金额> [币种]", "help_cmd_inn_set");
+            case "inn" -> add(lines, plugin, "/wde inn set <金额>", "help_cmd_inn_set");
             case "ideology" -> {
                 add(lines, plugin, "/wde ideology list", "help_cmd_religion_list");
                 add(lines, plugin, "/wde ideology info <文化>", "help_cmd_religion_info");
@@ -281,6 +281,7 @@ public class HelpCommand implements CommandExecutor {
         lines.add(TextColors.AQUA + plugin.formatLocaleMessage("help_section_header", plugin.getLocaleMessage("help_general")));
         lines.add(TextColors.YELLOW + "/wde help [page]" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_help"));
         add(lines, plugin, "/wde menu [@player] [page] [args]", "help_cmd_menu");
+        add(lines, plugin, "/wde tasks", "help_cmd_random_text_tasks");
         lines.add(TextColors.YELLOW + "/wde <模块> help [页码]" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_module"));
         lines.add(TextColors.YELLOW + "/wde docs" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_docs"));
         if (plugin.getNationHistoryManager() != null) {

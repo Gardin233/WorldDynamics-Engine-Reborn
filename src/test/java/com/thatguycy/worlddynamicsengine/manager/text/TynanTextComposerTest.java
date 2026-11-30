@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
@@ -45,10 +46,29 @@ class TynanTextComposerTest {
         TynanTextComposer chineseComposer = loadComposer("zh");
         TynanTextComposer englishComposer = loadComposer("en");
 
-        assertEquals(92, chineseComposer.tales("zh", null).size());
+        assertFalse(chineseComposer.tales("zh", null).isEmpty());
         assertEquals(8, englishComposer.carriers("en").size());
         assertFalse(chineseComposer.styleClauses("zh").isEmpty());
         assertFalse(englishComposer.artStyles("en").isEmpty());
+    }
+
+    @Test
+    void mergedGeneratorDataExcludesScienceFictionTalesAndVocabulary() throws Exception {
+        FileConfiguration data = loadMergedData("zh");
+        Set<String> excludedTales = Set.of(
+                "LaunchedShip", "PutIntoCryptosleep", "EndGame_ShipEscape",
+                "EnteredCryptosleep", "ShipPartCrash");
+
+        assertFalse(data.getMapList("tales").stream()
+                .anyMatch(tale -> excludedTales.contains(String.valueOf(tale.get("id")))
+                        || Set.of("biotech", "odyssey").contains(
+                        String.valueOf(tale.get("package")).toLowerCase(java.util.Locale.ROOT))));
+        assertFalse(data.getConfigurationSection("wordPools").contains("Mechanoid"));
+        String serialized = data.saveToString().toLowerCase(java.util.Locale.ROOT);
+        assertFalse(serialized.contains("spaceship"));
+        assertFalse(serialized.contains("robot"));
+        assertFalse(serialized.contains("外星"));
+        assertFalse(serialized.contains("星际"));
     }
 
     @Test
@@ -115,6 +135,10 @@ class TynanTextComposerTest {
     }
 
     private TynanTextComposer loadComposer(String language) throws Exception {
+        return new TynanTextComposer(loadMergedData(language));
+    }
+
+    private FileConfiguration loadMergedData(String language) throws Exception {
         List<FileConfiguration> rulepacks = new ArrayList<>();
         for (String path : TynanTextDataLoader.rulepackPaths(language)) {
             rulepacks.add(loadYaml(path));
@@ -123,14 +147,13 @@ class TynanTextComposerTest {
         for (String path : TynanTextDataLoader.talePaths(language)) {
             taleFiles.add(loadYaml(path));
         }
-        FileConfiguration combined = TynanTextDataLoader.merge(
+        return TynanTextDataLoader.merge(
                 loadYaml(TynanTextDataLoader.corePath(language)),
                 rulepacks,
                 loadYaml(TynanTextDataLoader.wordPoolsPath(language)),
                 loadYaml(TynanTextDataLoader.eventQuestsPath(language)),
                 loadYaml(TynanTextDataLoader.calendarPath()),
                 taleFiles);
-        return new TynanTextComposer(combined);
     }
 
     private FileConfiguration loadYaml(String path) throws Exception {

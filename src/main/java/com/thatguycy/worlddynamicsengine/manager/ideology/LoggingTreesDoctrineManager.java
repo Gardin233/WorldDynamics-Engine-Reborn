@@ -125,12 +125,13 @@ public final class LoggingTreesDoctrineManager implements Listener {
     private Set<Material> loadMaterials(List<String> names, boolean blocksOnly, String label) {
         EnumSet<Material> result = EnumSet.noneOf(Material.class);
         for (String name : names) {
-            Material material = Material.matchMaterial(name.trim());
-            if (material == null || material.isAir() || (blocksOnly && !material.isBlock())) {
+            Set<Material> matches = VanillaMaterialMatcher.expand(name,
+                    material -> !material.isAir() && (!blocksOnly || material.isBlock()));
+            if (matches.isEmpty()) {
                 plugin.getLogger().warning("Invalid " + label + " material: " + name);
                 continue;
             }
-            result.add(material);
+            result.addAll(matches);
         }
         return Collections.unmodifiableSet(result);
     }

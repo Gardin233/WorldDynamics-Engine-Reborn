@@ -5,5 +5,5 @@ enabled: true
 # 本镇居民免费。default 表示 economy.exchangeRates 第一项默认货币。
 # 指定其他币种要求 VaultUnlocked 经济提供者真实支持该币种，不进行兑换。
 defaultFee:
-  amount: "25.00"
+  amount: "6.25"
   currency: "default"

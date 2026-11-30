@@ -58,19 +58,20 @@ economy:
   # 本插件当前仅负责登记和读取这些汇率，便于后续转换逻辑使用。
   exchangeRates:
     USD: "1.0"
+    # CC 仅保留用于多币种余额折算，不用于本插件配置的固定费用。
     CC: "0.01"
 
   # 扣费配置。amount 为数值，currency 为实际调用的货币标识。
   charges:
     diplomacyVisitNeutralNone:
-      amount: "1000.00"
-      currency: USD
+      amount: "250.00"
+      currency: default
     diplomacyVisitFriendly:
-      amount: "750.00"
-      currency: USD
+      amount: "187.50"
+      currency: default
     diplomacyFormTrade:
-      amount: "1000.00"
-      currency: USD
+      amount: "250.00"
+      currency: default
   townyResidentTaxOverride:
     # 是否接替 Towny 原版“城镇向居民收税”机制。
     # 开启后，固定税优先使用默认货币，不足部分再用其他已配置货币按汇率补全，
@@ -93,5 +94,5 @@ locale: zh_cn
 diplomacy:
   letters:
     cost:
-      amount: "100.00"
+      amount: "25.00"
       currency: default

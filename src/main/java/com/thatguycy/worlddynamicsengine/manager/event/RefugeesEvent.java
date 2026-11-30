@@ -96,6 +96,7 @@ final class RefugeesEvent implements GameEvent {
                 entity.remove();
                 continue;
             }
+            EventMobEffects.applyHighlight(villager);
             villager.setAdult();
             villager.setProfession(chooseWeighted(professions));
             villager.setVillagerLevel(chooseWeighted(levels));

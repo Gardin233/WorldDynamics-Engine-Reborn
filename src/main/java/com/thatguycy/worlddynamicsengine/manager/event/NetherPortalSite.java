@@ -39,7 +39,7 @@ final class NetherPortalSite {
             return null;
         }
         World world = town.getWorld();
-        List<WorldCoord> wildernessPlots = WildernessAnimalSpawns.findWildernessPlots(town);
+        List<WorldCoord> wildernessPlots = WildernessPlots.findBordering(town);
         if (wildernessPlots.isEmpty()) {
             return null;
         }
@@ -47,7 +47,7 @@ final class NetherPortalSite {
 
         for (int attempt = 0; attempt < Math.max(1, attempts); attempt++) {
             WorldCoord plot = wildernessPlots.get(attempt % wildernessPlots.size());
-            Location candidate = WildernessAnimalSpawns.randomSafeLocation(plot, random);
+            Location candidate = WildernessPlots.randomSafeLocation(plot, random);
             if (candidate == null) {
                 continue;
             }

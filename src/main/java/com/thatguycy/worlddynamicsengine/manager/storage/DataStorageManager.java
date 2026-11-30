@@ -1,6 +1,7 @@
 package com.thatguycy.worlddynamicsengine.manager.storage;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
+import com.thatguycy.worlddynamicsengine.model.WDEresident;
 import java.io.File;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -55,10 +56,18 @@ public class DataStorageManager {
     private final String jdbcUrl;
     private final String username;
     private final String password;
+    private volatile boolean backgroundStageDataExternalized;
 
     public DataStorageManager(WorldDynamicsEngine plugin) {
+        this(plugin,
+                StorageType.fromConfig(plugin.getConfig().getString("storage.type", "sqlite")),
+                plugin.getConfig().getString("storage.sqlite.file", "data/worlddynamics-engine.db"));
+    }
+
+    public DataStorageManager(WorldDynamicsEngine plugin, StorageType storageType,
+                              String sqliteRelativePath) {
         this.plugin = plugin;
-        this.storageType = StorageType.fromConfig(plugin.getConfig().getString("storage.type", "sqlite"));
+        this.storageType = storageType == null ? StorageType.SQLITE : storageType;
 
         if (storageType == StorageType.MYSQL) {
             String host = plugin.getConfig().getString("storage.mysql.host", "127.0.0.1");
@@ -69,7 +78,8 @@ public class DataStorageManager {
             this.username = plugin.getConfig().getString("storage.mysql.username", "root");
             this.password = plugin.getConfig().getString("storage.mysql.password", "");
         } else {
-            String relativePath = plugin.getConfig().getString("storage.sqlite.file", "data/worlddynamics-engine.db");
+            String relativePath = sqliteRelativePath == null || sqliteRelativePath.isBlank()
+                    ? "data/worlddynamics-engine.db" : sqliteRelativePath;
             File databaseFile = new File(plugin.getDataFolder(), relativePath);
             File parent = databaseFile.getParentFile();
             if (parent != null && !parent.exists()) {
@@ -97,6 +107,10 @@ public class DataStorageManager {
 
     public StorageType getStorageType() {
         return storageType;
+    }
+
+    public void markBackgroundStageDataExternalized() {
+        backgroundStageDataExternalized = true;
     }
 
     public synchronized <T extends ConfigurationSerializable> Map<String, T> loadStringKeyed(String category, Class<T> type) {
@@ -151,7 +165,7 @@ public class DataStorageManager {
                 for (Map.Entry<String, T> entry : data.entrySet()) {
                     insertStatement.setString(1, category);
                     insertStatement.setString(2, entry.getKey());
-                    insertStatement.setString(3, serialize(entry.getValue()));
+                    insertStatement.setString(3, serializeForCategory(category, entry.getValue()));
                     insertStatement.setLong(4, System.currentTimeMillis());
                     insertStatement.addBatch();
                 }
@@ -173,7 +187,7 @@ public class DataStorageManager {
     }
 
     public synchronized void saveEntity(String category, String key, ConfigurationSerializable value) {
-        saveEntityPayload(category, key, serialize(value));
+        saveEntityPayload(category, key, serializeForCategory(category, value));
     }
 
     /**
@@ -222,7 +236,7 @@ public class DataStorageManager {
                 for (EntityWrite write : writes) {
                     statement.setString(1, write.category());
                     statement.setString(2, write.key());
-                    statement.setString(3, serialize(write.value()));
+                    statement.setString(3, serializeForCategory(write.category(), write.value()));
                     statement.setLong(4, updatedAt);
                     statement.addBatch();
                 }
@@ -275,6 +289,14 @@ public class DataStorageManager {
         YamlConfiguration configuration = new YamlConfiguration();
         configuration.set("data", value);
         return configuration.saveToString();
+    }
+
+    private String serializeForCategory(String category, ConfigurationSerializable value) {
+        if (backgroundStageDataExternalized
+                && "residents".equals(category) && value instanceof WDEresident resident) {
+            return serialize(resident.withoutBackgroundStageData());
+        }
+        return serialize(value);
     }
 
     private <T extends ConfigurationSerializable> T deserialize(String payload, Class<T> type) {

@@ -1,15 +1,12 @@
 # 文化相关配置。
-
 # 是否启用文化展示相关功能。
 religionEnabled: true
-
 # 文化与教会史书；新安装默认开启，旧配置缺少此项时补全为关闭。
 # REAL_TIME 使用现实日期；REALISTIC_SEASONS 使用下方 world 对应的季节日历。
 history:
   enabled: true
   clock: REAL_TIME
   world: world
-
 # 模因与戒律修改冷却。
 # mode: REAL_TIME 使用现实天；REALISTIC_SEASONS 使用 RealisticSeasons 日历天。
 # 若选择 REALISTIC_SEASONS 但插件/世界/日历不可用，会自动回退为现实天。
@@ -77,7 +74,7 @@ council:
 # 文化仪式系统。
 # 仪式定义由文化最高统治机构创建；终身制/枢机制扣教廷金库，共议制按活跃教会金库占比分摊。
 rituals:
-  creationCost: "10000.00"
+  creationCost: "2500.00"
   durationSeconds: 900
   rangeBlocks: 48.0
   weights:
@@ -200,27 +197,11 @@ mood:
       # 脚下方块天空光小于 10 判定为室内；10 及以上判定为室外。
     mining:
       enabled: true
+      # 原版材料名支持大小写不敏感的 * / ? 通配符。
       # 破坏下列原版矿石时触发采矿戒律。
       ores:
         vanilla:
-          - COAL_ORE
-          - DEEPSLATE_COAL_ORE
-          - IRON_ORE
-          - DEEPSLATE_IRON_ORE
-          - COPPER_ORE
-          - DEEPSLATE_COPPER_ORE
-          - GOLD_ORE
-          - DEEPSLATE_GOLD_ORE
-          - NETHER_GOLD_ORE
-          - REDSTONE_ORE
-          - DEEPSLATE_REDSTONE_ORE
-          - LAPIS_ORE
-          - DEEPSLATE_LAPIS_ORE
-          - DIAMOND_ORE
-          - DEEPSLATE_DIAMOND_ORE
-          - EMERALD_ORE
-          - DEEPSLATE_EMERALD_ORE
-          - NETHER_QUARTZ_ORE
+          - "*_ORE"
           - ANCIENT_DEBRIS
         # 填写 CraftEngine 自定义方块的完整 ID，例如 "ores:ruby_ore"。
         craftengine: []
@@ -229,28 +210,9 @@ mood:
       # 仅统计原木/树干方块，不包含木板及完整木方块。
       wood:
         vanilla:
-          - OAK_LOG
-          - STRIPPED_OAK_LOG
-          - SPRUCE_LOG
-          - STRIPPED_SPRUCE_LOG
-          - BIRCH_LOG
-          - STRIPPED_BIRCH_LOG
-          - JUNGLE_LOG
-          - STRIPPED_JUNGLE_LOG
-          - ACACIA_LOG
-          - STRIPPED_ACACIA_LOG
-          - DARK_OAK_LOG
-          - STRIPPED_DARK_OAK_LOG
-          - MANGROVE_LOG
-          - STRIPPED_MANGROVE_LOG
-          - CHERRY_LOG
-          - STRIPPED_CHERRY_LOG
-          - PALE_OAK_LOG
-          - STRIPPED_PALE_OAK_LOG
-          - CRIMSON_STEM
-          - STRIPPED_CRIMSON_STEM
-          - WARPED_STEM
-          - STRIPPED_WARPED_STEM
+          - "*_LOG"
+          - "*CRIMSON_STEM"
+          - "*WARPED_STEM"
         # 填写 CraftEngine 自定义木头方块的完整 ID，例如 "woods:ancient_log"。
         craftengine: []
     trees:
@@ -258,15 +220,8 @@ mood:
       # 玩家成功放置下列树苗时按“树”戒律结算。
       saplings:
         vanilla:
-          - OAK_SAPLING
-          - SPRUCE_SAPLING
-          - BIRCH_SAPLING
-          - JUNGLE_SAPLING
-          - ACACIA_SAPLING
-          - DARK_OAK_SAPLING
+          - "*_SAPLING"
           - MANGROVE_PROPAGULE
-          - CHERRY_SAPLING
-          - PALE_OAK_SAPLING
           - AZALEA
           - FLOWERING_AZALEA
         # 填写 CraftEngine 树苗物品 ID 或放置后方块 ID，例如 "trees:ancient_sapling"。
@@ -295,6 +250,7 @@ mood:
         satisfiedMinimum: 75
         deficientMinimum: 50
         cravingMinimum: 25
+      # 缺乏/渴望/疯狂阶段分别施加虚弱/缓慢/挖掘疲劳；每 10 tick 补回被牛奶清除的效果。
       moodByStage:
         satisfied: 2
         deficient: -5
@@ -440,39 +396,37 @@ economy:
   # 枢机任免费用以教廷金库默认货币结算，只有成功写入任免状态后才扣款。
   # 金库仍无玩家提款入口；这些治理费用是唯一允许的内部支出。
   governance:
-    appointCardinalCost: "500.00"
-    revokeCardinalCost: "250.00"
-    # 新建教会的费用从发起人钱包按指定币种扣除。
+    appointCardinalCost: "125.00"
+    revokeCardinalCost: "62.50"
+    # 新建教会的费用从发起人钱包按默认货币扣除。
     churchCreation:
-      amount: "5000.00"
-      currency: USD
+      amount: "1250.00"
+      currency: default
   charges:
     # 创建文化时的费用。
     religionCreation:
-      amount: "5000.00"
-      currency: USD
+      amount: "1250.00"
+      currency: default
     # 玩家首次选择文化免费；若之后再次选择其他文化，则按此费用扣除玩家个人资金。
     religionPlayerConversion:
-      amount: "3000.00"
-      currency: USD
-    # 城镇首次选择文化免费；若之后再次选择其他文化，则按此费用从城镇金库扣除。
-    # 注意：Towny 金库本质上仍使用默认货币。若这里填写了非默认货币，程序会先按汇率换算为默认货币后再扣除。
+      amount: "750.00"
+      currency: default
+    # 城镇首次选择文化免费；若之后再次选择其他文化，则按默认货币从城镇金库扣除。
     religionTownConversion:
-      amount: "2000.00"
-      currency: USD
-    # 国家首次选择文化免费；若之后再次选择其他文化，则按此费用从国家国库扣除。
-    # 注意：Towny 国库本质上仍使用默认货币。若这里填写了非默认货币，程序会先按汇率换算为默认货币后再扣除。
+      amount: "500.00"
+      currency: default
+    # 国家首次选择文化免费；若之后再次选择其他文化，则按默认货币从国家国库扣除。
     religionNationConversion:
-      amount: "3000.00"
-      currency: USD
+      amount: "750.00"
+      currency: default
     # 镇长/城镇领袖强迫本镇居民改信时的费用，从城镇金库扣除。
     religionForcedPlayerConversion:
-      amount: "5000.00"
-      currency: USD
+      amount: "1250.00"
+      currency: default
     # 国家强迫下属城镇改宗时的费用，从国家国库扣除。
     religionForcedTownConversion:
-      amount: "2000.00"
-      currency: USD
+      amount: "500.00"
+      currency: default
 
 # 模因注册表。
 # 用途：

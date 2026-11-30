@@ -16,24 +16,28 @@ class LocaleMessagesTest {
     @TempDir Path folder;
     private final ArrayList<String> warnings = new ArrayList<>();
     private final Map<String, String> resources = Map.of(
-            "lang/messages_es.yml", "hello: bundled-es\nbase: bundled-base",
-            "lang/messages_zh_cn.yml", "fallback: bundled-zh",
-            "lang/messages_en.yml", "fallback: bundled-en\nonlyEn: '%s: %.2f'\nbad: '%d'");
+            "lang/es/messages.yml", "hello: bundled-es\nbase: bundled-base",
+            "lang/zh_cn/messages.yml", "fallback: bundled-zh",
+            "lang/en/messages.yml", "fallback: bundled-en\nonlyEn: '%s: %.2f'\nbad: '%d'");
     private final LocaleMessages messages = new LocaleMessages(
             path -> new ByteArrayInputStream(resources.get(path).getBytes(StandardCharsets.UTF_8)), warnings::add);
 
     @Test
     void prefersRegionalThenBaseOverridesAndIgnoresShadowedLegacyFile() throws IOException {
-        Files.createDirectory(folder.resolve("lang"));
-        Files.writeString(folder.resolve("lang/messages_es_mx.yml"), "hello: regional");
-        Files.writeString(folder.resolve("lang/messages_es.yml"), "hello: base\nbase: disk");
+        Path lang = Files.createDirectory(folder.resolve("lang"));
+        Path regional = Files.createDirectory(lang.resolve("es_mx"));
+        Path base = Files.createDirectory(lang.resolve("es"));
+        Files.writeString(regional.resolve("messages.yml"), "hello: regional");
+        Files.writeString(base.resolve("messages.yml"), "hello: base\nbase: disk");
+        Files.writeString(lang.resolve("messages_es.yml"), "flatOnly: legacy-flat");
         Path legacy = folder.resolve("messages_es.yml");
         Files.writeString(legacy, "hello: legacy\nlegacyOnly: legacy-value");
         messages.reload(folder.toFile());
         assertEquals("regional", messages.get(" ES-MX ", "hello"));
         assertEquals("disk", messages.get("es-MX", "base"));
-        assertEquals("legacyOnly", messages.get("es", "legacyOnly"));
-        Files.delete(folder.resolve("lang/messages_es.yml"));
+        assertEquals("legacy-value", messages.get("es", "legacyOnly"));
+        assertEquals("legacy-flat", messages.get("es", "flatOnly"));
+        Files.delete(base.resolve("messages.yml"));
         messages.reload(folder.toFile());
         assertEquals("legacy", messages.get("es", "hello"));
         assertEquals("bundled-base", messages.get("es-MX", "base"));
@@ -41,7 +45,8 @@ class LocaleMessagesTest {
 
     @Test
     void fallsBackToChineseThenEnglishThenKey() throws IOException {
-        Files.writeString(folder.resolve("messages_zh_cn.yml"), "custom: custom-zh");
+        Path zh = Files.createDirectories(folder.resolve("lang/zh_cn"));
+        Files.writeString(zh.resolve("messages.yml"), "custom: custom-zh");
         messages.reload(folder.toFile());
         assertEquals("custom-zh", messages.get("ZH-Hans", "custom"));
         assertEquals("bundled-zh", messages.get("fr", "fallback"));

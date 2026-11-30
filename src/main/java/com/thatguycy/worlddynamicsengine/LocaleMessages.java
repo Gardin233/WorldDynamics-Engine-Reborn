@@ -29,7 +29,7 @@ final class LocaleMessages {
     void reload(File folder) {
         var bundled = new HashMap<String, YamlConfiguration>();
         for (String locale : List.of("en", "es", "zh_cn")) {
-            String path = "lang/messages_" + locale + ".yml";
+            String path = "lang/" + locale + "/messages.yml";
             try (var reader = new InputStreamReader(resources.apply(path), StandardCharsets.UTF_8)) {
                 bundled.put(locale, YamlConfiguration.loadConfiguration(reader));
             } catch (Exception e) {
@@ -37,19 +37,43 @@ final class LocaleMessages {
             }
         }
         var custom = new HashMap<String, YamlConfiguration>();
-        loadDirectory(new File(folder, "lang"), custom, true);
-        loadDirectory(folder, custom, false);
+        loadFlatFiles(folder, custom);
+        File langFolder = new File(folder, "lang");
+        loadFlatFiles(langFolder, custom);
+        loadLanguageFolders(langFolder, custom);
         catalog = new Catalog(custom, bundled);
     }
 
-    private static void loadDirectory(File folder, Map<String, YamlConfiguration> custom, boolean override) {
+    private static void loadFlatFiles(File folder, Map<String, YamlConfiguration> custom) {
         File[] files = folder.listFiles();
         if (files == null) return;
         for (File file : files) {
             String name = file.getName();
             if (!name.startsWith("messages_") || !name.endsWith(".yml")) continue;
             String locale = name.substring("messages_".length(), name.length() - ".yml".length()).toLowerCase();
-            if (override || !custom.containsKey(locale)) custom.put(locale, YamlConfiguration.loadConfiguration(file));
+            merge(custom, locale, YamlConfiguration.loadConfiguration(file));
+        }
+    }
+
+    private static void loadLanguageFolders(File folder, Map<String, YamlConfiguration> custom) {
+        File[] directories = folder.listFiles(File::isDirectory);
+        if (directories == null) return;
+        for (File directory : directories) {
+            File file = new File(directory, "messages.yml");
+            if (file.isFile()) {
+                merge(custom, directory.getName().toLowerCase(Locale.ROOT),
+                        YamlConfiguration.loadConfiguration(file));
+            }
+        }
+    }
+
+    private static void merge(Map<String, YamlConfiguration> custom, String locale,
+                              YamlConfiguration source) {
+        YamlConfiguration target = custom.computeIfAbsent(locale, ignored -> new YamlConfiguration());
+        for (String path : source.getKeys(true)) {
+            if (!source.isConfigurationSection(path)) {
+                target.set(path, source.get(path));
+            }
         }
     }
 

@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityPortalEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.world.PortalCreateEvent;
@@ -39,6 +40,9 @@ interface EventOccurrence extends RandomEventOccurrence {
 
     default boolean endsWhenTownEmpty() {
         return true;
+    }
+
+    default void onEntityDeath(EntityDeathEvent event) {
     }
 
     default boolean onBlockBreak(BlockBreakEvent event) {

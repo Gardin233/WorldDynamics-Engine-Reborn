@@ -49,6 +49,7 @@ public final class CommandRegistration {
         handler.registerSubCommand("history", new HistoryCommand(plugin));
         handler.registerSubCommand("background", new BackgroundCommand(
                 plugin, plugin.getBackgroundManager(), residents));
+        handler.registerSubCommand("tasks", new RandomTextTasksCommand(plugin));
         handler.registerSubCommand("menu", new MenuCommand(plugin));
         handler.registerSubCommand("town", new TownCommand(towns));
         handler.registerSubCommand("nation", new NationCommand(nations, residents));

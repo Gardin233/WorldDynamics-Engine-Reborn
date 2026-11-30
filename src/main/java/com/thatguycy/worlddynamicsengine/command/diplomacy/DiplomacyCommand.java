@@ -222,7 +222,7 @@ public class DiplomacyCommand implements CommandExecutor {
         java.math.BigDecimal amount;
         String currency = plugin.getConfig().getString("diplomacy.letters.cost.currency", "default");
         try {
-            amount = new java.math.BigDecimal(plugin.getConfig().getString("diplomacy.letters.cost.amount", "100.00"));
+            amount = new java.math.BigDecimal(plugin.getConfig().getString("diplomacy.letters.cost.amount", "25.00"));
             if (amount.signum() < 0 || amount.scale() > 8
                     || amount.compareTo(new java.math.BigDecimal("1000000000000")) > 0) throw new NumberFormatException();
         } catch (NumberFormatException ex) {

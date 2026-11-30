@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
@@ -55,12 +56,15 @@ final class ConfigurationFiles {
         saveDefaultResource("war.yml");
         saveDefaultResource("ideology.yml");
         saveDefaultResource("backgrounds.yml");
+        saveDefaultResource("background-stages.yml");
         saveDefaultResource("drops.yml");
         saveDefaultResource("foods.yml");
         saveDefaultResource("relics.yml");
         saveDefaultResource("inn.yml");
         saveDefaultResource("events.yml");
         migrateLegacyHistoryTemplate();
+        migrateLegacyMenuMessages();
+        migrateLegacyLocales();
         migrateLegacyTynanData();
         migrateLegacyTynanRulepacks();
         saveDefaultResource("lang/tynan/presets.yml");
@@ -68,10 +72,11 @@ final class ConfigurationFiles {
         for (String language : List.of("zh", "en")) {
             exportTynanLanguageDefaults(language);
         }
-        saveDefaultResource("lang/messages_en.yml");
-        saveDefaultResource("lang/messages_es.yml");
-        saveDefaultResource("lang/messages_zh_cn.yml");
-        migrateLegacyLocales();
+        saveDefaultResource("lang/en/messages.yml");
+        saveDefaultResource("lang/es/messages.yml");
+        saveDefaultResource("lang/zh_cn/messages.yml");
+        saveDefaultResource("lang/zh_cn/message.yml");
+        saveDefaultResource("lang/zh_cn/history.yml");
     }
 
     private void exportTynanLanguageDefaults(String language) {
@@ -84,7 +89,7 @@ final class ConfigurationFiles {
         for (int chunk = 1; chunk <= 9; chunk++) {
             saveDefaultResource(root + "tales/core-%02d.yml".formatted(chunk));
         }
-        for (String pack : List.of("royalty", "biotech", "anomaly", "odyssey")) {
+        for (String pack : List.of("royalty", "anomaly")) {
             saveDefaultResource(root + "tales/" + pack + ".yml");
         }
     }
@@ -234,11 +239,13 @@ final class ConfigurationFiles {
         for (int chunk = 1; chunk <= 9; chunk++) {
             addIfPresent(ordered, byName, "core-%02d.yml".formatted(chunk));
         }
-        for (String pack : List.of("royalty", "biotech", "anomaly", "odyssey")) {
+        for (String pack : List.of("royalty", "anomaly")) {
             addIfPresent(ordered, byName, pack + ".yml");
         }
         byName.values().stream()
                 .filter(file -> !ordered.contains(file))
+                .filter(file -> !Set.of("biotech.yml", "odyssey.yml")
+                        .contains(file.getName().toLowerCase(Locale.ROOT)))
                 .forEach(ordered::add);
         return ordered;
     }
@@ -367,17 +374,38 @@ final class ConfigurationFiles {
     }
 
     private void migrateLegacyHistoryTemplate() {
-        File legacyFile = new File(dataFolder.get(), "event.yml");
-        File historyFile = new File(dataFolder.get(), "history.yml");
-        if (!legacyFile.exists() || historyFile.exists()) {
+        File targetFile = new File(dataFolder.get(), "lang/zh_cn/history.yml");
+        File currentFile = new File(dataFolder.get(), "history.yml");
+        File oldestFile = new File(dataFolder.get(), "event.yml");
+        File source = currentFile.exists() ? currentFile : oldestFile;
+        if (!source.exists() || targetFile.exists()) {
             return;
         }
 
         try {
-            Files.move(legacyFile.toPath(), historyFile.toPath());
-            logger.get().info("Moved legacy history template event.yml to history.yml.");
+            Files.createDirectories(targetFile.toPath().getParent());
+            Files.move(source.toPath(), targetFile.toPath());
+            logger.get().info("Moved history template " + source.getName() + " to lang/zh_cn/history.yml.");
         } catch (IOException exception) {
-            logger.get().warning("Failed to migrate event.yml to history.yml: " + exception.getMessage());
+            logger.get().warning("Failed to migrate " + source.getName()
+                    + " to lang/zh_cn/history.yml: " + exception.getMessage());
+        }
+    }
+
+    private void migrateLegacyMenuMessages() {
+        File legacyFile = new File(dataFolder.get(), "message.yml");
+        File targetFile = new File(dataFolder.get(), "lang/zh_cn/message.yml");
+        if (!legacyFile.exists() || targetFile.exists()) {
+            return;
+        }
+
+        try {
+            Files.createDirectories(targetFile.toPath().getParent());
+            Files.move(legacyFile.toPath(), targetFile.toPath());
+            logger.get().info("Moved legacy menu messages to lang/zh_cn/message.yml.");
+        } catch (IOException exception) {
+            logger.get().warning("Failed to migrate message.yml to lang/zh_cn/message.yml: "
+                    + exception.getMessage());
         }
     }
 
@@ -596,19 +624,23 @@ final class ConfigurationFiles {
             return;
         }
 
-        String[] localeFiles = {"messages_en.yml", "messages_es.yml", "messages_zh_cn.yml"};
-        for (String fileName : localeFiles) {
-            File legacyFile = new File(dataFolder.get(), fileName);
-            File targetFile = new File(langFolder, fileName);
-            if (!legacyFile.exists()) {
+        for (String locale : List.of("en", "es", "zh_cn")) {
+            File targetFile = new File(new File(langFolder, locale), "messages.yml");
+            File flatFile = new File(langFolder, "messages_" + locale + ".yml");
+            File rootFile = new File(dataFolder.get(), "messages_" + locale + ".yml");
+            File source = flatFile.exists() ? flatFile : rootFile;
+            if (!source.exists() || targetFile.exists()) {
                 continue;
             }
 
             try {
-                Files.move(legacyFile.toPath(), targetFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                logger.get().info("Moved legacy locale file to lang/: " + fileName);
-            } catch (Exception e) {
-                logger.get().warning("Failed to move legacy locale file " + fileName + ": " + e.getMessage());
+                Files.createDirectories(targetFile.toPath().getParent());
+                Files.move(source.toPath(), targetFile.toPath());
+                logger.get().info("Moved legacy locale file " + source.getName()
+                        + " to lang/" + locale + "/messages.yml.");
+            } catch (IOException exception) {
+                logger.get().warning("Failed to migrate locale file " + source.getName()
+                        + ": " + exception.getMessage());
             }
         }
     }

@@ -30,9 +30,51 @@ class PluginConfigurationTest {
         files.ensureResources();
 
         assertTrue(exported.contains("nation.yml"));
-        assertTrue(exported.contains("lang/messages_en.yml"));
+        assertTrue(exported.contains("lang/en/messages.yml"));
+        assertTrue(exported.contains("background-stages.yml"));
+        assertTrue(exported.contains("lang/zh_cn/message.yml"));
+        assertTrue(exported.contains("lang/zh_cn/history.yml"));
         assertFalse(exported.contains("town.yml"));
         assertEquals("rally:\n  enabled: false\n", Files.readString(folder.resolve("town.yml")));
+    }
+
+    @Test
+    void movesLegacyLocalizedFilesIntoLanguageFoldersWithoutOverwriting() throws Exception {
+        Files.writeString(folder.resolve("message.yml"), "menu:\n  title: custom-menu\n");
+        Files.writeString(folder.resolve("history.yml"), "town:\n  title: custom-history\n");
+        Files.createDirectories(folder.resolve("lang"));
+        Files.writeString(folder.resolve("lang/messages_es.yml"), "hello: custom-es\n");
+        Files.writeString(folder.resolve("messages_en.yml"), "hello: custom-en\n");
+        var files = new ConfigurationFiles(
+                folder::toFile, (path, replace) -> { }, () -> Logger.getLogger("PluginConfigurationTest"));
+
+        files.ensureResources();
+
+        assertFalse(Files.exists(folder.resolve("message.yml")));
+        assertFalse(Files.exists(folder.resolve("history.yml")));
+        assertFalse(Files.exists(folder.resolve("lang/messages_es.yml")));
+        assertFalse(Files.exists(folder.resolve("messages_en.yml")));
+        assertEquals("menu:\n  title: custom-menu\n",
+                Files.readString(folder.resolve("lang/zh_cn/message.yml")));
+        assertEquals("town:\n  title: custom-history\n",
+                Files.readString(folder.resolve("lang/zh_cn/history.yml")));
+        assertEquals("hello: custom-es\n",
+                Files.readString(folder.resolve("lang/es/messages.yml")));
+        assertEquals("hello: custom-en\n",
+                Files.readString(folder.resolve("lang/en/messages.yml")));
+    }
+
+    @Test
+    void migratesOldEventTemplateDirectlyIntoChineseHistoryFolder() throws Exception {
+        Files.writeString(folder.resolve("event.yml"), "town:\n  title: legacy-event\n");
+        var files = new ConfigurationFiles(
+                folder::toFile, (path, replace) -> { }, () -> Logger.getLogger("PluginConfigurationTest"));
+
+        files.ensureResources();
+
+        assertFalse(Files.exists(folder.resolve("event.yml")));
+        assertEquals("town:\n  title: legacy-event\n",
+                Files.readString(folder.resolve("lang/zh_cn/history.yml")));
     }
 
     @Test
@@ -127,7 +169,8 @@ class PluginConfigurationTest {
 
         assertFalse(Files.exists(legacy));
         assertFalse(Files.exists(current.resolve("messages_en.yml")));
-        assertEquals("message: legacy", Files.readString(current.resolve("lang/messages_en.yml")));
+        assertEquals("message: legacy",
+                Files.readString(current.resolve("lang/en/messages.yml")));
     }
 
     @Test
@@ -156,7 +199,7 @@ class PluginConfigurationTest {
         assertTrue(configs.getTownConfig().getBoolean("rally.enabled"));
         assertFalse(configs.getTownConfig().getBoolean("history.enabled", true));
         assertTrue(configs.getTownConfig().getBoolean("wealth.enabled"));
-        assertEquals("100.00", configs.getTownConfig().getString("wealth.plot-value"));
+        assertEquals("50.00", configs.getTownConfig().getString("wealth.plot-value"));
         assertEquals("1000.00", configs.getTownConfig().getString("wealth.population-value"));
         assertEquals(6000L, configs.getTownConfig().getLong("wealth.refresh-interval-ticks"));
 
@@ -166,11 +209,71 @@ class PluginConfigurationTest {
         assertFalse(configs.getIdeologyConfig().contains("economy.treasury.defaultTitheType"));
         assertEquals("0", configs.getIdeologyConfig().getString("economy.treasury.defaultTitheAmount"));
         assertEquals("42.00", configs.getTownConfig().getString("rally.cost"));
-        assertEquals("100.00", configs.getTownConfig().getString("wealth.plot-value"));
+        assertEquals("50.00", configs.getTownConfig().getString("wealth.plot-value"));
     }
 
     @Test
-    void migratesFlatBackgroundPresetsToTheirStagesWithoutOverwritingCustomFilter() throws Exception {
+    void reducesKnownDefaultFeesAndPreservesCustomPrices() throws Exception {
+        root.set("config-version", 5);
+        root.set("economy.defaultCurrency", "USD");
+        root.set("economy.exchangeRates.USD", "1.0");
+        root.set("economy.exchangeRates.CC", "0.01");
+        root.set("economy.charges.diplomacyVisitNeutralNone.amount", "1000.00");
+        root.set("economy.charges.diplomacyVisitFriendly.amount", "777.00");
+        Files.writeString(folder.resolve("town.yml"), """
+                wealth:
+                  population-value: "1000.00"
+                  plot-value: "100.00"
+                rally:
+                  cost: "100.00"
+                """);
+        Files.writeString(folder.resolve("nation.yml"), "rally:\n  cost: '250.00'\n");
+        Files.writeString(folder.resolve("organization.yml"), """
+                economy:
+                  charges:
+                    orgFormation:
+                      amount: "25000.00"
+                    orgMaintenance:
+                      amount: "500.00"
+                """);
+        Files.writeString(folder.resolve("ideology.yml"), """
+                rituals:
+                  creationCost: "10000.00"
+                economy:
+                  charges:
+                    religionCreation:
+                      amount: "5000.00"
+                      currency: USD
+                    religionTownConversion:
+                      amount: "2000.00"
+                      currency: CC
+                """);
+
+        var configs = configuration(folder);
+        configs.loadAndMigrate();
+
+        assertEquals("250.00", root.getString("economy.charges.diplomacyVisitNeutralNone.amount"));
+        assertEquals("777.00", root.getString("economy.charges.diplomacyVisitFriendly.amount"));
+        assertEquals("50.00", configs.getTownConfig().getString("wealth.plot-value"));
+        assertEquals("25.00", configs.getTownConfig().getString("rally.cost"));
+        assertEquals("62.50", configs.getNationConfig().getString("rally.cost"));
+        assertEquals("6250.00", configs.getOrganizationConfig().getString(
+                "economy.charges.orgFormation.amount"));
+        assertEquals("125.00", configs.getOrganizationConfig().getString(
+                "economy.charges.orgMaintenance.amount"));
+        assertEquals("2500.00", configs.getIdeologyConfig().getString("rituals.creationCost"));
+        assertEquals("1250.00", configs.getIdeologyConfig().getString(
+                "economy.charges.religionCreation.amount"));
+        assertEquals("default", configs.getIdeologyConfig().getString(
+                "economy.charges.religionCreation.currency"));
+        assertEquals("5.00", configs.getIdeologyConfig().getString(
+                "economy.charges.religionTownConversion.amount"));
+        assertEquals("default", configs.getIdeologyConfig().getString(
+                "economy.charges.religionTownConversion.currency"));
+    }
+
+    @Test
+    void migratesFlatBackgroundPresetsToTheirStageFileWithoutOverwritingCustomFilter() throws Exception {
         Files.writeString(folder.resolve("backgrounds.yml"), """
                 enabled: true
                 forceSelectionOnFirstJoin: true
@@ -198,17 +301,99 @@ class PluginConfigurationTest {
         configs.loadAndMigrate();
 
         var backgrounds = configs.getBackgroundConfig();
+        var stageConfig = configs.getBackgroundStagesConfig();
         assertEquals("My Farm Childhood",
-                backgrounds.getString("stages.childhood.backgrounds.farm_child.title"));
-        assertFalse(backgrounds.contains("stages.adulthood.backgrounds.farm_child"));
-        assertTrue(backgrounds.contains("stages.childhood.backgrounds.custom_life"));
-        assertTrue(backgrounds.contains("stages.adulthood.backgrounds.custom_life"));
-        Map<String, Object> migratedPoints = backgrounds.getConfigurationSection(
-                "stages.adulthood.backgrounds.custom_life.skillPoints").getValues(false);
+                stageConfig.getString("childhood.backgrounds.farm_child.title"));
+        assertFalse(stageConfig.contains("adulthood.backgrounds.farm_child"));
+        assertTrue(stageConfig.contains("childhood.backgrounds.custom_life"));
+        assertTrue(stageConfig.contains("adulthood.backgrounds.custom_life"));
+        Map<String, Object> migratedPoints = stageConfig.getConfigurationSection(
+                "adulthood.backgrounds.custom_life.skillPoints").getValues(false);
         assertEquals(3, migratedPoints.get("auraskills/mining"));
         assertEquals(2, migratedPoints.get("auraskills/farming"));
         assertEquals(List.of("custom-blocked-word"),
                 backgrounds.getStringList("content-filter.blocked-words"));
+        assertFalse(backgrounds.contains("stages"));
+        assertFalse(backgrounds.contains("backgrounds"));
+        assertEquals("sqlite", backgrounds.getString("storage.type"));
+        assertEquals("data/background-stages.db", backgrounds.getString("storage.sqlite.file"));
+        assertEquals("data/background-stages.yml", backgrounds.getString("storage.yaml.file"));
+        assertEquals("", backgrounds.getString("storage.internal.active-type"));
+    }
+
+    @Test
+    void migratesTopLevelStagesIntoBackgroundStagesFileAndRemovesLegacyField() throws Exception {
+        Files.writeString(folder.resolve("backgrounds.yml"), """
+                enabled: true
+                stages:
+                  childhood:
+                    backgrounds:
+                      farm_child:
+                        title: "Custom childhood"
+                        lore:
+                          - "Custom story."
+                        skillPoints:
+                          "auraskills/mining": 5
+                """);
+        var configs = configuration(folder);
+
+        configs.loadAndMigrate();
+
+        assertEquals("Custom childhood", configs.getBackgroundStagesConfig()
+                .getString("childhood.backgrounds.farm_child.title"));
+        assertEquals(Map.of("auraskills/mining", 5),
+                configs.getBackgroundStagesConfig().getConfigurationSection(
+                        "childhood.backgrounds.farm_child.skillPoints").getValues(false));
+        assertFalse(configs.getBackgroundConfig().contains("stages"));
+    }
+
+    @Test
+    void migratesStageSectionAndPrefersItOverExistingStageFileValues() throws Exception {
+        Files.writeString(folder.resolve("backgrounds.yml"), """
+                enabled: true
+                stages:
+                  childhood:
+                    backgrounds:
+                      farm_child:
+                        title: "Legacy customized title"
+                        lore:
+                          - "Legacy customized story."
+                        skillPoints:
+                          "auraskills/mining": 5
+                """);
+        Files.writeString(folder.resolve("background-stages.yml"), """
+                childhood:
+                  backgrounds:
+                    farm_child:
+                      title: "Existing stage file title"
+                      lore:
+                        - "Existing stage file story."
+                      skillPoints:
+                        "auraskills/farming": 5
+                """);
+        var configs = configuration(folder);
+
+        configs.loadAndMigrate();
+
+        assertEquals("Legacy customized title", configs.getBackgroundStagesConfig()
+                .getString("childhood.backgrounds.farm_child.title"));
+        assertEquals(Map.of("auraskills/mining", 5),
+                configs.getBackgroundStagesConfig().getConfigurationSection(
+                        "childhood.backgrounds.farm_child.skillPoints").getValues(false));
+        assertFalse(configs.getBackgroundConfig().contains("stages"));
+    }
+
+    @Test
+    void defaultsBackgroundStageStorageToConfiguredGlobalMysqlBackend() throws Exception {
+        root.set("storage.type", "mysql");
+        Files.writeString(folder.resolve("backgrounds.yml"), "enabled: true\n");
+        var configs = configuration(folder);
+
+        configs.loadAndMigrate();
+
+        assertEquals("mysql", configs.getBackgroundConfig().getString("storage.type"));
+        assertEquals("data/background-stages.db",
+                configs.getBackgroundConfig().getString("storage.sqlite.file"));
     }
 
     @Test

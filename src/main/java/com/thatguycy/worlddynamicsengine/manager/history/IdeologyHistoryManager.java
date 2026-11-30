@@ -66,11 +66,12 @@ public final class IdeologyHistoryManager {
     }
 
     public void reload() {
-        File file = new File(plugin.getDataFolder(), "history.yml");
-        if (!file.exists()) plugin.saveResource("history.yml", false);
+        String resourcePath = "lang/zh_cn/history.yml";
+        File file = new File(plugin.getDataFolder(), resourcePath);
+        if (!file.exists()) plugin.saveResource(resourcePath, false);
         templates = YamlConfiguration.loadConfiguration(file);
         try (Reader reader = new InputStreamReader(
-                Objects.requireNonNull(plugin.getResource("history.yml")), StandardCharsets.UTF_8)) {
+                Objects.requireNonNull(plugin.getResource(resourcePath)), StandardCharsets.UTF_8)) {
             YamlConfiguration defaults = YamlConfiguration.loadConfiguration(reader);
             templates.setDefaults(defaults);
         } catch (IOException ex) {

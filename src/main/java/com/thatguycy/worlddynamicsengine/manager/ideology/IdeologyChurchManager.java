@@ -1103,7 +1103,7 @@ public final class IdeologyChurchManager {
     private EconomyBridge.Charge churchCreationCharge(EconomyBridge economy) {
         BigDecimal amount;
         try {
-            amount = new BigDecimal(config().getString("economy.governance.churchCreation.amount", "5000.00"));
+            amount = new BigDecimal(config().getString("economy.governance.churchCreation.amount", "1250.00"));
         } catch (NumberFormatException ex) {
             throw new IllegalStateException("Invalid church creation fee.", ex);
         }

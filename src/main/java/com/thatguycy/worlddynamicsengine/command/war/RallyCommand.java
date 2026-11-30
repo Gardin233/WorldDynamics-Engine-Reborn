@@ -110,7 +110,7 @@ public final class RallyCommand implements CommandExecutor {
         }
         BigDecimal amount;
         try {
-            amount = parseCost(config.getString("rally.cost", national ? "250.00" : "100.00"));
+            amount = parseCost(config.getString("rally.cost", national ? "62.50" : "25.00"));
         } catch (IllegalArgumentException ex) {
             plugin.getLogger().warning("Invalid rally.cost in " + (national ? "nation.yml" : "town.yml"));
             send(player, "rally_disabled");

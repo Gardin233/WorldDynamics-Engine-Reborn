@@ -12,8 +12,10 @@ import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
@@ -24,7 +26,6 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.scheduler.BukkitTask;
 
 /** Shared Dialog, timeout, Tynan text, and reward behavior for random text events. */
 abstract class RandomTextEvent implements GameEvent {
@@ -87,35 +88,76 @@ abstract class RandomTextEvent implements GameEvent {
                     .generateRandomPersonName(language, seed);
             var eventConfig = plugin.getEventManager().getConfig().getConfigurationSection(configPath);
             var rewardConfig = eventConfig == null ? null : eventConfig.getConfigurationSection("rewards");
-            RandomTextRewardPool.Reward reward = RandomTextRewardPool.roll(
-                    rewardConfig, plugin, new Random(seed ^ 31L));
+            String rewardSelection = eventConfig == null
+                    ? "single" : eventConfig.getString("reward-selection", "single");
+            String singleRewardType = eventConfig == null
+                    ? "mixed" : eventConfig.getString("single-reward-type", "mixed");
+            Random rewardRandom = new Random(seed ^ 31L);
+            boolean threeChoice = "three-choice".equalsIgnoreCase(rewardSelection)
+                    || ("random".equalsIgnoreCase(rewardSelection) && rewardRandom.nextBoolean());
             EconomyBridge economy = plugin.getEconomyBridge();
-            String currency = economy == null ? "" : economy.getDefaultCurrency();
-            if (economy == null || !economy.supportsExactCurrency(currency)) {
-                reward = new RandomTextRewardPool.Reward(BigDecimal.ZERO, reward.item());
+            String currency = RandomTextRewardPool.configuredCurrency(
+                    rewardConfig, economy == null ? "" : economy.getDefaultCurrency());
+            boolean currencyAvailable = economy != null && economy.supportsExactCurrency(currency);
+
+            RandomTextRewardPool.Reward reward = null;
+            List<RandomTextRewardPool.Choice> rewardChoices = List.of();
+            if (threeChoice) {
+                rewardChoices = RandomTextRewardPool.rollThreeChoices(rewardConfig, plugin, rewardRandom);
+                if (!currencyAvailable) {
+                    rewardChoices = rewardChoices.stream()
+                            .map(choice -> new RandomTextRewardPool.Choice(choice.category(),
+                                    new RandomTextRewardPool.Reward(BigDecimal.ZERO, choice.reward().items())))
+                            .toList();
+                }
+            } else {
+                reward = RandomTextRewardPool.rollSingle(
+                        rewardConfig, plugin, singleRewardType, rewardRandom);
+                if (!currencyAvailable) {
+                    reward = new RandomTextRewardPool.Reward(BigDecimal.ZERO, reward.items());
+                }
             }
-            String itemName = reward.item() == null
-                    ? ("en".equals(language) ? "no item" : "无") : reward.itemName();
-            String rewardMoney = economy != null && economy.supportsExactCurrency(currency)
-                    ? economy.format(reward.money(), currency) : reward.money().toPlainString();
-            String rewardSummary = "en".equals(language)
-                    ? rewardMoney + " currency and " + itemName
-                    : rewardMoney + "货币与" + itemName;
+            String rewardMoney = formatMoney(
+                    reward == null ? BigDecimal.ZERO : reward.money(), economy, currency);
+            String rewardItem = reward == null ? "" : reward.itemName();
+            String rewardSummary = threeChoice
+                    ? plugin.getLocaleMessage(mayor.getLocale(), "random_text_reward_three_summary")
+                    : singleRewardSummary(mayor, reward, rewardMoney);
+            if (threeChoice) {
+                rewardMoney = rewardSummary;
+                rewardItem = plugin.getLocaleMessage(
+                        mayor.getLocale(), "random_text_reward_three_item_hint");
+            }
             TynanGeneratedText generated = plugin.getTynanTextCompositionManager()
                     .generateRandomEventText(language, eventId, Map.of(
                             "PERSON", personName,
                             "TOWN", context.townName(),
                             "REWARD", rewardSummary), seed);
-            TextOffer offer = new TextOffer(context, townKey, reward, mayor);
-            present(mayor, personName, generated.text(), reward, offer);
-
-            long timeoutSeconds = Math.max(30L, Math.min(86_400L,
-                    plugin.getEventManager().getConfig().getLong(configPath + ".duration-seconds", 300L)));
-            offer.timeoutTask = Bukkit.getScheduler().runTaskLater(plugin,
-                    () -> expireOffer(offer),
-                    timeoutSeconds * 20L);
+            TextOffer offer = new TextOffer(context, townKey, mayor, currency);
+            String title = dialogTitle(personName, context);
+            String body = dialogBody(personName, generated.text(), rewardSummary,
+                    rewardMoney, rewardItem, context);
+            var expiryConfig = eventConfig == null
+                    ? null : eventConfig.getConfigurationSection("task-expiry");
+            var taskManager = plugin.getEventManager().getRandomTextTaskManager();
+            List<RandomTextTaskManager.TaskChoice> taskChoices = new ArrayList<>();
+            if (threeChoice) {
+                for (RandomTextRewardPool.Choice choice : rewardChoices) {
+                    taskChoices.add(new RandomTextTaskManager.TaskChoice(
+                            choiceLabel(choice, mayor, economy, currency),
+                            clicker -> resolveOffer(clicker, offer, choice.reward())));
+                }
+            }
+            RandomTextRewardPool.Reward singleReward = reward;
+            taskManager.add(context.eventId(), mayor, context.townName(), title, body,
+                    context.town().getWorld(), expiryConfig, taskChoices,
+                    clicker -> resolveOffer(clicker, offer, singleReward),
+                    clicker -> resolveOffer(clicker, offer, null),
+                    () -> expireOffer(offer));
+            present(mayor, title, body + "\n\n" + taskManager.expiryLine(context.eventId(), mayor), offer);
             return offer;
         } catch (RuntimeException exception) {
+            plugin.getEventManager().getRandomTextTaskManager().remove(context.eventId());
             PENDING_TOWNS.remove(townKey);
             plugin.getLogger().warning("Could not create random text event '" + eventId
                     + "': " + exception.getMessage());
@@ -126,16 +168,16 @@ abstract class RandomTextEvent implements GameEvent {
     protected abstract String dialogTitle(String personName, RandomEventContext context);
 
     protected abstract String dialogBody(String personName, String generatedText,
-                                         RandomTextRewardPool.Reward reward, RandomEventContext context);
+                                         String rewardSummary, String rewardMoney, String rewardItem,
+                                         RandomEventContext context);
 
     /** Starts the event-specific action; returning false keeps the reward unclaimed. */
     protected abstract boolean onAccepted(RandomEventContext context);
 
-    private void present(Player mayor, String personName, String generatedText,
-                         RandomTextRewardPool.Reward reward, TextOffer offer) {
-        DialogBase base = DialogBase.builder(component(dialogTitle(personName, offer.context)))
+    private void present(Player mayor, String title, String body, TextOffer offer) {
+        DialogBase base = DialogBase.builder(component(title))
                 .body(List.of(DialogBody.plainMessage(
-                        component(dialogBody(personName, generatedText, reward, offer.context)), 420)))
+                        component(body), 420)))
                 .canCloseWithEscape(true)
                 .afterAction(DialogBase.DialogAfterAction.CLOSE)
                 .build();
@@ -144,42 +186,107 @@ abstract class RandomTextEvent implements GameEvent {
         Duration callbackLifetime = Duration.ofSeconds(callbackSeconds);
         ActionButton accept = button(
                 plugin.getEventManager().getConfig().getString(configPath + ".messages.accept", "接受"),
-                mayor, offer, true, callbackLifetime);
+                mayor, offer, OfferAction.ACCEPT, callbackLifetime);
+        ActionButton defer = button(
+                plugin.getEventManager().getConfig().getString(configPath + ".messages.defer", "稍后处理"),
+                mayor, offer, OfferAction.DEFER, callbackLifetime);
         ActionButton decline = button(
                 plugin.getEventManager().getConfig().getString(configPath + ".messages.decline", "拒绝"),
-                mayor, offer, false, callbackLifetime);
+                mayor, offer, OfferAction.DECLINE, callbackLifetime);
         mayor.showDialog(Dialog.create(builder -> builder.empty()
                 .base(base)
-                .type(DialogType.multiAction(List.of(accept), decline, 1))));
+                .type(DialogType.multiAction(List.of(accept, defer), decline, 2))));
     }
 
     private ActionButton button(String label, Player mayor, TextOffer offer,
-                                boolean accept, Duration lifetime) {
+                                OfferAction action, Duration lifetime) {
         return ActionButton.builder(component(label))
                 .width(200)
                 .action(DialogAction.customClick((response, audience) -> {
                     if (audience instanceof Player clicker
                             && clicker.getUniqueId().equals(mayor.getUniqueId())) {
-                        Bukkit.getScheduler().runTask(plugin, () -> resolveOffer(clicker, offer, accept));
+                        Bukkit.getScheduler().runTask(plugin, () -> {
+                            if (!clicker.isOnline() || offer.closed) {
+                                return;
+                            }
+                            var tasks = plugin.getEventManager().getRandomTextTaskManager();
+                            switch (action) {
+                                case ACCEPT -> tasks.accept(offer.eventId(), clicker);
+                                case DEFER -> tasks.defer(offer.eventId(), clicker);
+                                case DECLINE -> tasks.reject(offer.eventId(), clicker);
+                            }
+                        });
                     }
                 }, ClickCallback.Options.builder().uses(1).lifetime(lifetime).build()))
                 .build();
     }
 
-    private void resolveOffer(Player mayor, TextOffer offer, boolean accepted) {
+    private void resolveOffer(Player mayor, TextOffer offer, RandomTextRewardPool.Reward reward) {
         if (offer.closed || !mayor.isOnline()) {
             return;
         }
-        if (accepted) {
-            if (!onAccepted(offer.context)) {
+        if (reward != null) {
+            RandomEventContext currentContext = plugin.getEventManager()
+                    .refreshTownContext(offer.context);
+            if (currentContext == null || !onAccepted(currentContext)) {
                 mayor.sendMessage(plugin.formatLocaleMessage(mayor.getLocale(),
                         "random_text_event_start_failed"));
                 plugin.getEventManager().finishEvent(offer.context.eventId(), false);
                 return;
             }
-            grantReward(mayor, offer.reward);
+            grantReward(mayor, reward, offer.currency);
         }
         plugin.getEventManager().finishEvent(offer.context.eventId(), false);
+    }
+
+    private String choiceLabel(RandomTextRewardPool.Choice choice, Player mayor,
+                               EconomyBridge economy, String currency) {
+        RandomTextRewardPool.Reward reward = choice.reward();
+        String key = switch (choice.category()) {
+            case ITEMS -> "random_text_reward_choice_items";
+            case MONEY -> "random_text_reward_choice_money";
+            case MIXED -> "random_text_reward_choice_mixed";
+        };
+        String money = formatMoney(reward.money(), economy, currency);
+        return switch (choice.category()) {
+            case ITEMS -> plugin.formatLocaleMessage(
+                    mayor.getLocale(), key, reward.itemName());
+            case MONEY -> plugin.formatLocaleMessage(mayor.getLocale(), key, money);
+            case MIXED -> plugin.formatLocaleMessage(
+                    mayor.getLocale(), key, money, reward.itemName());
+        };
+    }
+
+    private String formatMoney(BigDecimal amount, EconomyBridge economy, String currency) {
+        if (economy == null || !economy.supportsExactCurrency(currency)) {
+            return amount.toPlainString();
+        }
+        String formatted = economy.format(amount, currency);
+        String currencyId = currency == null ? "" : currency.trim();
+        if (currencyId.isEmpty()
+                || formatted.toLowerCase(Locale.ROOT).contains(currencyId.toLowerCase(Locale.ROOT))) {
+            return formatted;
+        }
+        return formatted + " (" + currencyId + ")";
+    }
+
+    private String singleRewardSummary(Player player, RandomTextRewardPool.Reward reward,
+                                       String formattedMoney) {
+        boolean hasMoney = reward.money().signum() > 0;
+        boolean hasItems = !reward.items().isEmpty();
+        if (hasMoney && hasItems) {
+            return plugin.formatLocaleMessage(player.getLocale(),
+                    "random_text_reward_single_mixed", formattedMoney, reward.itemName());
+        }
+        if (hasMoney) {
+            return plugin.formatLocaleMessage(player.getLocale(),
+                    "random_text_reward_single_money", formattedMoney);
+        }
+        if (hasItems) {
+            return plugin.formatLocaleMessage(player.getLocale(),
+                    "random_text_reward_single_items", reward.itemName());
+        }
+        return plugin.getLocaleMessage(player.getLocale(), "random_text_reward_single_none");
     }
 
     private void expireOffer(TextOffer offer) {
@@ -188,32 +295,27 @@ abstract class RandomTextEvent implements GameEvent {
         }
         plugin.getEventManager().finishEvent(offer.context.eventId(), false);
         if (offer.mayor.isOnline()) {
-            DialogBase expired = DialogBase.builder(component(
-                            plugin.getEventManager().getConfig().getString(
-                                    configPath + ".messages.expired", "§7这项提议已过期。")))
-                    .canCloseWithEscape(true)
-                    .afterAction(DialogBase.DialogAfterAction.CLOSE)
-                    .build();
-            offer.mayor.showDialog(Dialog.create(builder -> builder.empty()
-                    .base(expired).type(DialogType.notice())));
+            offer.mayor.sendMessage(component(plugin.getEventManager().getConfig().getString(
+                    configPath + ".messages.expired", "§7这项提议已过期。")));
         }
     }
 
-    private void grantReward(Player player, RandomTextRewardPool.Reward reward) {
+    private void grantReward(Player player, RandomTextRewardPool.Reward reward, String currency) {
         if (reward.money().signum() > 0) {
             EconomyBridge economy = plugin.getEconomyBridge();
-            String currency = economy == null ? "" : economy.getDefaultCurrency();
             if (economy != null && economy.supportsExactCurrency(currency)
                     && economy.depositExact(player.getUniqueId(), player.getWorld().getName(),
                             economy.charge(reward.money(), currency)).success()) {
                 player.sendMessage(plugin.formatLocaleMessage(player.getLocale(),
-                        "random_text_event_reward_money", economy.format(reward.money(), currency)));
+                        "random_text_event_reward_money", formatMoney(reward.money(), economy, currency)));
             }
         }
-        ItemStack item = reward.item();
-        if (item != null) {
-            player.getInventory().addItem(item).values().forEach(overflow ->
-                    player.getWorld().dropItemNaturally(player.getLocation(), overflow));
+        List<ItemStack> items = reward.items();
+        if (!items.isEmpty()) {
+            for (ItemStack item : items) {
+                player.getInventory().addItem(item).values().forEach(overflow ->
+                        player.getWorld().dropItemNaturally(player.getLocation(), overflow));
+            }
             player.sendMessage(plugin.formatLocaleMessage(player.getLocale(),
                     "random_text_event_reward_item", reward.itemName()));
         }
@@ -226,17 +328,15 @@ abstract class RandomTextEvent implements GameEvent {
     private final class TextOffer implements EventOccurrence {
         private final RandomEventContext context;
         private final String townKey;
-        private final RandomTextRewardPool.Reward reward;
         private final Player mayor;
+        private final String currency;
         private boolean closed;
-        private BukkitTask timeoutTask;
 
-        private TextOffer(RandomEventContext context, String townKey,
-                          RandomTextRewardPool.Reward reward, Player mayor) {
+        private TextOffer(RandomEventContext context, String townKey, Player mayor, String currency) {
             this.context = context;
             this.townKey = townKey;
-            this.reward = reward;
             this.mayor = mayor;
+            this.currency = currency;
         }
 
         @Override
@@ -265,6 +365,11 @@ abstract class RandomTextEvent implements GameEvent {
         }
 
         @Override
+        public boolean endsWhenTownEmpty() {
+            return false;
+        }
+
+        @Override
         public void onForcedClose() {
             if (!mayor.isOnline()) {
                 return;
@@ -282,10 +387,13 @@ abstract class RandomTextEvent implements GameEvent {
         public void finish(boolean successful) {
             closed = true;
             PENDING_TOWNS.remove(townKey);
-            if (timeoutTask != null) {
-                timeoutTask.cancel();
-                timeoutTask = null;
-            }
+            plugin.getEventManager().getRandomTextTaskManager().remove(eventId());
         }
+    }
+
+    private enum OfferAction {
+        ACCEPT,
+        DEFER,
+        DECLINE
     }
 }

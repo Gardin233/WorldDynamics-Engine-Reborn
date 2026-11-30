@@ -4,10 +4,13 @@ import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -18,6 +21,8 @@ import org.bukkit.event.entity.PotionSplashEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.PotionMeta;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.potion.PotionEffectTypeCategory;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -27,6 +32,8 @@ public final class PotionDoctrineManager implements Listener {
     private static final String CONFIG_PATH = "mood.doctrineActions.potions.";
     private static final String INEBRIATION_SOURCE = "potion:inebriation";
     static final String ALCHEMY_SOURCE_PREFIX = "potion:alchemy_dependency|";
+    private static final long ALCHEMY_DEBUFF_CHECK_INTERVAL_TICKS = 10L;
+    private static final int ALCHEMY_DEBUFF_DURATION_TICKS = 30;
 
     private final WorldDynamicsEngine plugin;
     private Set<String> craftEnginePotionItems = Set.of();
@@ -52,6 +59,8 @@ public final class PotionDoctrineManager implements Listener {
     private int cravingMood;
     private int madnessMood;
     private BukkitTask refreshTask;
+    private BukkitTask debuffTask;
+    private final Map<UUID, PotionEffectType> managedAlchemyDebuffs = new HashMap<>();
 
     public PotionDoctrineManager(WorldDynamicsEngine plugin) {
         this.plugin = plugin;
@@ -100,14 +109,24 @@ public final class PotionDoctrineManager implements Listener {
 
     public void start() {
         if (refreshTask != null) refreshTask.cancel();
+        if (debuffTask != null) debuffTask.cancel();
         refreshTask = plugin.getServer().getScheduler().runTaskTimer(
                 plugin, this::refreshDependenceMoodModifiers, 20L, 20L * 60L);
+        debuffTask = plugin.getServer().getScheduler().runTaskTimer(
+                plugin, this::refreshAlchemyDebuffs,
+                ALCHEMY_DEBUFF_CHECK_INTERVAL_TICKS, ALCHEMY_DEBUFF_CHECK_INTERVAL_TICKS);
     }
 
     public void stop() {
-        if (refreshTask == null) return;
-        refreshTask.cancel();
-        refreshTask = null;
+        if (refreshTask != null) {
+            refreshTask.cancel();
+            refreshTask = null;
+        }
+        if (debuffTask != null) {
+            debuffTask.cancel();
+            debuffTask = null;
+        }
+        clearManagedAlchemyDebuffs();
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -241,6 +260,46 @@ public final class PotionDoctrineManager implements Listener {
         };
         plugin.getMoodManager().replacePersistentMoodModifier(
                 resident.getUserUUID(), ALCHEMY_SOURCE_PREFIX, source, mood);
+    }
+
+    private void refreshAlchemyDebuffs() {
+        if (plugin.getResidentManager() == null) return;
+        long now = System.currentTimeMillis();
+        for (Player player : plugin.getServer().getOnlinePlayers()) {
+            UUID playerId = player.getUniqueId();
+            PotionEffectType expectedDebuff = null;
+            WDEresident resident = plugin.getResidentManager().getResident(playerId);
+            if (enabled && plugin.getMoodManager() != null
+                    && plugin.getMoodManager().shouldProcessMoodAction(player)
+                    && resident != null && resident.getAlchemyDependencyPercent() > 0) {
+                double satisfaction = resident.getAlchemySatisfactionAt(
+                        now, satisfactionDecayPerHour, maxDependencyDecayAccelerationPercent);
+                AlchemyDependencyCalculator.Stage stage = AlchemyDependencyCalculator.stageAt(
+                        satisfaction, satisfiedMinimum, deficientMinimum, cravingMinimum);
+                expectedDebuff = AlchemyDependencyCalculator.debuffFor(stage);
+            }
+
+            PotionEffectType managedDebuff = managedAlchemyDebuffs.get(playerId);
+            if (managedDebuff != null && !managedDebuff.equals(expectedDebuff)) {
+                player.removePotionEffect(managedDebuff);
+                managedAlchemyDebuffs.remove(playerId);
+            }
+            if (expectedDebuff == null) continue;
+
+            player.addPotionEffect(new PotionEffect(
+                    expectedDebuff, ALCHEMY_DEBUFF_DURATION_TICKS, 0, false, false, false), true);
+            managedAlchemyDebuffs.put(playerId, expectedDebuff);
+        }
+    }
+
+    private void clearManagedAlchemyDebuffs() {
+        for (Map.Entry<UUID, PotionEffectType> entry : managedAlchemyDebuffs.entrySet()) {
+            Player player = plugin.getServer().getPlayer(entry.getKey());
+            if (player != null) {
+                player.removePotionEffect(entry.getValue());
+            }
+        }
+        managedAlchemyDebuffs.clear();
     }
 
     private int boundedInt(org.bukkit.configuration.file.FileConfiguration config, String key,

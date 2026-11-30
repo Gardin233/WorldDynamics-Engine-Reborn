@@ -49,4 +49,23 @@ class WDEresidentBackgroundTest {
         assertEquals(Map.of(), resident.getBackgroundSkillPoints(RoleBackgroundStage.CHILDHOOD));
         assertTrue(!resident.hasSelectedRoleBackground());
     }
+
+    @Test
+    void externalizedResidentCopyOmitsBackgroundSnapshotsWithoutChangingMemoryState() {
+        WDEresident resident = new WDEresident(UUID.randomUUID(), "Ada");
+        resident.setChildhoodBackgroundId("farm_child");
+        resident.setBackgroundSkillPoints(RoleBackgroundStage.CHILDHOOD,
+                Map.of("auraskills/farming", 5));
+        resident.markBackgroundBonusApplied("background-stage:childhood:farm_child");
+
+        WDEresident databaseCopy = resident.withoutBackgroundStageData();
+
+        assertEquals("", databaseCopy.getChildhoodBackgroundId());
+        assertEquals(Map.of(), databaseCopy.getBackgroundSkillPoints(RoleBackgroundStage.CHILDHOOD));
+        assertTrue(databaseCopy.getAppliedBackgroundBonusIds().isEmpty());
+        assertEquals("farm_child", resident.getChildhoodBackgroundId());
+        assertEquals(Map.of("auraskills/farming", 5),
+                resident.getBackgroundSkillPoints(RoleBackgroundStage.CHILDHOOD));
+        assertTrue(resident.hasAppliedBackgroundBonus("background-stage:childhood:farm_child"));
+    }
 }

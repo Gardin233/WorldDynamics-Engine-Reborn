@@ -27,6 +27,7 @@ import org.bukkit.plugin.Plugin;
 public class BackgroundManager {
     private final WorldDynamicsEngine plugin;
     private final ResidentManager residentManager;
+    private final BackgroundStageStorage stageStorage;
     private final Map<RoleBackgroundStage, Map<String, RoleBackgroundDefinition>> definitions;
     private final Map<String, RoleBackgroundDefinition> roleDefinitions;
     private final Map<String, RoleBackgroundDefinition> communityDefinitions = new LinkedHashMap<>();
@@ -39,12 +40,17 @@ public class BackgroundManager {
     public BackgroundManager(WorldDynamicsEngine plugin, ResidentManager residentManager) {
         this.plugin = plugin;
         this.residentManager = residentManager;
+        this.stageStorage = new BackgroundStageStorage(plugin);
+        residentManager.setBackgroundStageStorage(stageStorage);
         this.definitions = new EnumMap<>(RoleBackgroundStage.class);
         this.roleDefinitions = new LinkedHashMap<>();
         reloadDefinitions();
     }
 
     public void reloadDefinitions() {
+        if (stageStorage.reload(residentManager)) {
+            residentManager.saveResidents();
+        }
         definitions.clear();
         for (RoleBackgroundStage stage : RoleBackgroundStage.values()) {
             definitions.put(stage, new LinkedHashMap<>());
@@ -53,9 +59,10 @@ public class BackgroundManager {
         communityDefinitions.clear();
 
         FileConfiguration config = plugin.getBackgroundConfig();
+        FileConfiguration stageConfig = plugin.getBackgroundStagesConfig();
         enabled = config != null && config.getBoolean("enabled", false);
         forceSelectionOnFirstJoin = config != null && config.getBoolean("forceSelectionOnFirstJoin", false);
-        if (config == null) {
+        if (config == null || stageConfig == null) {
             backgroundTextFilter = new BackgroundTextFilter(List.of());
             return;
         }
@@ -63,7 +70,8 @@ public class BackgroundManager {
         backgroundTextFilter = new BackgroundTextFilter(config.getStringList("content-filter.blocked-words"));
 
         for (RoleBackgroundStage stage : RoleBackgroundStage.values()) {
-            ConfigurationSection backgroundsSection = config.getConfigurationSection("stages." + stage.getConfigKey() + ".backgrounds");
+            ConfigurationSection backgroundsSection = stageConfig.getConfigurationSection(
+                    stage.getConfigKey() + ".backgrounds");
             if (backgroundsSection == null) {
                 continue;
             }
@@ -73,14 +81,14 @@ public class BackgroundManager {
                     continue;
                 }
                 String normalizedId = backgroundId.trim().toLowerCase(Locale.ROOT);
-                String basePath = "stages." + stage.getConfigKey() + ".backgrounds." + backgroundId;
-                String title = config.getString(basePath + ".title", backgroundId);
-                List<String> lore = config.getStringList(basePath + ".lore");
+                String basePath = stage.getConfigKey() + ".backgrounds." + backgroundId;
+                String title = stageConfig.getString(basePath + ".title", backgroundId);
+                List<String> lore = stageConfig.getStringList(basePath + ".lore");
                 Map<String, Integer> skillPoints = readConfiguredValues(
-                        config.getConfigurationSection(basePath + ".skillPoints"));
-                if (!config.contains(basePath + ".skillPoints")) {
+                        stageConfig.getConfigurationSection(basePath + ".skillPoints"));
+                if (!stageConfig.contains(basePath + ".skillPoints")) {
                     skillPoints = distributeLegacyStagePoints(
-                            config.getConfigurationSection(basePath + ".skillLevelBonuses"));
+                            stageConfig.getConfigurationSection(basePath + ".skillLevelBonuses"));
                 }
                 if (!BackgroundPointRules.isValid(skillPoints)) {
                     plugin.getLogger().warning("Ignoring " + stage.getConfigKey() + " background " + backgroundId
@@ -121,7 +129,7 @@ public class BackgroundManager {
             }
         }
 
-        ConfigurationSection roleSection = config.getConfigurationSection("backgrounds");
+        ConfigurationSection roleSection = stageConfig.getConfigurationSection("backgrounds");
         if (roleSection != null) {
             for (String backgroundId : roleSection.getKeys(false)) {
                 String basePath = "backgrounds." + backgroundId;
@@ -129,12 +137,12 @@ public class BackgroundManager {
                     continue;
                 }
                 Map<String, Integer> skillPoints = readConfiguredValues(
-                        config.getConfigurationSection(basePath + ".skillPoints"));
+                        stageConfig.getConfigurationSection(basePath + ".skillPoints"));
                 if (BackgroundPointRules.isValid(skillPoints)) {
                     String normalizedId = backgroundId.trim().toLowerCase(Locale.ROOT);
                     roleDefinitions.put(normalizedId, new RoleBackgroundDefinition(normalizedId,
-                            config.getString(basePath + ".title", backgroundId),
-                            config.getStringList(basePath + ".lore"), skillPoints));
+                            stageConfig.getString(basePath + ".title", backgroundId),
+                            stageConfig.getStringList(basePath + ".lore"), skillPoints));
                 }
             }
         }

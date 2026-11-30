@@ -7,6 +7,12 @@ import org.junit.jupiter.api.Test;
 
 class StrengthFormulaEvaluatorTest {
     @Test
+    void keepsMinimumStrengthForTownsAtTheRaidWealthThreshold() {
+        assertEquals(1, StrengthFormulaEvaluator.calculatePoints(
+                "max(1, floor(wealth / 10000))", 1200, 100));
+    }
+
+    @Test
     void evaluatesArithmeticAndCommonFunctions() {
         assertEquals(4, StrengthFormulaEvaluator.calculatePoints(
                 "max(2, floor(wealth / 10000)) * 2", 25_001, 100));

@@ -37,6 +37,19 @@ final class PhantomMigrationEvent implements AttackGameEvent {
     }
 
     @Override
+    public boolean isEligible(RandomEventContext context) {
+        if (context == null || context.town() == null || context.town().getWorld() == null) {
+            return false;
+        }
+        return isNight(context.town().getWorld().getTime());
+    }
+
+    static boolean isNight(long worldTime) {
+        long timeOfDay = Math.floorMod(worldTime, 24_000L);
+        return timeOfDay >= 13_000L && timeOfDay < 23_000L;
+    }
+
+    @Override
     public EventOccurrence execute(RandomEventContext context) {
         var config = plugin.getEventManager().getConfig();
         ConfigurationSection eventConfig = config.getConfigurationSection("phantom-migration");
@@ -67,6 +80,7 @@ final class PhantomMigrationEvent implements AttackGameEvent {
         for (Location location : locations) {
             Entity entity = location.getWorld().spawnEntity(location, EntityType.PHANTOM);
             if (entity instanceof Phantom phantom) {
+                EventMobEffects.applyHighlight(phantom);
                 spawnedPhantoms.add(phantom);
             } else {
                 entity.remove();

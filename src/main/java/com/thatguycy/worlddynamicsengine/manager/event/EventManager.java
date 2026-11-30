@@ -36,6 +36,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.EntityPortalEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
@@ -60,6 +61,7 @@ public final class EventManager implements Listener, RandomEventRegistry {
     private final Map<UUID, EventOccurrence> activeEvents = new HashMap<>();
     private final Map<String, List<EventOccurrence>> activeTownEvents = new HashMap<>();
     private final Random random = new Random();
+    private final RandomTextTaskManager randomTextTaskManager;
     private final NamespacedKey raidOwnerKey;
     private final NamespacedKey netherInvasionKey;
     private final NamespacedKey maddenedAnimalKey;
@@ -69,6 +71,7 @@ public final class EventManager implements Listener, RandomEventRegistry {
 
     public EventManager(WorldDynamicsEngine plugin) {
         this.plugin = plugin;
+        this.randomTextTaskManager = new RandomTextTaskManager(plugin);
         this.raidOwnerKey = new NamespacedKey(plugin, "raid_owner");
         this.netherInvasionKey = new NamespacedKey(plugin, "nether_invasion_id");
         this.maddenedAnimalKey = new NamespacedKey(plugin, "maddened_animal_id");
@@ -90,6 +93,7 @@ public final class EventManager implements Listener, RandomEventRegistry {
     public void start() {
         stop();
         removeOrphanedEntities();
+        randomTextTaskManager.start();
         long interval = Math.max(20L, config.getLong("generation.check-interval-ticks", 6000L));
         generationTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::checkEvents, interval, interval);
     }
@@ -104,10 +108,15 @@ public final class EventManager implements Listener, RandomEventRegistry {
         }
         activeEvents.clear();
         activeTownEvents.clear();
+        randomTextTaskManager.stop();
     }
 
     public FileConfiguration getConfig() {
         return config;
+    }
+
+    public RandomTextTaskManager getRandomTextTaskManager() {
+        return randomTextTaskManager;
     }
 
     public ForceEventResult forceEvent(String eventId, String townName, Player requestedTarget) {
@@ -160,7 +169,7 @@ public final class EventManager implements Listener, RandomEventRegistry {
         int population = Math.max(town.getResidents().size(), townPlayers.size());
         int strengthPoints = 1;
         if (event.requiresStrengthPoints()) {
-            String formula = config.getString("generation.strength-formula", "floor(wealth / 10000)");
+            String formula = config.getString("generation.strength-formula", "max(1, floor(wealth / 10000))");
             int maximumPoints = Math.max(0, config.getInt("generation.maximum-strength-points", 100));
             try {
                 strengthPoints = StrengthFormulaEvaluator.calculatePoints(
@@ -326,6 +335,38 @@ public final class EventManager implements Listener, RandomEventRegistry {
         return config.getString(eventId + ".messages." + key, "");
     }
 
+    void sendTownMessage(String townName, String text) {
+        for (Player player : onlineTownPlayers(townName, null)) {
+            player.sendMessage(text);
+        }
+    }
+
+    RandomEventContext refreshTownContext(RandomEventContext sourceContext) {
+        if (sourceContext == null) {
+            return null;
+        }
+        Set<UUID> residentIds = new HashSet<>();
+        for (Resident resident : sourceContext.town().getResidents()) {
+            if (resident != null && resident.getUUID() != null) {
+                residentIds.add(resident.getUUID());
+            }
+        }
+        List<Player> onlinePlayers = new ArrayList<>(plugin.getServer().getOnlinePlayers().stream()
+                .filter(player -> residentIds.contains(player.getUniqueId()))
+                .toList());
+        if (onlinePlayers.isEmpty()) {
+            return null;
+        }
+        UUID currentMayorId = sourceContext.town().getMayor() == null
+                ? null : sourceContext.town().getMayor().getUUID();
+        Player target = onlinePlayers.stream()
+                .filter(player -> player.getUniqueId().equals(currentMayorId))
+                .findFirst().orElse(onlinePlayers.get(0));
+        return new RandomEventContext(sourceContext.eventId(), target, sourceContext.town(),
+                sourceContext.townWealth(), onlinePlayers.size(),
+                sourceContext.town().getResidents().size(), onlinePlayers, sourceContext.strengthPoints());
+    }
+
     boolean executeForcedEvent(String eventId, RandomEventContext sourceContext) {
         if (!plugin.getServer().isPrimaryThread() || sourceContext == null) {
             return false;
@@ -349,12 +390,26 @@ public final class EventManager implements Listener, RandomEventRegistry {
         return true;
     }
 
-    void chargeSuccessfulRaidLoss(UUID playerId, String worldName) {
+    void chargeSuccessfulRaidLoss(UUID playerId, String worldName, String townName) {
         EconomyBridge economy = plugin.getEconomyBridge();
         if (economy == null || !economy.supportsExactCurrency(economy.getDefaultCurrency())) {
             return;
         }
         String currency = economy.getDefaultCurrency();
+        Set<UUID> chargedPlayers = new HashSet<>();
+        if (playerId != null) {
+            chargeRaidLoss(playerId, worldName, economy, currency);
+            chargedPlayers.add(playerId);
+        }
+        for (Player player : onlineTownPlayers(townName, null)) {
+            if (chargedPlayers.add(player.getUniqueId())) {
+                chargeRaidLoss(player.getUniqueId(), player.getWorld().getName(), economy, currency);
+            }
+        }
+    }
+
+    private void chargeRaidLoss(UUID playerId, String worldName,
+                                EconomyBridge economy, String currency) {
         BigDecimal balance = economy.getBalance(playerId, worldName, currency).max(BigDecimal.ZERO);
         BigDecimal loss = balance.multiply(RAID_SUCCESS_LOSS_RATE).setScale(2, RoundingMode.HALF_UP);
         if (loss.signum() > 0 && economy.withdrawExact(
@@ -381,6 +436,13 @@ public final class EventManager implements Listener, RandomEventRegistry {
             if (activeEvent.finishesWhenSuccessful() && activeEvent.wasSuccessful()) {
                 finishEvent(activeEvent, true);
             }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onEntityDeath(EntityDeathEvent event) {
+        for (EventOccurrence activeEvent : List.copyOf(activeEvents.values())) {
+            activeEvent.onEntityDeath(event);
         }
     }
 
@@ -518,7 +580,7 @@ public final class EventManager implements Listener, RandomEventRegistry {
         double configuredNoEventChance = config.getDouble("generation.no-event-chance", 0.25D);
         double noEventChance = Double.isFinite(configuredNoEventChance)
                 ? Math.max(0.0D, Math.min(1.0D, configuredNoEventChance)) : 0.0D;
-        String formula = config.getString("generation.strength-formula", "floor(wealth / 10000)");
+        String formula = config.getString("generation.strength-formula", "max(1, floor(wealth / 10000))");
         int maximumPoints = Math.max(0, config.getInt("generation.maximum-strength-points", 100));
 
         for (OnlineTown onlineTown : collectOnlineTowns()) {
@@ -642,7 +704,7 @@ public final class EventManager implements Listener, RandomEventRegistry {
                 continue;
             }
             double minimumTownWealth = event.minimumTownWealth();
-            if (Double.isNaN(minimumTownWealth) || townWealth <= minimumTownWealth) {
+            if (Double.isNaN(minimumTownWealth) || townWealth < minimumTownWealth) {
                 continue;
             }
             eligible.add(event);
@@ -924,6 +986,17 @@ public final class EventManager implements Listener, RandomEventRegistry {
         }
 
         @Override
+        public void onEntityDeath(EntityDeathEvent event) {
+            if (delegate instanceof EventOccurrence occurrence) {
+                try {
+                    occurrence.onEntityDeath(event);
+                } catch (RuntimeException exception) {
+                    logApiFailure(eventTypeId, "entity-death callback", exception);
+                }
+            }
+        }
+
+        @Override
         public void updateTownPlayers(List<Player> onlinePlayers) {
             try {
                 delegate.updateTownPlayers(onlinePlayers);
@@ -1008,10 +1081,23 @@ public final class EventManager implements Listener, RandomEventRegistry {
         changed |= migrate("raiding.strength.formula", "generation.strength-formula");
         changed |= migrate("raiding.strength.maximum-points", "generation.maximum-strength-points");
         changed |= migrate("raiding.strength.maximum-mobs-per-raid", "raiding.maximum-mobs-per-raid");
+        if ("floor(wealth / 10000)".equals(config.getString("generation.strength-formula"))) {
+            config.set("generation.strength-formula", "max(1, floor(wealth / 10000))");
+            changed = true;
+        }
         if (!config.contains("raiding.minimum-town-wealth")
                 && config.contains("raiding.minimum-player-wealth")) {
             config.set("raiding.minimum-town-wealth", config.get("raiding.minimum-player-wealth"));
             changed = true;
+        }
+        for (String path : List.of(
+                "raiding.minimum-town-wealth",
+                "nether-invasion.minimum-town-wealth",
+                "maddened-animals.minimum-town-wealth")) {
+            if (Double.compare(config.getDouble(path, Double.NaN), 10000.0D) == 0) {
+                config.set(path, 1200.0D);
+                changed = true;
+            }
         }
         if (!config.contains("generation.event-weights.raiding")) {
             config.set("generation.event-weights.raiding",

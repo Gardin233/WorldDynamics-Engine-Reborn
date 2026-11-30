@@ -425,8 +425,16 @@ public class WorldDynamicsEngine extends JavaPlugin {
         return configuration.getBackgroundConfig();
     }
 
+    public FileConfiguration getBackgroundStagesConfig() {
+        return configuration.getBackgroundStagesConfig();
+    }
+
     public boolean saveBackgroundConfig() {
         return configuration.saveBackgroundConfig();
+    }
+
+    public boolean saveBackgroundStagesConfig() {
+        return configuration.saveBackgroundStagesConfig();
     }
 
     public FileConfiguration getDropsConfig() {
@@ -525,6 +533,9 @@ public class WorldDynamicsEngine extends JavaPlugin {
         ConfigurationSerialization.registerClass(IdeologyChronicle.class, "IdeologyChronicle");
         ConfigurationSerialization.registerClass(ChurchChronicle.class, "ChurchChronicle");
         ConfigurationSerialization.registerClass(WDEresident.class, "WDEresident");
+        ConfigurationSerialization.registerClass(
+                com.thatguycy.worlddynamicsengine.model.background.BackgroundStageSnapshot.class,
+                "BackgroundStageSnapshot");
         ConfigurationSerialization.registerClass(WDEorg.class, "WDEorg");
         ConfigurationSerialization.registerClass(WDEreligion.class, "WDEreligion");
         ConfigurationSerialization.registerClass(com.thatguycy.worlddynamicsengine.model.WDEChurch.class, "WDEChurch");

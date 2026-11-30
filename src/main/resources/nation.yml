@@ -24,4 +24,4 @@ nationElectionDurationDays: 2
 # 传送被取消时尝试原额退回国库；支持 /wde reload。
 rally:
   enabled: true
-  cost: "250.00"
+  cost: "62.50"

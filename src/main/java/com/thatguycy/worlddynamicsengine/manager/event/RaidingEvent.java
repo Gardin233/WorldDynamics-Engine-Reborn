@@ -9,14 +9,19 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.scheduler.BukkitTask;
 
 /** Executes a selected raid; timing, chance, and target selection belong to EventManager. */
 final class RaidingEvent implements AttackGameEvent {
@@ -34,34 +39,55 @@ final class RaidingEvent implements AttackGameEvent {
     @Override
     public double minimumTownWealth() {
         double minimum = plugin.getEventManager().getConfig()
-                .getDouble("raiding.minimum-town-wealth", 10000.0D);
-        return Double.isFinite(minimum) ? Math.max(0.0D, minimum) : 10000.0D;
+                .getDouble("raiding.minimum-town-wealth", 1200.0D);
+        return Double.isFinite(minimum) ? Math.max(0.0D, minimum) : 1200.0D;
     }
 
     @Override
     public EventOccurrence execute(RandomEventContext context) {
         Player owner = context.target();
         var config = plugin.getEventManager().getConfig();
-        List<EntityType> lineup = RaidComposition.create(
+        Random random = new Random();
+        List<RaidComposition.PendingMob> pending = RaidComposition.createPending(
                 context.strengthPoints(),
                 configuredMobCosts(config.getConfigurationSection("raiding.strength.mob-costs")),
-                Math.max(0, config.getInt("raiding.maximum-mobs-per-raid", 40)),
-                new Random());
+                random);
+        int maximumMobs = Math.max(0, config.getInt("raiding.maximum-mobs-per-raid", 40));
+        ConfigurationSection folding = config.getConfigurationSection("raiding.folding");
+        int strengthThreshold = Math.max(0, getInt(folding, "strength-threshold", 20));
+        int maximumFolds = Math.max(0, Math.min(100, getInt(folding, "maximum-folds", 2)));
+        if (maximumMobs > 0 && pending.size() > maximumMobs) {
+            int foldCount = RaidComposition.foldsForStrength(
+                    context.strengthPoints(), strengthThreshold, maximumFolds);
+            pending = RaidComposition.fold(pending, foldCount, random);
+        }
+        List<RaidComposition.PendingMob> lineup = RaidComposition.selectForSpawn(
+                pending, maximumMobs, random);
         if (lineup.isEmpty()) {
             return null;
         }
 
-        int attemptsPerMob = Math.max(1, config.getInt("raiding.spawn.attempts-per-mob", 12));
-        Random random = new Random();
-        List<Location> spawnLocations = WildernessAnimalSpawns.findBorderLocations(
-                context.town(), lineup.size(), attemptsPerMob, random);
+        ConfigurationSection spawnConfig = config.getConfigurationSection("raiding.spawn");
+        int centerAttempts = Math.max(1, Math.min(200, getInt(spawnConfig, "center-attempts", 40)));
+        Location center = WildernessAnimalSpawns.findGroupCenter(
+                context.town(), centerAttempts, random);
+        if (center == null) {
+            return null;
+        }
+        int groupRadius = Math.max(1, Math.min(16, getInt(spawnConfig, "group-radius", 5)));
+        int attemptsPerMob = Math.max(1, Math.min(100,
+                getInt(spawnConfig, "attempts-per-mob", 20)));
+        List<Location> spawnLocations = WildernessAnimalSpawns.findGroupLocations(
+                center, lineup.size(), groupRadius, attemptsPerMob, random);
         int spawnedCount = 0;
         UUID raidId = context.eventId();
         UUID ownerId = owner.getUniqueId();
         var ownerKey = plugin.getEventManager().getRaidOwnerKey();
+        double damageMultiplier = getDouble(folding, "damage-multiplier", 1.2D);
 
         for (int mobIndex = 0; mobIndex < lineup.size() && mobIndex < spawnLocations.size(); mobIndex++) {
-            EntityType type = lineup.get(mobIndex);
+            RaidComposition.PendingMob selectedMob = lineup.get(mobIndex);
+            EntityType type = selectedMob.type();
             Location spawn = spawnLocations.get(mobIndex);
             if (spawn == null || !TownyWilderness.isUnclaimed(spawn)) {
                 continue;
@@ -71,6 +97,8 @@ final class RaidingEvent implements AttackGameEvent {
                 entity.remove();
                 continue;
             }
+            EventMobEffects.applyHighlight(mob);
+            applyFoldedAttributes(mob, selectedMob, damageMultiplier);
             mob.setPersistent(true);
             mob.getPersistentDataContainer().set(
                     ownerKey, PersistentDataType.STRING, raidId.toString());
@@ -82,12 +110,39 @@ final class RaidingEvent implements AttackGameEvent {
             return null;
         }
         ActiveRaid occurrence = new ActiveRaid(
-                plugin, raidId, ownerId, context.town().getName(), context.townPlayers());
+                plugin, raidId, ownerId, context.town().getName(), context.townPlayers(),
+                spawnedCount,
+                Math.max(1, Math.min(100, getInt(
+                        config.getConfigurationSection("raiding.defense"),
+                        "success-kill-percentage", 75))),
+                Math.max(1L, Math.min(3650L * 24L * 60L,
+                        config.getLong("raiding.duration-minutes", 60L))));
         owner.sendMessage(plugin.getEventManager().message("started")
                 .replace("%town%", context.town().getName())
                 .replace("%count%", String.valueOf(spawnedCount))
                 .replace("%points%", String.valueOf(context.strengthPoints())));
         return occurrence;
+    }
+
+    private void applyFoldedAttributes(Mob mob, RaidComposition.PendingMob foldedMob,
+                                       double damageMultiplier) {
+        if (foldedMob.mergeCount() <= 0) {
+            return;
+        }
+        AttributeInstance maximumHealth = mob.getAttribute(Attribute.MAX_HEALTH);
+        if (maximumHealth != null) {
+            maximumHealth.setBaseValue(maximumHealth.getBaseValue() * foldedMob.memberCount());
+            mob.setHealth(maximumHealth.getValue());
+        }
+
+        AttributeInstance attackDamage = mob.getAttribute(Attribute.ATTACK_DAMAGE);
+        if (attackDamage != null && Double.isFinite(damageMultiplier) && damageMultiplier > 0.0D) {
+            double scaledDamage = attackDamage.getBaseValue()
+                    * Math.pow(damageMultiplier, foldedMob.mergeCount());
+            if (Double.isFinite(scaledDamage)) {
+                attackDamage.setBaseValue(scaledDamage);
+            }
+        }
     }
 
     private Map<EntityType, Integer> configuredMobCosts(ConfigurationSection section) {
@@ -114,25 +169,48 @@ final class RaidingEvent implements AttackGameEvent {
         return costs;
     }
 
+    private static int getInt(ConfigurationSection section, String path, int defaultValue) {
+        return section == null ? defaultValue : section.getInt(path, defaultValue);
+    }
+
+    private static double getDouble(ConfigurationSection section, String path, double defaultValue) {
+        if (section == null) {
+            return defaultValue;
+        }
+        double value = section.getDouble(path, defaultValue);
+        return Double.isFinite(value) && value > 0.0D ? value : defaultValue;
+    }
+
     private static final class ActiveRaid implements EventOccurrence {
         private final WorldDynamicsEngine plugin;
         private final UUID raidId;
         private final UUID ownerId;
         private final String townName;
         private final RaidSuccessTracker successTracker = new RaidSuccessTracker();
+        private final RaidDefenseTracker defenseTracker;
         private final Map<UUID, String> participantWorlds = new HashMap<>();
         private final Random random = new Random();
+        private final BukkitTask timeoutTask;
+        private final RaidProgressBar progressBar;
+        private boolean defenseSucceeded;
 
         private ActiveRaid(WorldDynamicsEngine plugin, UUID raidId, UUID ownerId, String townName,
-                           List<Player> townPlayers) {
+                           List<Player> townPlayers, int spawnedMobs, int defenseSuccessPercentage,
+                           long durationMinutes) {
             this.plugin = plugin;
             this.raidId = raidId;
             this.ownerId = ownerId;
             this.townName = townName;
+            defenseTracker = new RaidDefenseTracker(spawnedMobs, defenseSuccessPercentage);
             townPlayers.forEach(this::addParticipant);
             if (townPlayers.stream().noneMatch(player -> player.getUniqueId().equals(ownerId))) {
                 successTracker.addParticipant(ownerId);
             }
+            long timeoutTicks = durationMinutes * 1200L;
+            timeoutTask = Bukkit.getScheduler().runTaskLater(plugin,
+                    () -> plugin.getEventManager().finishEvent(raidId, true), timeoutTicks);
+            progressBar = new RaidProgressBar(
+                    plugin, townName, "劫掠", durationMinutes, this::countRemainingMobs, townPlayers);
         }
 
         @Override
@@ -166,8 +244,22 @@ final class RaidingEvent implements AttackGameEvent {
         }
 
         @Override
+        public void onEntityDeath(EntityDeathEvent event) {
+            Entity entity = event.getEntity();
+            String taggedOwner = entity.getPersistentDataContainer().get(
+                    plugin.getEventManager().getRaidOwnerKey(), PersistentDataType.STRING);
+            if (!raidId.toString().equals(taggedOwner)
+                    || !defenseTracker.recordDeath(entity.getUniqueId())) {
+                return;
+            }
+            defenseSucceeded = true;
+            plugin.getEventManager().finishEvent(raidId, false);
+        }
+
+        @Override
         public void updateTownPlayers(List<Player> onlinePlayers) {
             onlinePlayers.forEach(this::addParticipant);
+            progressBar.updatePlayers(onlinePlayers);
             List<Player> livingPlayers = onlinePlayers.stream()
                     .filter(player -> player.isOnline() && !player.isDead())
                     .toList();
@@ -182,11 +274,31 @@ final class RaidingEvent implements AttackGameEvent {
         }
 
         @Override
+        public boolean finishesWhenSuccessful() {
+            return true;
+        }
+
+        @Override
+        public boolean endsWhenTownEmpty() {
+            return false;
+        }
+
+        @Override
         public void finish(boolean successful) {
+            timeoutTask.cancel();
+            progressBar.close();
             removeMobs();
             if (successful) {
                 plugin.getEventManager().chargeSuccessfulRaidLoss(
-                        ownerId, participantWorlds.getOrDefault(ownerId, ""));
+                        ownerId, participantWorlds.getOrDefault(ownerId, ""), townName);
+            }
+            if (defenseSucceeded) {
+                plugin.getEventManager().sendTownMessage(
+                        townName, plugin.getEventManager().message("defended")
+                                .replace("%town%", townName)
+                                .replace("%killed%", String.valueOf(defenseTracker.deaths()))
+                                .replace("%count%", String.valueOf(defenseTracker.totalMobs())));
+                return;
             }
             Player owner = plugin.getServer().getPlayer(ownerId);
             if (owner == null) {
@@ -216,6 +328,27 @@ final class RaidingEvent implements AttackGameEvent {
                     }
                 }
             }
+        }
+
+        private int countRemainingMobs() {
+            return countRemainingMobs(null);
+        }
+
+        private int countRemainingMobs(Entity excludedEntity) {
+            int count = 0;
+            for (World world : plugin.getServer().getWorlds()) {
+                for (Entity entity : world.getEntities()) {
+                    if (entity == excludedEntity) {
+                        continue;
+                    }
+                    String taggedOwner = entity.getPersistentDataContainer().get(
+                            plugin.getEventManager().getRaidOwnerKey(), PersistentDataType.STRING);
+                    if (raidId.toString().equals(taggedOwner) && entity.isValid() && !entity.isDead()) {
+                        count++;
+                    }
+                }
+            }
+            return count;
         }
 
         private void removeMobs() {

@@ -69,6 +69,7 @@ final class WanderingLivestockEvent implements GameEvent {
                 entity.remove();
                 continue;
             }
+            EventMobEffects.applyHighlight(mob);
             mob.setPersistent(true);
             spawnedAnimals.add(mob);
         }

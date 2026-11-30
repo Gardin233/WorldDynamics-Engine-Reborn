@@ -83,12 +83,13 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
 
     public void reload() {
         closeMenus();
-        File file = new File(plugin.getDataFolder(), "message.yml");
+        String resourcePath = "lang/zh_cn/message.yml";
+        File file = new File(plugin.getDataFolder(), resourcePath);
         if (!file.exists()) {
-            plugin.saveResource("message.yml", false);
+            plugin.saveResource(resourcePath, false);
         }
         messages = YamlConfiguration.loadConfiguration(file);
-        try (var stream = plugin.getResource("message.yml")) {
+        try (var stream = plugin.getResource(resourcePath)) {
             if (stream != null) {
                 var defaults = YamlConfiguration.loadConfiguration(new InputStreamReader(stream, StandardCharsets.UTF_8));
                 messages.setDefaults(defaults);
@@ -216,14 +217,14 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
         var config = national ? plugin.getNationConfig() : plugin.getTownConfig();
         if (!config.getBoolean("rally.enabled", true) || national && !plugin.armyEnabled) return;
         String scope = national ? "nation" : "town";
-        String cost = config.getString("rally.cost", national ? "250.00" : "100.00");
+        String cost = config.getString("rally.cost", national ? "62.50" : "25.00");
         String currency = plugin.getDefaultEconomyCurrency();
         String title = text("rally." + scope);
         List<String> lore = List.of(text("rally.cost", cost, currency), text("rally.hint"));
         button(menu, slot, Material.ENDER_PEARL, title, lore, () ->
                 confirm(player, title, lore, () -> openHome(player), () -> {
                     var latest = national ? plugin.getNationConfig() : plugin.getTownConfig();
-                    if (!cost.equals(latest.getString("rally.cost", national ? "250.00" : "100.00"))
+                    if (!cost.equals(latest.getString("rally.cost", national ? "62.50" : "25.00"))
                             || !currency.equals(plugin.getDefaultEconomyCurrency())) {
                         player.sendMessage(text("stale"));
                         openHome(player);

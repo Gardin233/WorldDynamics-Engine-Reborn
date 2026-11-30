@@ -466,7 +466,7 @@ public final class IdeologyRitualManager {
     private BigDecimal readCreationCost() {
         try {
             BigDecimal value = new BigDecimal(plugin.getIdeologyConfig()
-                    .getString("rituals.creationCost", "10000.00"));
+                    .getString("rituals.creationCost", "2500.00"));
             value = value.stripTrailingZeros();
             if (value.signum() < 0 || value.scale() > MONEY_SCALE
                     || value.compareTo(WDEreligion.MAX_FIXED_TITHE) > 0) {

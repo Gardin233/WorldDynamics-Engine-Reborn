@@ -16,12 +16,12 @@ economy:
   charges:
     # 创建国家集团所需的费用，从创建者所属国家的 Towny 国家国库扣除。
     orgFormation:
-      amount: "25000.00"
-      currency: USD 
+      amount: "6250.00"
+      currency: default
     # 国家集团每个维护周期需要支付的固定维护费。
     # 国家集团账户固定使用全局默认货币；若这里填写了其他货币，将按汇率折算为默认货币后扣除。
     orgMaintenance:
-      amount: "500.00"
+      amount: "125.00"
       currency: default
   maintenance:
     # 国家集团维护费结算周期，单位为小时。设置为 0 或更小值可关闭维护费。
@@ -73,7 +73,7 @@ sovereignEmpire:
     autonomyUpgradeCost:
       # 当从仆国镇压度归零后，提升一级自治等级所需费用。
       # 路径：傀儡国 -> 保护国 -> 自治领 -> 和平独立；最后一步使用相同费用，且要求该国未参战。
-      amount: "10000.00"
+      amount: "2500.00"
       currency: default
   tribute:
     # 是否启用主权帝国向一般从仆国征收贡税的机制。
@@ -96,11 +96,11 @@ sovereignEmpire:
     # 金额按自治等级分别配置；执行成功后会降低该从仆国的镇压度。
     byTier:
       dominion:
-        amount: "4000.00"
+        amount: "1000.00"
         currency: default
       protectorate:
-        amount: "8000.00"
+        amount: "2000.00"
         currency: default
       puppet:
-        amount: "12000.00"
+        amount: "3000.00"
         currency: default

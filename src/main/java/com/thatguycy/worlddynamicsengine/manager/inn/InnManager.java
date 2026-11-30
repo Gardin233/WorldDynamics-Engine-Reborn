@@ -11,6 +11,7 @@ import com.thatguycy.worlddynamicsengine.model.InnBed;
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import java.io.File;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -53,10 +54,37 @@ public final class InnManager {
 
     public void reload() {
         File file = new File(plugin.getDataFolder(), "inn.yml");
-        if (!file.exists()) {
+        boolean createdConfig = !file.exists();
+        if (createdConfig) {
             plugin.saveResource("inn.yml", false);
         }
         config = YamlConfiguration.loadConfiguration(file);
+        int priceMigrationVersion = config.getInt("priceMigrationVersion", 0);
+        String configuredFeeCurrency = config.getString("defaultFee.currency", "default");
+        if (!"default".equalsIgnoreCase(configuredFeeCurrency)) {
+            config.set("defaultFee.currency", "default");
+        }
+        if (priceMigrationVersion < 1) {
+            EconomyBridge economy = plugin.getEconomyBridge();
+            if (economy != null) {
+                if (!createdConfig && config.isSet("defaultFee.amount")) {
+                    String amountText = config.getString("defaultFee.amount");
+                    if (amountText != null) {
+                        try {
+                            BigDecimal amount = new BigDecimal(amountText);
+                            config.set("defaultFee.amount",
+                                    discountedPrimaryAmount(amount, configuredFeeCurrency, economy).toPlainString());
+                        } catch (NumberFormatException exception) {
+                            plugin.getLogger().warning("Could not migrate invalid inn defaultFee.amount.");
+                        }
+                    }
+                }
+                migrateStoredBedPrices(economy);
+                config.set("priceMigrationVersion", 1);
+            } else if (createdConfig) {
+                config.set("priceMigrationVersion", 1);
+            }
+        }
         try (var stream = plugin.getResource("inn.yml")) {
             if (stream != null) {
                 var defaults = YamlConfiguration.loadConfiguration(
@@ -160,7 +188,12 @@ public final class InnManager {
             return;
         }
         EconomyBridge economy = plugin.getEconomyBridge();
-        if (amount.signum() < 0 || amount.scale() > 2 || !economy.supportsExactCurrency(currency)) {
+        String primaryCurrency = economy == null ? "" : economy.getDefaultCurrency();
+        if ("default".equalsIgnoreCase(currency)) {
+            currency = primaryCurrency;
+        }
+        if (amount.signum() < 0 || amount.scale() > 2 || economy == null
+                || !primaryCurrency.equals(currency) || !economy.supportsExactCurrency(primaryCurrency)) {
             message(player, "invalid_price");
             return;
         }
@@ -204,6 +237,26 @@ public final class InnManager {
         }
     }
 
+    private void migrateStoredBedPrices(EconomyBridge economy) {
+        String primaryCurrency = economy.getDefaultCurrency();
+        for (Map.Entry<String, InnBed> entry : new HashMap<>(beds).entrySet()) {
+            InnBed bed = entry.getValue();
+            beds.put(entry.getKey(), new InnBed(
+                    discountedPrimaryAmount(bed.amount(), bed.currency(), economy),
+                    primaryCurrency, bed.townId(), bed.signKey()));
+        }
+        if (!beds.isEmpty()) {
+            plugin.getDataStorageManager().saveStringKeyed("inn_beds", beds);
+        }
+    }
+
+    private BigDecimal discountedPrimaryAmount(BigDecimal amount, String currency,
+                                                EconomyBridge economy) {
+        BigDecimal primaryAmount = economy.convert(amount, currency, economy.getDefaultCurrency());
+        return primaryAmount.multiply(new BigDecimal("0.25"))
+                .setScale(2, RoundingMode.HALF_UP);
+    }
+
     private void writeSign(Sign sign, BigDecimal amount, String currency, String owner) {
         sign.setLine(0, plugin.getLocaleMessage("inn_sign_title"));
         sign.setLine(1, amount.toPlainString() + " " + currency);
@@ -234,7 +287,7 @@ public final class InnManager {
         EconomyBridge.Charge charge;
         try {
             charge = bed == null ? new EconomyBridge.Charge(
-                    new BigDecimal(config.getString("defaultFee.amount", "25.00")),
+                    new BigDecimal(config.getString("defaultFee.amount", "6.25")),
                     config.getString("defaultFee.currency", "default")) : new EconomyBridge.Charge(bed.amount(), bed.currency());
             if (bed != null) {
                 if (bed.signKey().equals(key(signBlock)) && signBlock.getState() instanceof Sign sign) {

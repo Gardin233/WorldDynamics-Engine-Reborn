@@ -9,7 +9,7 @@ generation:
   # Available variable: wealth (town wealth). Supports arithmetic, parentheses, min/max/floor/ceil/abs.
   # Strength events share this formula and online-population scaling.
   # Each event applies its private multiplier, rounded up, before spawning.
-  strength-formula: "floor(wealth / 10000)"
+  strength-formula: "max(1, floor(wealth / 10000))"
   maximum-strength-points: 100
   # Weights are centrally selected by EventManager; zero disables that event type.
   event-weights:
@@ -21,9 +21,12 @@ generation:
     phantom_migration: 1.0
     mislead_enemies: 1.0
 
-# Raid-specific execution settings. Only attack events use a town-wealth threshold.
+# Attack events require a town wealth of at least one resident value plus four plots:
+# 1000 + (4 * 50) = 1200, using the defaults in town.yml.
 raiding:
-  minimum-town-wealth: 10000.0
+  minimum-town-wealth: 1200.0
+  # If the raid is not resolved sooner, it succeeds after this many minutes.
+  duration-minutes: 60
   strength:
     # Point cost for spawning one mob of each type.
     mob-costs:
@@ -34,14 +37,26 @@ raiding:
       ILLUSIONER: 8
       RAVAGER: 10
   maximum-mobs-per-raid: 40
+  folding:
+    # Each threshold's worth of strength permits one same-quality pair to merge.
+    strength-threshold: 20
+    maximum-folds: 2
+    # Applied once for each merge in the resulting mob's fold history.
+    damage-multiplier: 1.2
+  defense:
+    # Kills are rounded down, with at least one kill required.
+    success-kill-percentage: 75
   spawn:
-    # Search adjacent unclaimed Towny plots along the town's claimed border.
-    attempts-per-mob: 12
+    # Pick one safe center on the town border, then cluster raiders around it.
+    center-attempts: 40
+    group-radius: 5
+    attempts-per-mob: 20
   messages:
-    started: "§c城镇 %town% 遭到劫掠！外围出现了 %count% 名灾厄村民（强度点数：%points%）。全体参战玩家都死亡过且城镇无人在线时，劫掠才会成功结算。"
-    ended: "§c劫掠成功结算，原目标损失了 5% 的货币。"
+    started: "§c城镇 %town% 遭到劫掠！外围出现了 %count% 名灾厄村民（强度点数：%points%）。全体参战玩家都至少死亡过时劫掠成功；开始后城镇玩家离线且仍有未死亡过的参战玩家时，劫掠最多持续一小时，到时也按成功结算。"
+    ended: "§c劫掠成功结算，原目标及其他当前在线镇民各损失个人余额的 5%。"
     cancelled: "§7劫掠结束，劫掠者未能达成目标。"
-    money-lost: "§c劫掠成功，损失了 %amount%（余额的 5%）。"
+    defended: "§a城镇 %town% 已击退 %killed%/%count% 名劫掠者，防卫成功！"
+    money-lost: "§c劫掠成功，你损失了 %amount%（个人余额的 5%）。"
 
 # Refugees arrive as a compact group in the wilderness near the town.
 refugees:
@@ -79,7 +94,7 @@ refugees:
 
 # The invasion ends when any obsidian block in the portal frame is broken.
 nether-invasion:
-  minimum-town-wealth: 10000.0
+  minimum-town-wealth: 1200.0
   duration-minutes: 60
   protection-radius: 5
   maximum-initial-mobs: 12
@@ -105,11 +120,11 @@ nether-invasion:
     # 0 means unlimited; otherwise additional spawns pause at this living-mob count.
     maximum-active-mobs: 30
   messages:
-    started: "§4%town% 城镇外围出现了下界入侵！%count% 只敌对生物已从传送门涌出（强度：%points%）。破坏任意一块黑曜石门框即可结束入侵。"
+    started: "§4%town% 城镇外围出现了下界入侵！%count% 只敌对生物已从传送门涌出（强度：%points%）。传送门生成位置：%world%（%x%，%y%，%z%）。破坏任意一块黑曜石门框即可结束入侵。"
     destroyed: "§a%town% 外围的地狱门框架已被破坏，下界入侵结束。"
     building-blocked: "§c下界入侵期间，不能在地狱门周围放置方块。"
     portal-activation-blocked: "§c你所处的位置靠近一个被入侵的城镇，你无法在此激活地狱门。"
-    raid-success: "§4%town% 的镇民已全部遭到劫掠，下界入侵成功，原目标损失 5% 余额。"
+    raid-success: "§4%town% 的下界入侵已成功结束，原目标及其他当前在线镇民各损失个人余额的 5%。"
     expired: "§7%town% 外围的下界入侵持续时间已到，地狱门与入侵生物消失。"
 
 # A one-shot arrival event: these animals remain as normal passive mobs.
@@ -154,7 +169,7 @@ wandering-livestock:
 
 # These animals retain their vanilla models but actively pursue nearby players.
 maddened-animals:
-  minimum-town-wealth: 10000.0
+  minimum-town-wealth: 1200.0
   maximum-initial-animals: 20
   duration-minutes: 15
   animal-weights:
@@ -208,22 +223,44 @@ phantom-migration:
 # Random text events are only considered while the town mayor is online.
 random-text-events:
   mislead-enemies:
+    # 暂存任务会保留至接取、放弃或到期。
+    # type: "rs" 按 Minecraft 世界游戏刻计时；"real" 按服务器现实时间计时。
+    # unit 支持 "days" 和 "hours"；RS 一日为 24000 游戏刻，现实一日为 24 小时。
+    task-expiry:
+      type: "rs"
+      duration: 3
+      unit: "days"
+    # 初始弹窗按钮在此秒数后失效；任务仍可通过 /wde tasks 接取。
     duration-seconds: 300
     strength:
       minimum-multiplier: 0.75
       maximum-multiplier: 1.25
+    # Select a single reward or a three-choice reward task.
+    # "three-choice" always offers three generated choices; "random" rolls either task type.
+    reward-selection: "random"
+    # For single rewards, choose "money", "items", "mixed", or randomly choose among them.
+    single-reward-type: "random"
     rewards:
       money:
+        # Use "default" or a currency ID supported by the configured economy provider.
+        currency: "default"
         minimum: 100.0
         maximum: 500.0
       items:
-        # All survival-obtainable vanilla items enter the default pool.
-        # Add custom CraftEngine item IDs here to include them in the pool.
+        # Item filter mode: "blacklist" starts from all survival-obtainable vanilla items and
+        # removes filter-materials; "whitelist" restricts the pool to filter-materials only.
+        filter-mode: "blacklist"
+        # Material names or case-insensitive wildcards (e.g. *_SPAWN_EGG, NETHERITE_*).
+        filter-materials: []
+        # Extra vanilla materials always added to the pool, regardless of the filter mode.
         additional-materials: []
+        # Custom CraftEngine item IDs are always treated as whitelist entries: they are added
+        # to the pool regardless of filter-mode and can never be filtered out.
         craft-engine-items: []
     messages:
       title: "§6来自 %name% 的求助"
-      body: "§7%name% 来到 %town% 镇长面前，请求协助误导追兵。\n\n§f%story%\n\n§e接取后会立刻引来一次灾厄村民袭击（强度点数：%points%）。\n§a报酬：%reward_money% 货币与一件随机物品（%reward_item%）"
+      body: "§7%name% 来到 %town% 镇长面前，请求协助误导追兵。\n\n§f%story%\n\n§e接取后会立刻引来一次灾厄村民袭击（强度点数：%points%）。\n§a报酬：%reward_summary%"
       accept: "§a接取"
+      defer: "§e稍后处理"
       decline: "§c拒绝"
       expired: "§7这项提议已过期。"

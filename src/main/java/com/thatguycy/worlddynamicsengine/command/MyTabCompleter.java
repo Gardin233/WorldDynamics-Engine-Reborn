@@ -54,6 +54,7 @@ public class MyTabCompleter implements TabCompleter {
                 if (CommandPermissions.root(sender, "reload")) completions.add("reload");
                 if (CommandPermissions.anyAdmin(sender)) completions.add("admin");
                 completions.add("background");
+                completions.add("tasks");
                 completions.add("menu");
                 completions.add("inn");
                 completions.add("rally");

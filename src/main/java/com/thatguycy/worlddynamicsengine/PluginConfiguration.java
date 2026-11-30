@@ -38,6 +38,7 @@ final class PluginConfiguration {
     void loadAndMigrate() {
         loadModuleConfigs();
         migrateLegacyConfigIfNeeded();
+        migrateDefaultPrices();
     }
 
     private FileConfiguration getConfig() { return rootConfig.get(); }
@@ -64,6 +65,7 @@ final class PluginConfiguration {
     private File warConfigFile;
     private File ideologyConfigFile;
     private File backgroundConfigFile;
+    private File backgroundStagesConfigFile;
     private File dropsConfigFile;
     private FileConfiguration townConfig;
     private FileConfiguration nationConfig;
@@ -71,6 +73,7 @@ final class PluginConfiguration {
     private FileConfiguration warConfig;
     private FileConfiguration ideologyConfig;
     private FileConfiguration backgroundConfig;
+    private FileConfiguration backgroundStagesConfig;
     private FileConfiguration dropsConfig;
     private long organizationMaintenanceIntervalHours;
     void ensureResources() {
@@ -85,16 +88,16 @@ final class PluginConfiguration {
         boolean religionEnabled = ideologyConfig != null && ideologyConfig.getBoolean("religionEnabled", true);
         currencyExchangeRates = loadExchangeRates();
         defaultEconomyCurrency = resolveDefaultEconomyCurrency();
-        diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.diplomacyVisitNeutralNone", "diplomacyVisitCostNeutralNone", "default", "1000.00");
-        diplomacyVisitCostFriendlyCharge = readCharge(getConfig(), "economy.charges.diplomacyVisitFriendly", "diplomacyVisitCostFriendly", "default", "750.00");
-        diplomacyFormCostTradeCharge = readCharge(getConfig(), "economy.charges.diplomacyFormTrade", "diplomacyFormCostTrade", "default", "10000.00");
-        religionCreationCostCharge = readCharge(ideologyConfig, "economy.charges.religionCreation", "religionCreationCost", "default", "15000.00");
-        religionPlayerConversionCostCharge = readCharge(ideologyConfig, "economy.charges.religionPlayerConversion", "religionPlayerConversionCost", "default", "3000.00");
-        religionTownConversionCostCharge = readCharge(ideologyConfig, "economy.charges.religionTownConversion", "religionTownConversionCost", "default", "12000.00");
-        religionNationConversionCostCharge = readCharge(ideologyConfig, "economy.charges.religionNationConversion", "religionNationConversionCost", "default", "30000.00");
-        religionForcedPlayerConversionCostCharge = readCharge(ideologyConfig, "economy.charges.religionForcedPlayerConversion", "religionForcedPlayerConversionCost", "default", "5000.00");
-        religionForcedTownConversionCostCharge = readCharge(ideologyConfig, "economy.charges.religionForcedTownConversion", "religionForcedTownConversionCost", "default", "20000.00");
-        orgFormationCostCharge = readCharge(organizationConfig, "economy.charges.orgFormation", "orgFormationCost", "default", "25000.00");
+diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.diplomacyVisitNeutralNone", "diplomacyVisitCostNeutralNone", "default", "250.00");
+        diplomacyVisitCostFriendlyCharge = readCharge(getConfig(), "economy.charges.diplomacyVisitFriendly", "diplomacyVisitCostFriendly", "default", "187.50");
+        diplomacyFormCostTradeCharge = readCharge(getConfig(), "economy.charges.diplomacyFormTrade", "diplomacyFormCostTrade", "default", "250.00");
+        religionCreationCostCharge = readCharge(ideologyConfig, "economy.charges.religionCreation", "religionCreationCost", "default", "1250.00");
+        religionPlayerConversionCostCharge = readCharge(ideologyConfig, "economy.charges.religionPlayerConversion", "religionPlayerConversionCost", "default", "750.00");
+        religionTownConversionCostCharge = readCharge(ideologyConfig, "economy.charges.religionTownConversion", "religionTownConversionCost", "default", "500.00");
+        religionNationConversionCostCharge = readCharge(ideologyConfig, "economy.charges.religionNationConversion", "religionNationConversionCost", "default", "750.00");
+        religionForcedPlayerConversionCostCharge = readCharge(ideologyConfig, "economy.charges.religionForcedPlayerConversion", "religionForcedPlayerConversionCost", "default", "1250.00");
+        religionForcedTownConversionCostCharge = readCharge(ideologyConfig, "economy.charges.religionForcedTownConversion", "religionForcedTownConversionCost", "default", "500.00");
+        orgFormationCostCharge = readCharge(organizationConfig, "economy.charges.orgFormation", "orgFormationCost", "default", "6250.00");
         orgMaintenanceCostCharge = readCharge(organizationConfig, "economy.charges.orgMaintenance", "orgMaintenanceCost", "default", "0.00");
         int nationOrgLimit;
         if (organizationConfig != null) {
@@ -165,7 +168,7 @@ final class PluginConfiguration {
                 }
             }
             if (!organizationConfig.contains("sovereignEmpire.subjectControl.autonomyUpgradeCost.amount")) {
-                organizationConfig.set("sovereignEmpire.subjectControl.autonomyUpgradeCost.amount", "10000.00");
+                organizationConfig.set("sovereignEmpire.subjectControl.autonomyUpgradeCost.amount", "2500.00");
                 organizationConfigChanged = true;
             }
             if (!organizationConfig.contains("sovereignEmpire.subjectControl.autonomyUpgradeCost.currency")) {
@@ -197,7 +200,7 @@ final class PluginConfiguration {
                 organizationConfigChanged = true;
             }
             if (!organizationConfig.contains("sovereignEmpire.forcedTribute.byTier.dominion.amount")) {
-                organizationConfig.set("sovereignEmpire.forcedTribute.byTier.dominion.amount", "4000.00");
+                organizationConfig.set("sovereignEmpire.forcedTribute.byTier.dominion.amount", "1000.00");
                 organizationConfigChanged = true;
             }
             if (!organizationConfig.contains("sovereignEmpire.forcedTribute.byTier.dominion.currency")) {
@@ -205,7 +208,7 @@ final class PluginConfiguration {
                 organizationConfigChanged = true;
             }
             if (!organizationConfig.contains("sovereignEmpire.forcedTribute.byTier.protectorate.amount")) {
-                organizationConfig.set("sovereignEmpire.forcedTribute.byTier.protectorate.amount", "8000.00");
+                organizationConfig.set("sovereignEmpire.forcedTribute.byTier.protectorate.amount", "2000.00");
                 organizationConfigChanged = true;
             }
             if (!organizationConfig.contains("sovereignEmpire.forcedTribute.byTier.protectorate.currency")) {
@@ -213,7 +216,7 @@ final class PluginConfiguration {
                 organizationConfigChanged = true;
             }
             if (!organizationConfig.contains("sovereignEmpire.forcedTribute.byTier.puppet.amount")) {
-                organizationConfig.set("sovereignEmpire.forcedTribute.byTier.puppet.amount", "12000.00");
+                organizationConfig.set("sovereignEmpire.forcedTribute.byTier.puppet.amount", "3000.00");
                 organizationConfigChanged = true;
             }
             if (!organizationConfig.contains("sovereignEmpire.forcedTribute.byTier.puppet.currency")) {
@@ -395,7 +398,7 @@ final class PluginConfiguration {
         }
         if (historyChanged) files.save(nationConfig, nationConfigFile);
         boolean lettersChanged = false;
-        for (var entry : Map.<String, Object>of("diplomacy.letters.cost.amount", "100.00",
+        for (var entry : Map.<String, Object>of("diplomacy.letters.cost.amount", "25.00",
                 "diplomacy.letters.cost.currency", "default").entrySet()) {
             if (!getConfig().contains(entry.getKey())) {
                 getConfig().set(entry.getKey(), entry.getValue());
@@ -429,17 +432,19 @@ final class PluginConfiguration {
         warConfigFile = files.resolve("war.yml");
         ideologyConfigFile = files.resolve("ideology.yml");
         backgroundConfigFile = files.resolve("backgrounds.yml");
+        backgroundStagesConfigFile = files.resolve("background-stages.yml");
         dropsConfigFile = files.resolve("drops.yml");
         nationConfig = files.load(nationConfigFile);
         townConfig = files.load(townConfigFile);
-        ensureRallyDefaults(nationConfig, nationConfigFile, "250.00");
-        ensureRallyDefaults(townConfig, townConfigFile, "100.00");
+        ensureRallyDefaults(nationConfig, nationConfigFile, "250.00", "62.50");
+        ensureRallyDefaults(townConfig, townConfigFile, "100.00", "25.00");
         ensureTownHistoryDefaults();
         ensureTownWealthDefaults();
         organizationConfig = files.load(organizationConfigFile);
         warConfig = files.load(warConfigFile);
         ideologyConfig = files.load(ideologyConfigFile);
         backgroundConfig = files.load(backgroundConfigFile);
+        backgroundStagesConfig = files.load(backgroundStagesConfigFile);
         dropsConfig = files.load(dropsConfigFile);
     }
 
@@ -450,16 +455,21 @@ final class PluginConfiguration {
         files.save(warConfig, warConfigFile);
         files.save(ideologyConfig, ideologyConfigFile);
         files.save(backgroundConfig, backgroundConfigFile);
+        files.save(backgroundStagesConfig, backgroundStagesConfigFile);
         files.save(dropsConfig, dropsConfigFile);
     }
 
-    private void ensureRallyDefaults(FileConfiguration config, File file, String cost) {
+    private void ensureRallyDefaults(FileConfiguration config, File file,
+                                    String previousCost, String cost) {
         boolean changed = false;
         if (!config.contains("rally.enabled")) {
             config.set("rally.enabled", true);
             changed = true;
         }
         if (!config.contains("rally.cost")) {
+            config.set("rally.cost", cost);
+            changed = true;
+        } else if (isAmount(config.getString("rally.cost"), previousCost)) {
             config.set("rally.cost", cost);
             changed = true;
         }
@@ -491,17 +501,14 @@ final class PluginConfiguration {
             changed = true;
         }
         if (!townConfig.contains("wealth.plot-value")) {
-            townConfig.set("wealth.plot-value", "100.00");
+            townConfig.set("wealth.plot-value", "50.00");
             changed = true;
-        } else if (upgradingWealthFormula) {
-            String oldPlotValue = townConfig.getString("wealth.plot-value", "0.00");
-            try {
-                if (new BigDecimal(oldPlotValue).compareTo(BigDecimal.ZERO) == 0) {
-                    townConfig.set("wealth.plot-value", "100.00");
-                    changed = true;
-                }
-            } catch (NumberFormatException ignored) {
-                // Keep an administrator's invalid value visible for read-time validation.
+        } else {
+            String plotValue = townConfig.getString("wealth.plot-value");
+            if (isAmount(plotValue, "100.00")
+                    || upgradingWealthFormula && isAmount(plotValue, "0.00")) {
+                townConfig.set("wealth.plot-value", "50.00");
+                changed = true;
             }
         }
         if (!townConfig.contains("wealth.population-value")) {
@@ -513,6 +520,142 @@ final class PluginConfiguration {
             changed = true;
         }
         if (changed) files.save(townConfig, townConfigFile);
+    }
+
+    private void migrateDefaultPrices() {
+        boolean rootChanged = false;
+        rootChanged |= migrateDefaultCharge(getConfig(),
+                "economy.charges.diplomacyVisitNeutralNone.amount",
+                "economy.charges.diplomacyVisitNeutralNone.currency", "250.00", "1000.00");
+        rootChanged |= migrateDefaultCharge(getConfig(),
+                "economy.charges.diplomacyVisitFriendly.amount",
+                "economy.charges.diplomacyVisitFriendly.currency", "187.50", "750.00");
+        rootChanged |= migrateDefaultCharge(getConfig(),
+                "economy.charges.diplomacyFormTrade.amount",
+                "economy.charges.diplomacyFormTrade.currency", "250.00", "1000.00", "10000.00");
+        rootChanged |= migrateDefaultCharge(getConfig(),
+                "diplomacy.letters.cost.amount",
+                "diplomacy.letters.cost.currency", "25.00", "100.00");
+        if (rootChanged) {
+            saveConfig();
+        }
+
+        boolean organizationChanged = false;
+        organizationChanged |= migrateDefaultCharge(organizationConfig,
+                "economy.charges.orgFormation.amount", "economy.charges.orgFormation.currency",
+                "6250.00", "25000.00");
+        organizationChanged |= migrateDefaultCharge(organizationConfig,
+                "economy.charges.orgMaintenance.amount", "economy.charges.orgMaintenance.currency",
+                "125.00", "500.00");
+        organizationChanged |= migrateDefaultCharge(organizationConfig,
+                "sovereignEmpire.subjectControl.autonomyUpgradeCost.amount",
+                "sovereignEmpire.subjectControl.autonomyUpgradeCost.currency", "2500.00", "10000.00");
+        organizationChanged |= migrateDefaultCharge(organizationConfig,
+                "sovereignEmpire.forcedTribute.byTier.dominion.amount",
+                "sovereignEmpire.forcedTribute.byTier.dominion.currency", "1000.00", "4000.00");
+        organizationChanged |= migrateDefaultCharge(organizationConfig,
+                "sovereignEmpire.forcedTribute.byTier.protectorate.amount",
+                "sovereignEmpire.forcedTribute.byTier.protectorate.currency", "2000.00", "8000.00");
+        organizationChanged |= migrateDefaultCharge(organizationConfig,
+                "sovereignEmpire.forcedTribute.byTier.puppet.amount",
+                "sovereignEmpire.forcedTribute.byTier.puppet.currency", "3000.00", "12000.00");
+        if (organizationChanged) {
+            files.save(organizationConfig, organizationConfigFile);
+        }
+
+        boolean ideologyChanged = false;
+        ideologyChanged |= migrateDefaultCharge(ideologyConfig,
+                "rituals.creationCost", null, "2500.00", "10000.00");
+        ideologyChanged |= migrateDefaultCharge(ideologyConfig,
+                "economy.governance.appointCardinalCost", null, "125.00", "500.00");
+        ideologyChanged |= migrateDefaultCharge(ideologyConfig,
+                "economy.governance.revokeCardinalCost", null, "62.50", "250.00");
+        ideologyChanged |= migrateDefaultCharge(ideologyConfig,
+                "economy.governance.churchCreation.amount", "economy.governance.churchCreation.currency",
+                "1250.00", "5000.00");
+        ideologyChanged |= migrateDefaultCharge(ideologyConfig,
+                "economy.charges.religionCreation.amount", "economy.charges.religionCreation.currency",
+                "1250.00", "5000.00", "15000.00");
+        ideologyChanged |= migrateDefaultCharge(ideologyConfig,
+                "economy.charges.religionPlayerConversion.amount",
+                "economy.charges.religionPlayerConversion.currency", "750.00", "3000.00");
+        ideologyChanged |= migrateDefaultCharge(ideologyConfig,
+                "economy.charges.religionTownConversion.amount",
+                "economy.charges.religionTownConversion.currency", "500.00", "2000.00", "12000.00");
+        ideologyChanged |= migrateDefaultCharge(ideologyConfig,
+                "economy.charges.religionNationConversion.amount",
+                "economy.charges.religionNationConversion.currency", "750.00", "3000.00", "30000.00");
+        ideologyChanged |= migrateDefaultCharge(ideologyConfig,
+                "economy.charges.religionForcedPlayerConversion.amount",
+                "economy.charges.religionForcedPlayerConversion.currency", "1250.00", "5000.00");
+        ideologyChanged |= migrateDefaultCharge(ideologyConfig,
+                "economy.charges.religionForcedTownConversion.amount",
+                "economy.charges.religionForcedTownConversion.currency", "500.00", "2000.00", "20000.00");
+        if (ideologyChanged) {
+            files.save(ideologyConfig, ideologyConfigFile);
+        }
+    }
+
+    private boolean migrateDefaultCharge(FileConfiguration config, String amountPath, String currencyPath,
+                                         String updatedAmount, String... previousAmounts) {
+        if (config == null || !config.contains(amountPath)) {
+            return false;
+        }
+        String currency = currencyPath == null ? "default" : config.getString(currencyPath, "default");
+        String primaryCurrency = primaryCurrency();
+        boolean changed = false;
+        if (currency != null && !currency.isBlank()
+                && !"default".equalsIgnoreCase(currency)
+                && !primaryCurrency.equals(currency)) {
+            String amountText = config.getString(amountPath);
+            if (amountText != null) {
+                try {
+                    BigDecimal amount = new BigDecimal(amountText);
+                    Map<String, BigDecimal> rates = loadExchangeRates();
+                    BigDecimal primaryRate = rates.getOrDefault(primaryCurrency, BigDecimal.ONE);
+                    BigDecimal sourceRate = rates.getOrDefault(currency, primaryRate);
+                    BigDecimal converted = amount.multiply(sourceRate)
+                            .divide(primaryRate, 8, java.math.RoundingMode.HALF_UP)
+                            .multiply(new BigDecimal("0.25"))
+                            .setScale(2, java.math.RoundingMode.HALF_UP);
+                    config.set(amountPath, converted.toPlainString());
+                } catch (NumberFormatException exception) {
+                    getLogger().warning("Could not convert invalid configured fee " + amountPath + ".");
+                }
+            } else {
+                getLogger().warning("Could not convert invalid configured fee " + amountPath + ".");
+            }
+            changed = true;
+        } else {
+            String currentAmount = config.getString(amountPath);
+            for (String previousAmount : previousAmounts) {
+                if (isAmount(currentAmount, previousAmount)) {
+                    config.set(amountPath, updatedAmount);
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        if (currencyPath != null && !"default".equalsIgnoreCase(currency)) {
+            config.set(currencyPath, "default");
+            changed = true;
+        }
+        return changed;
+    }
+
+    private String primaryCurrency() {
+        return loadExchangeRates().keySet().iterator().next();
+    }
+
+    private static boolean isAmount(String value, String expected) {
+        if (value == null || expected == null) {
+            return false;
+        }
+        try {
+            return new BigDecimal(value.trim()).compareTo(new BigDecimal(expected)) == 0;
+        } catch (NumberFormatException exception) {
+            return false;
+        }
     }
 
     private Map<String, BigDecimal> loadExchangeRates() {
@@ -699,31 +842,52 @@ final class PluginConfiguration {
     }
 
     private void ensureBackgroundDefaults() {
-        if (backgroundConfig == null) {
+        if (backgroundConfig == null || backgroundStagesConfig == null) {
             return;
         }
 
-        boolean changed = false;
+        boolean backgroundChanged = false;
+        if (!backgroundConfig.isString("storage.type")) {
+            String globalType = getConfig().getString("storage.type", "sqlite");
+            String defaultType = "mysql".equalsIgnoreCase(globalType) ? "mysql" : "sqlite";
+            backgroundConfig.set("storage.type", defaultType);
+            backgroundChanged = true;
+        }
+        if (!backgroundConfig.isString("storage.sqlite.file")) {
+            backgroundConfig.set("storage.sqlite.file", "data/background-stages.db");
+            backgroundChanged = true;
+        }
+        if (!backgroundConfig.isString("storage.yaml.file")) {
+            backgroundConfig.set("storage.yaml.file", "data/background-stages.yml");
+            backgroundChanged = true;
+        }
+        if (!backgroundConfig.contains("storage.internal.active-type")) {
+            backgroundConfig.set("storage.internal.active-type", "");
+            backgroundChanged = true;
+        }
         if (!backgroundConfig.contains("enabled")) {
             backgroundConfig.set("enabled", false);
-            changed = true;
+            backgroundChanged = true;
         }
         if (!backgroundConfig.contains("forceSelectionOnFirstJoin")) {
             backgroundConfig.set("forceSelectionOnFirstJoin", false);
-            changed = true;
+            backgroundChanged = true;
         }
         if (!backgroundConfig.contains("content-filter.enabled")) {
             backgroundConfig.set("content-filter.enabled", true);
-            changed = true;
+            backgroundChanged = true;
         }
         if (!backgroundConfig.contains("content-filter.blocked-words")) {
             backgroundConfig.set("content-filter.blocked-words",
                     List.of("女权", "男权", "性别对立", "纳粹", "皇汉",
                             "傻逼", "他妈的", "操你妈", "fuck", "shit", "bitch"));
-            changed = true;
+            backgroundChanged = true;
         }
-        changed |= migrateFlatBackgroundDefinitions();
-        changed |= ensureBackgroundDefaults(List.of(
+        boolean hasLegacyStageFields = backgroundConfig.isConfigurationSection("stages")
+                || backgroundConfig.isConfigurationSection("backgrounds");
+        boolean stagesChanged = migrateFlatBackgroundDefinitions();
+        stagesChanged |= migrateLegacyStageDefinitions();
+        stagesChanged |= ensureBackgroundDefaults(List.of(
                 createBackgroundDefault("childhood", "farm_child", "农家孩子",
                         List.of("%player_name%从小在田埂与作物之间长大，对土地与耕作十分熟悉。"),
                         Map.of("auraskills/farming", 5)),
@@ -744,9 +908,75 @@ final class PluginConfiguration {
                         Map.of("auraskills/excavation", 3, "auraskills/alchemy", 2))
         ));
 
-        if (changed) {
+        boolean stagesSaved = !stagesChanged || saveBackgroundStagesConfig();
+        if (hasLegacyStageFields && stagesSaved) {
+            backgroundConfig.set("stages", null);
+            backgroundConfig.set("backgrounds", null);
+            backgroundChanged = true;
+        }
+        if (backgroundChanged) {
             files.save(backgroundConfig, backgroundConfigFile);
         }
+    }
+
+    private boolean migrateLegacyStageDefinitions() {
+        ConfigurationSection legacyStages = backgroundConfig.getConfigurationSection("stages");
+        if (legacyStages == null) {
+            return false;
+        }
+        boolean changed = false;
+        for (String stage : legacyStages.getKeys(false)) {
+            String targetPath = stage;
+            if (legacyStages.isConfigurationSection(stage)) {
+                changed |= mergeBackgroundSection(
+                        legacyStages.getConfigurationSection(stage), backgroundStagesConfig, targetPath);
+            } else if (!java.util.Objects.equals(backgroundStagesConfig.get(targetPath),
+                    legacyStages.get(stage))) {
+                backgroundStagesConfig.set(targetPath, legacyStages.get(stage));
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    private boolean mergeBackgroundSection(ConfigurationSection source,
+                                           FileConfiguration target, String targetPath) {
+        boolean changed = false;
+        for (String key : source.getKeys(false)) {
+            String path = targetPath + "." + key;
+            if (source.isConfigurationSection(key)) {
+                if (targetPath.matches("[^.]+\\.backgrounds")) {
+                    Map<String, Object> values = backgroundSectionValues(
+                            source.getConfigurationSection(key));
+                    changed |= replaceBackgroundDefinition(path, values);
+                    continue;
+                }
+                if (!target.isConfigurationSection(path)) {
+                    target.createSection(path);
+                    changed = true;
+                }
+                changed |= mergeBackgroundSection(source.getConfigurationSection(key), target, path);
+                continue;
+            }
+            Object value = source.get(key);
+            if (!java.util.Objects.equals(target.get(path), value)) {
+                target.set(path, value);
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    private Map<String, Object> backgroundSectionValues(ConfigurationSection section) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        for (String key : section.getKeys(false)) {
+            if (section.isConfigurationSection(key)) {
+                values.put(key, backgroundSectionValues(section.getConfigurationSection(key)));
+            } else {
+                values.put(key, section.get(key));
+            }
+        }
+        return values;
     }
 
     private boolean migrateFlatBackgroundDefinitions() {
@@ -757,46 +987,54 @@ final class PluginConfiguration {
         boolean changed = false;
         for (String backgroundId : flatBackgrounds.getKeys(false)) {
             String source = "backgrounds." + backgroundId;
+            Map<String, Object> migrated = new LinkedHashMap<>();
+            for (String field : List.of("title", "lore")) {
+                String sourcePath = source + "." + field;
+                if (backgroundConfig.contains(sourcePath)) {
+                    migrated.put(field, backgroundConfig.get(sourcePath));
+                }
+            }
+            String sourcePoints = source + ".skillPoints";
+            ConfigurationSection points = backgroundConfig.getConfigurationSection(sourcePoints);
+            if (points != null) {
+                migrated.put("skillPoints", backgroundSectionValues(points));
+            } else {
+                ConfigurationSection legacyBonuses =
+                        backgroundConfig.getConfigurationSection(source + ".skillLevelBonuses");
+                Map<String, Integer> migratedPoints = distributeFivePoints(legacyBonuses);
+                if (!migratedPoints.isEmpty()) {
+                    migrated.put("skillPoints", migratedPoints);
+                }
+            }
             for (String stage : stagesForBackground(backgroundId)) {
-                String target = "stages." + stage + ".backgrounds." + backgroundId;
-                if (!backgroundConfig.isConfigurationSection(target)) {
-                    backgroundConfig.createSection(target);
-                    changed = true;
-                }
-                for (String field : List.of("title", "lore")) {
-                    String sourcePath = source + "." + field;
-                    String targetPath = target + "." + field;
-                    if (backgroundConfig.contains(sourcePath) && !backgroundConfig.contains(targetPath)) {
-                        backgroundConfig.set(targetPath, backgroundConfig.get(sourcePath));
-                        changed = true;
-                    }
-                }
-                String sourcePoints = source + ".skillPoints";
-                String targetPoints = target + ".skillPoints";
-                ConfigurationSection points = backgroundConfig.getConfigurationSection(sourcePoints);
-                if (points != null) {
-                    for (String skillId : points.getKeys(false)) {
-                        String targetSkillPath = targetPoints + "." + skillId;
-                        if (!backgroundConfig.contains(targetSkillPath)) {
-                            backgroundConfig.set(targetSkillPath, points.get(skillId));
-                            changed = true;
-                        }
-                    }
-                } else {
-                    ConfigurationSection legacyBonuses =
-                            backgroundConfig.getConfigurationSection(source + ".skillLevelBonuses");
-                    Map<String, Integer> migratedPoints = distributeFivePoints(legacyBonuses);
-                    for (Map.Entry<String, Integer> entry : migratedPoints.entrySet()) {
-                        String targetSkillPath = targetPoints + "." + entry.getKey();
-                        if (!backgroundConfig.contains(targetSkillPath)) {
-                            backgroundConfig.set(targetSkillPath, entry.getValue());
-                            changed = true;
-                        }
-                    }
-                }
+                changed |= replaceBackgroundDefinition(
+                        stage + ".backgrounds." + backgroundId, migrated);
             }
         }
         return changed;
+    }
+
+    private boolean replaceBackgroundDefinition(String path, Map<String, Object> values) {
+        if (java.util.Objects.equals(backgroundStagesConfig.get(path), values)) {
+            return false;
+        }
+        backgroundStagesConfig.set(path, null);
+        ConfigurationSection section = backgroundStagesConfig.createSection(path);
+        copyBackgroundValues(section, values);
+        return true;
+    }
+
+    private void copyBackgroundValues(ConfigurationSection target, Map<?, ?> values) {
+        for (Map.Entry<?, ?> entry : values.entrySet()) {
+            String key = String.valueOf(entry.getKey());
+            Object value = entry.getValue();
+            if (value instanceof Map<?, ?> nestedValues) {
+                ConfigurationSection nested = target.createSection(key);
+                copyBackgroundValues(nested, nestedValues);
+            } else {
+                target.set(key, value);
+            }
+        }
     }
 
     private List<String> stagesForBackground(String rawId) {
@@ -834,35 +1072,37 @@ final class PluginConfiguration {
     private boolean ensureBackgroundDefaults(List<BackgroundDefaultDefinition> defaults) {
         boolean changed = false;
         for (BackgroundDefaultDefinition definition : defaults) {
-            String stagePath = "stages." + definition.stage();
-            if (!backgroundConfig.isConfigurationSection(stagePath)) {
-                backgroundConfig.createSection(stagePath);
+            String stagePath = definition.stage();
+            if (!backgroundStagesConfig.isConfigurationSection(stagePath)) {
+                backgroundStagesConfig.createSection(stagePath);
                 changed = true;
             }
             String backgroundsPath = stagePath + ".backgrounds";
-            if (!backgroundConfig.isConfigurationSection(backgroundsPath)) {
-                backgroundConfig.createSection(backgroundsPath);
+            if (!backgroundStagesConfig.isConfigurationSection(backgroundsPath)) {
+                backgroundStagesConfig.createSection(backgroundsPath);
                 changed = true;
             }
             String basePath = backgroundsPath + "." + definition.id();
-            if (!backgroundConfig.isConfigurationSection(basePath)) {
-                backgroundConfig.createSection(basePath);
+            if (!backgroundStagesConfig.isConfigurationSection(basePath)) {
+                backgroundStagesConfig.createSection(basePath);
                 changed = true;
             }
-            if (!backgroundConfig.contains(basePath + ".title")) {
-                backgroundConfig.set(basePath + ".title", definition.title());
+            if (!backgroundStagesConfig.contains(basePath + ".title")) {
+                backgroundStagesConfig.set(basePath + ".title", definition.title());
                 changed = true;
             }
-            if (!backgroundConfig.contains(basePath + ".lore")) {
-                backgroundConfig.set(basePath + ".lore", definition.lore());
+            if (!backgroundStagesConfig.contains(basePath + ".lore")) {
+                backgroundStagesConfig.set(basePath + ".lore", definition.lore());
                 changed = true;
             }
-            for (Map.Entry<String, Integer> entry : definition.skillPoints().entrySet()) {
-                String pointsPath = basePath + ".skillPoints." + entry.getKey();
-                if (!backgroundConfig.contains(pointsPath)) {
-                    backgroundConfig.set(pointsPath, entry.getValue());
-                    changed = true;
-                }
+            String pointsPath = basePath + ".skillPoints";
+            if (!backgroundStagesConfig.isConfigurationSection(pointsPath)) {
+                ConfigurationSection legacyPoints =
+                        backgroundStagesConfig.getConfigurationSection(basePath + ".skillLevelBonuses");
+                Map<String, Integer> points = distributeFivePoints(legacyPoints);
+                backgroundStagesConfig.set(pointsPath,
+                        points.isEmpty() ? definition.skillPoints() : points);
+                changed = true;
             }
         }
         return changed;
@@ -938,6 +1178,10 @@ final class PluginConfiguration {
         return backgroundConfig;
     }
 
+    FileConfiguration getBackgroundStagesConfig() {
+        return backgroundStagesConfig;
+    }
+
     boolean saveBackgroundConfig() {
         if (backgroundConfig == null || backgroundConfigFile == null) {
             return false;
@@ -947,6 +1191,19 @@ final class PluginConfiguration {
             return true;
         } catch (Exception exception) {
             getLogger().warning("Could not save backgrounds.yml: " + exception.getMessage());
+            return false;
+        }
+    }
+
+    boolean saveBackgroundStagesConfig() {
+        if (backgroundStagesConfig == null || backgroundStagesConfigFile == null) {
+            return false;
+        }
+        try {
+            backgroundStagesConfig.save(backgroundStagesConfigFile);
+            return true;
+        } catch (Exception exception) {
+            getLogger().warning("Could not save background-stages.yml: " + exception.getMessage());
             return false;
         }
     }

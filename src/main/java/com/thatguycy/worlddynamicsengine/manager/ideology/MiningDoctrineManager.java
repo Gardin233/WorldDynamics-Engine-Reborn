@@ -39,12 +39,13 @@ public final class MiningDoctrineManager implements Listener {
         List<String> vanillaOreNames = config == null
                 ? List.of() : config.getStringList(CONFIG_PATH + "ores.vanilla");
         for (String name : vanillaOreNames) {
-            Material material = Material.matchMaterial(name.trim());
-            if (material == null || material.isAir() || !material.isBlock()) {
+            Set<Material> matches = VanillaMaterialMatcher.expand(name,
+                    material -> !material.isAir() && material.isBlock());
+            if (matches.isEmpty()) {
                 plugin.getLogger().warning("Invalid vanilla mining ore block: " + name);
                 continue;
             }
-            loadedVanillaOres.add(material);
+            loadedVanillaOres.addAll(matches);
         }
 
         Set<String> loadedCraftEngineOres = new LinkedHashSet<>();

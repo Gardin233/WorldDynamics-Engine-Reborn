@@ -32,9 +32,10 @@ class BackgroundPointRulesTest {
 
     @Test
     void allBundledPresetsHaveExactlyFiveIntegerPoints() {
-        var config = YamlConfiguration.loadConfiguration(new File("src/main/resources/backgrounds.yml"));
+        var config = YamlConfiguration.loadConfiguration(
+                new File("src/main/resources/background-stages.yml"));
         for (RoleBackgroundStage stage : RoleBackgroundStage.values()) {
-            var presets = config.getConfigurationSection("stages." + stage.getConfigKey() + ".backgrounds");
+            var presets = config.getConfigurationSection(stage.getConfigKey() + ".backgrounds");
             assertNotNull(presets);
             assertFalse(presets.getKeys(false).isEmpty());
             for (String preset : presets.getKeys(false)) {

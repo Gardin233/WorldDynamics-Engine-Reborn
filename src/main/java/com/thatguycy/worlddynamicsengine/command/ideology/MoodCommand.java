@@ -176,6 +176,8 @@ public final class MoodCommand implements CommandExecutor {
                 case "meat" -> "mood_details_source_food_meat";
                 case "human_meat" -> "mood_details_source_food_human_meat";
                 case "blood" -> "mood_details_source_food_blood";
+                case "fine" -> "mood_details_source_food_fine";
+                case "luxury" -> "mood_details_source_food_luxury";
                 default -> "mood_details_source_unknown";
             };
             return message(key, source);
