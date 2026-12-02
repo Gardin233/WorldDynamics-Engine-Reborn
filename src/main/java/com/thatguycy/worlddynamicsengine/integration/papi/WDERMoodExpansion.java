@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Exposes basic WDER player, culture, mood, and Towny values to PlaceholderAPI. */
+/** 向 PlaceholderAPI 暴露 WDER 玩家、文化、心情及 Towny 基础数据。 */
 public final class WDERMoodExpansion extends PlaceholderExpansion {
     private final WorldDynamicsEngine plugin;
 

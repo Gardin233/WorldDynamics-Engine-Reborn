@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
-/** Owns recurring tribute obligations; the caller provides the treasury and saves changes. */
+/** 管理周期性赔款义务；国库访问和变更保存由调用方提供。 */
 final class PeaceTreatyTributes {
     private static final String KEY = "peaceTreatyTributes";
     private static final String REASON = "WorldDynamicsEngine peace treaty tribute";
@@ -67,6 +67,9 @@ final class PeaceTreatyTributes {
     }
 
     @FunctionalInterface
+    /**
+     * 定义执行贡金扣款与入账时由调用方提供的金库操作。
+     */
     interface TreasuryOperation<T> {
         boolean apply(T nation, BigDecimal amount, String reason);
     }
@@ -87,7 +90,7 @@ final class PeaceTreatyTributes {
                 BigDecimal amount = parseAmount(obligation.get("fixedAmount"));
                 if (amount.signum() <= 0) continue;
                 if (withdraw.apply(source, amount, REASON)) {
-                    // Preserve the existing save-on-debit contract, even if the deposit fails.
+                    // 即使存款失败，也保持原有的扣款后保存约定。
                     deposit.apply(beneficiary, amount, REASON);
                     changed = true;
                 }

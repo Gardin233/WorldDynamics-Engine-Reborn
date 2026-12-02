@@ -7,6 +7,9 @@ import com.thatguycy.worlddynamicsengine.manager.menu.MenuPage;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
+/**
+ * 验证 {@code MenuCommand} 的预期行为及关键边界条件。
+ */
 class MenuCommandTest {
     @Test
     void opensHomeByDefaultAndParsesTargetedWarPages() {

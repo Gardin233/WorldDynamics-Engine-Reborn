@@ -1,15 +1,15 @@
 package com.thatguycy.worlddynamicsengine.manager.organization;
 
-import com.thatguycy.worlddynamicsengine.manager.ideology.RaidingDoctrineCalculator;
-import com.thatguycy.worlddynamicsengine.manager.organization.WarManager.PeaceTreatyClauseState;
-import com.thatguycy.worlddynamicsengine.manager.organization.WarManager.PeaceTreatyClauseState.ClauseType;
+import com.thatguycy.worlddynamicsengine.ideology.doctrine.calculator.RaidingDoctrineCalculator;
 import com.thatguycy.worlddynamicsengine.model.war.WarGoalState;
 import com.thatguycy.worlddynamicsengine.model.war.WarReason;
+import com.thatguycy.worlddynamicsengine.manager.organization.WarManager.PeaceTreatyClauseState;
+import com.thatguycy.worlddynamicsengine.manager.organization.WarManager.PeaceTreatyClauseState.ClauseType;
 import java.util.List;
 import java.util.function.DoubleSupplier;
 import org.bukkit.configuration.ConfigurationSection;
 
-/** Evaluates treaty terms without looking up nations, mutating war state or applying clauses. */
+/** 评估和约条款，但不查询国家、不修改战争状态，也不执行条款。 */
 final class PeaceTreatyRules {
     private PeaceTreatyRules() {}
 

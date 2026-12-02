@@ -9,8 +9,12 @@ import java.util.UUID;
 import org.bukkit.configuration.serialization.ConfigurationSerializable;
 import org.bukkit.configuration.serialization.SerializableAs;
 
-/** Permanent UUID index and event copy for one synodal church timeline. */
+/** 某个议会制教会历史的永久 UUID 索引及事件副本。 */
 @SerializableAs("ChurchChronicle")
+/**
+ *
+ * 保存单个议会制教会的编年史事件及其持久化标识。
+ */
 public final class ChurchChronicle implements ConfigurationSerializable {
     public final String id;
     public final String churchUuid;

@@ -13,7 +13,14 @@ import org.jetbrains.annotations.NotNull;
 
 /** 持久化教会、成员归属、首脑、金库及制裁状态。 */
 @SerializableAs("WDEChurch")
+/**
+ *
+ * 保存教会治理状态、成员关系及其对应的意识形态信息。
+ */
 public final class WDEChurch implements ConfigurationSerializable {
+    /**
+     * 定义教会治理流程及存档中的当前状态。
+     */
     public enum State { ACTIVE, MERGED, SCHISMED, DISSOLVED }
 
     private final UUID churchUuid;

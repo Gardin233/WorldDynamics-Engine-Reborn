@@ -14,7 +14,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
-/** Command interface for writing, reviewing, and recording non-enforceable contracts. */
+/** 用于创建、审阅和记录非强制性契约的命令接口。 */
 public final class ContractCommand implements CommandExecutor {
     private final WorldDynamicsEngine plugin;
     private final ContractManager contractManager;

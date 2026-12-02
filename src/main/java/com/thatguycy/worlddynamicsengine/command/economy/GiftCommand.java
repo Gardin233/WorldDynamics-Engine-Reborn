@@ -10,7 +10,7 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-/** Handles direct gifts and player-to-player alms requests. */
+/** 处理直接赠与和玩家间的施舍请求。 */
 public final class GiftCommand implements CommandExecutor {
     private final WorldDynamicsEngine plugin;
     private final PlayerGiftManager manager;

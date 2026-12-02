@@ -12,6 +12,9 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+/**
+ * 验证 {@code LocaleMessages} 的预期行为及关键边界条件。
+ */
 class LocaleMessagesTest {
     @TempDir Path folder;
     private final ArrayList<String> warnings = new ArrayList<>();

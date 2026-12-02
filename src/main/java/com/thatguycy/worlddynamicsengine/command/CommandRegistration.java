@@ -1,6 +1,7 @@
 package com.thatguycy.worlddynamicsengine.command;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
+import com.thatguycy.worlddynamicsengine.manager.inn.InnManager;
 import com.thatguycy.worlddynamicsengine.command.admin.AdminCommand;
 import com.thatguycy.worlddynamicsengine.command.background.BackgroundCommand;
 import com.thatguycy.worlddynamicsengine.command.diplomacy.ContractCommand;
@@ -19,9 +20,8 @@ import com.thatguycy.worlddynamicsengine.command.system.HelpCommand;
 import com.thatguycy.worlddynamicsengine.command.system.ReloadCommand;
 import com.thatguycy.worlddynamicsengine.command.war.RallyCommand;
 import com.thatguycy.worlddynamicsengine.command.war.WarCommand;
-import com.thatguycy.worlddynamicsengine.manager.inn.InnManager;
 
-/** Assembles the root command and its handlers on startup and reload. */
+/** 在启动和重载时组装根命令及其处理器。 */
 public final class CommandRegistration {
     private CommandRegistration() {}
 

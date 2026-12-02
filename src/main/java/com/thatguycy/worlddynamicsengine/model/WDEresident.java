@@ -1,6 +1,6 @@
 package com.thatguycy.worlddynamicsengine.model;
 
-import com.thatguycy.worlddynamicsengine.model.background.RoleBackgroundStage;
+import com.thatguycy.worlddynamicsengine.ideology.alchemy.AlchemyDependencyCalculator;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -12,9 +12,10 @@ import java.util.Set;
 import java.util.UUID;
 import org.bukkit.configuration.serialization.ConfigurationSerializable;
 import org.bukkit.configuration.serialization.SerializableAs;
+import com.thatguycy.worlddynamicsengine.model.background.RoleBackgroundStage;
 
 /**
- * Resident profile with personal faith, timed mood changes, backgrounds and war preferences.
+ * 居民资料模型，包含个人信仰、限时心情变化、背景及战争偏好。
  */
 @SerializableAs("WDEresident")
 public class WDEresident implements ConfigurationSerializable {
@@ -50,6 +51,9 @@ public class WDEresident implements ConfigurationSerializable {
     private int alchemyDependencyPercent;
     private double alchemySatisfaction;
     private long alchemySatisfactionUpdatedAt;
+    private long alchemyDependencyDecayUpdatedAt;
+    private double alchemyDependencyDecayRemainder;
+    private boolean alchemyDependencyInMadness;
     private int consecutivePotionDrinks;
     private long lastPotionDrinkAt;
     private final List<MoodChange> moodChanges = new ArrayList<>();
@@ -61,8 +65,23 @@ public class WDEresident implements ConfigurationSerializable {
     private Set<String> bondedAnimalUuids;
     private Set<String> flags;
 
+    /**
+     * 表示居民的一项心情变化及其来源和持续时间。
+     *
+     * @param source 变化来源标识
+     * @param delta 心情变化值
+     * @param expiresAt 到期时间戳
+     */
     private record MoodChange(String source, int delta, long expiresAt) {}
 
+    /**
+     * 表示可序列化的居民心情变化记录。
+     *
+     * @param source 变化来源标识
+     * @param delta 心情变化值
+     * @param expiresAt 到期时间戳；持久变化不使用此期限
+     * @param permanent 是否为持久变化
+     */
     public record MoodChangeEntry(String source, int delta, long expiresAt, boolean permanent) {
         public MoodChangeEntry(String source, int delta, long expiresAt) {
             this(source, delta, expiresAt, false);
@@ -99,6 +118,9 @@ public class WDEresident implements ConfigurationSerializable {
         this.alchemyDependencyPercent = 0;
         this.alchemySatisfaction = 100.0;
         this.alchemySatisfactionUpdatedAt = System.currentTimeMillis();
+        this.alchemyDependencyDecayUpdatedAt = this.alchemySatisfactionUpdatedAt;
+        this.alchemyDependencyDecayRemainder = 0.0D;
+        this.alchemyDependencyInMadness = false;
         this.consecutivePotionDrinks = 0;
         this.lastPotionDrinkAt = 0L;
         this.activeCollapseId = "";
@@ -108,7 +130,7 @@ public class WDEresident implements ConfigurationSerializable {
         this.flags = new HashSet<>();
     }
 
-    // Constructor used for deserialization
+    // 供反序列化使用的构造器
     public WDEresident(Map<String, Object> map) {
         this.userUUID = UUID.fromString(String.valueOf(map.get("userUUID")));
         this.username = String.valueOf(map.getOrDefault("username", "Unknown"));
@@ -162,6 +184,16 @@ public class WDEresident implements ConfigurationSerializable {
         this.alchemySatisfactionUpdatedAt =
                 rawAlchemySatisfactionUpdatedAt instanceof Number number && number.longValue() > 0L
                         ? number.longValue() : System.currentTimeMillis();
+        Object rawAlchemyDependencyDecayUpdatedAt = map.get("alchemyDependencyDecayUpdatedAt");
+        this.alchemyDependencyDecayUpdatedAt =
+                rawAlchemyDependencyDecayUpdatedAt instanceof Number number && number.longValue() > 0L
+                        ? number.longValue() : System.currentTimeMillis();
+        Object rawAlchemyDependencyDecayRemainder = map.get("alchemyDependencyDecayRemainder");
+        double decayRemainder = rawAlchemyDependencyDecayRemainder instanceof Number number
+                ? number.doubleValue() : 0.0D;
+        this.alchemyDependencyDecayRemainder = Double.isFinite(decayRemainder)
+                ? Math.max(0.0D, Math.min(0.999999999D, decayRemainder)) : 0.0D;
+        this.alchemyDependencyInMadness = Boolean.TRUE.equals(map.get("alchemyDependencyInMadness"));
         Object rawConsecutivePotionDrinks = map.get("consecutivePotionDrinks");
         this.consecutivePotionDrinks = rawConsecutivePotionDrinks instanceof Number number
                 ? Math.max(0, number.intValue()) : 0;
@@ -224,7 +256,7 @@ public class WDEresident implements ConfigurationSerializable {
         this.appliedBackgroundBonusIds = readStringSet(map.get("appliedBackgroundBonusIds"));
     }
 
-    // Method for serialization
+    // 序列化方法
     @Override
     public Map<String, Object> serialize() {
         refreshMood(System.currentTimeMillis());
@@ -258,6 +290,9 @@ public class WDEresident implements ConfigurationSerializable {
         map.put("alchemyDependencyPercent", alchemyDependencyPercent);
         map.put("alchemySatisfaction", alchemySatisfaction);
         map.put("alchemySatisfactionUpdatedAt", alchemySatisfactionUpdatedAt);
+        map.put("alchemyDependencyDecayUpdatedAt", alchemyDependencyDecayUpdatedAt);
+        map.put("alchemyDependencyDecayRemainder", alchemyDependencyDecayRemainder);
+        map.put("alchemyDependencyInMadness", alchemyDependencyInMadness);
         map.put("consecutivePotionDrinks", consecutivePotionDrinks);
         map.put("lastPotionDrinkAt", lastPotionDrinkAt);
         List<Map<String, Object>> serializedMoodChanges = new ArrayList<>();
@@ -298,7 +333,7 @@ public class WDEresident implements ConfigurationSerializable {
     }
 
 
-    // Getters and Setters
+    // 获取与设置方法
     public UUID getUserUUID() {
         return userUUID;
     }
@@ -546,14 +581,14 @@ public class WDEresident implements ConfigurationSerializable {
         }
     }
 
-    /** Removes all timed and persistent mood modifiers while preserving other resident state. */
+    /** 移除所有限时和持久心情修正，同时保留居民的其他状态。 */
     public void clearMoodChanges() {
         moodChanges.clear();
         persistentMoodChanges.clear();
         mood = calculateMood(System.currentTimeMillis());
     }
 
-    /** Clears timed mood changes while preserving condition-based persistent modifiers. */
+    /** 清除限时心情变化，同时保留基于持续状态的心情修正。 */
     public boolean clearTemporaryMoodChanges() {
         boolean changed = !moodChanges.isEmpty();
         int previousMood = mood;
@@ -562,7 +597,7 @@ public class WDEresident implements ConfigurationSerializable {
         return changed || mood != previousMood;
     }
 
-    /** Advances the per-resident inspiration interval when it becomes due. */
+    /** 居民的灵感间隔到期时推进其灵感计时。 */
     public boolean advanceInspirationCheckIfDue(long now, long intervalMillis) {
         if (isDehumanized()) return false;
         if (lastInspirationCheckAt <= 0L) {
@@ -615,6 +650,56 @@ public class WDEresident implements ConfigurationSerializable {
         return alchemySatisfaction;
     }
 
+    /**
+     * 按经过的时间更新炼金依赖；只有连续观察到疯狂阶段时才累计衰减。
+     *
+     * @param now 当前现实时间戳
+     * @param inMadness 当前是否处于疯狂阶段
+     * @param decayPercentPerHour 每小时衰减的依赖百分点
+     * @return 依赖值或阶段计时状态发生持久化相关变化时返回 {@code true}
+     */
+    public boolean updateAlchemyDependencyDecay(long now, boolean inMadness,
+                                                double decayPercentPerHour) {
+        long updatedAt = Math.max(1L, now);
+        if (alchemyDependencyPercent <= 0) {
+            boolean changed = alchemyDependencyInMadness
+                    || alchemyDependencyDecayRemainder != 0.0D;
+            alchemyDependencyInMadness = false;
+            alchemyDependencyDecayUpdatedAt = updatedAt;
+            alchemyDependencyDecayRemainder = 0.0D;
+            return changed;
+        }
+
+        boolean stageChanged = alchemyDependencyInMadness != inMadness;
+        if (stageChanged || alchemyDependencyDecayUpdatedAt <= 0L) {
+            alchemyDependencyInMadness = inMadness;
+            alchemyDependencyDecayUpdatedAt = updatedAt;
+            return true;
+        }
+        if (updatedAt <= alchemyDependencyDecayUpdatedAt) {
+            return false;
+        }
+
+        long elapsedMillis = updatedAt - alchemyDependencyDecayUpdatedAt;
+        alchemyDependencyDecayUpdatedAt = updatedAt;
+        if (!inMadness) {
+            return false;
+        }
+
+        AlchemyDependencyCalculator.DependencyDecay decay =
+                AlchemyDependencyCalculator.decayDependency(alchemyDependencyPercent,
+                        alchemyDependencyDecayRemainder, elapsedMillis / 3_600_000.0D,
+                        decayPercentPerHour);
+        boolean dependencyChanged = decay.dependencyPercent() != alchemyDependencyPercent;
+        alchemyDependencyPercent = decay.dependencyPercent();
+        alchemyDependencyDecayRemainder = decay.fractionalRemainder();
+        if (alchemyDependencyPercent == 0) {
+            alchemyDependencyInMadness = false;
+            alchemyDependencyDecayRemainder = 0.0D;
+        }
+        return dependencyChanged;
+    }
+
     public int recordAlchemyPotionDrink(long now, long streakWindowMillis) {
         if (isDehumanized()) return 0;
         boolean consecutive = lastPotionDrinkAt > 0L
@@ -650,6 +735,11 @@ public class WDEresident implements ConfigurationSerializable {
         int previousDependency = alchemyDependencyPercent;
         double previousSatisfaction = alchemySatisfaction;
         alchemyDependencyPercent = Math.min(100, alchemyDependencyPercent + Math.max(0, dependencyGain));
+        if (previousDependency <= 0 && alchemyDependencyPercent > 0) {
+            alchemyDependencyDecayUpdatedAt = Math.max(1L, now);
+            alchemyDependencyDecayRemainder = 0.0D;
+            alchemyDependencyInMadness = false;
+        }
         alchemySatisfaction = Math.min(100.0,
                 decayedSatisfaction + Math.max(0.0, satisfactionGain));
         alchemySatisfactionUpdatedAt = Math.max(1L, now);
@@ -672,6 +762,9 @@ public class WDEresident implements ConfigurationSerializable {
         alchemyDependencyPercent = 0;
         alchemySatisfaction = 100.0;
         alchemySatisfactionUpdatedAt = Math.max(1L, now);
+        alchemyDependencyDecayUpdatedAt = Math.max(1L, now);
+        alchemyDependencyDecayRemainder = 0.0D;
+        alchemyDependencyInMadness = false;
         consecutivePotionDrinks = 0;
         lastPotionDrinkAt = 0L;
     }
@@ -688,7 +781,7 @@ public class WDEresident implements ConfigurationSerializable {
         lastInspirationCheckAt = now;
     }
 
-    /** Appends a temporary mood delta; equal-source changes stack and expire independently. */
+    /** 追加临时心情变化值；同一来源的变化会叠加，并分别到期。 */
     public int addMoodChange(int delta, long expiresAt) {
         return addMoodChange("temporary", delta, expiresAt);
     }
@@ -707,7 +800,7 @@ public class WDEresident implements ConfigurationSerializable {
         return mood;
     }
 
-    /** Replaces all persistent changes from one source family with its current value. */
+    /** 用当前值替换同一来源类别的所有持久心情变化。 */
     public boolean replacePersistentMoodChanges(String sourcePrefix, String source, int delta) {
         if (isDehumanized()) return false;
         String normalizedPrefix = normalizeStringValue(sourcePrefix);
@@ -739,7 +832,7 @@ public class WDEresident implements ConfigurationSerializable {
         return true;
     }
 
-    /** Removes expired deltas and recalculates mood from the neutral baseline. */
+    /** 移除已过期的变化值，并从中立基准重新计算心情。 */
     public boolean refreshMood(long now) {
         int previous = mood;
         if (isDehumanized()) {
@@ -825,7 +918,7 @@ public class WDEresident implements ConfigurationSerializable {
         }
     }
 
-    // Helper methods
+    // 辅助方法
     public void addFlag(String flag) {
         flags.add(flag);
     }

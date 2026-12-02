@@ -8,7 +8,7 @@ import java.util.Map;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
-/** Repairs one culture config in memory, without plugin or disk dependencies. */
+/** 在内存中修复单份文化配置，不依赖插件实例或磁盘操作。 */
 final class CultureConfigRepair {
     private final FileConfiguration ideologyConfig;
     private final String defaultCurrency;
@@ -225,6 +225,7 @@ final class CultureConfigRepair {
                 Map.entry("mood.doctrineActions.potions.dependencyAcquisition.increasePerConsecutiveDrinkPercent", 10),
                 Map.entry("mood.doctrineActions.potions.dependencyAcquisition.maximumChancePercent", 100),
                 Map.entry("mood.doctrineActions.potions.dependencyAcquisition.streakWindowMinutes", 10),
+                Map.entry("mood.doctrineActions.potions.dependencyDecayPercentPerMadnessHour", 1.0),
                 Map.entry("mood.doctrineActions.potions.satisfactionDecayPerHour", 10.0),
                 Map.entry("mood.doctrineActions.potions.maxDependencyDecayAccelerationPercent", 20),
                 Map.entry("mood.doctrineActions.potions.splashSatisfactionLoss", 20),
@@ -668,7 +669,7 @@ final class CultureConfigRepair {
         return changed;
     }
 
-    /** Migrates only definitions that the administrator kept in the configuration. */
+    /** 仅迁移管理员保留在配置文件中的定义。 */
     private boolean migrateExistingDoctrineNamespaces() {
         if (ideologyConfig == null) {
             return false;
@@ -707,7 +708,7 @@ final class CultureConfigRepair {
         return changed;
     }
 
-    /** Removes the retired spiritual-vision doctrine from existing configuration files. */
+    /** 从现有配置文件中移除已废弃的灵视戒律。 */
     private boolean removeSpiritualVisionDoctrineMigration() {
         String migrationPath = "internalMigrations.spiritualVisionDoctrineRemovedV2";
         if (ideologyConfig.getBoolean(migrationPath, false)) return false;
@@ -779,7 +780,7 @@ final class CultureConfigRepair {
         return entry;
     }
 
-    /** Adds this attitude once while preserving any custom lighting attitudes. */
+    /** 仅添加一次该态度，同时保留自定义照明态度。 */
     private boolean ensureLightingCraveAttitudeMigration() {
         String migrationPath = "internalMigrations.lightingCraveAttitudeV1";
         if (ideologyConfig.getBoolean(migrationPath, false)) return false;
@@ -811,7 +812,7 @@ final class CultureConfigRepair {
         return true;
     }
 
-    /** Adds STONE once to existing mining lists without overriding later admin edits. */
+    /** 向现有采矿列表添加一次 STONE，同时不覆盖之后的管理员修改。 */
     private boolean ensureMiningStoneMigration() {
         String migrationPath = "internalMigrations.miningStoneV1";
         if (ideologyConfig.getBoolean(migrationPath, false)) return false;
@@ -833,7 +834,7 @@ final class CultureConfigRepair {
         return true;
     }
 
-    /** Adds the ranching opposition attitude to existing registries without replacing custom attitudes. */
+    /** 向现有注册表添加畜牧反对态度，同时保留自定义态度。 */
     private boolean ensureRanchingOpposeAttitudeMigration() {
         String migrationPath = "internalMigrations.ranchingOpposeAttitudeV1";
         if (ideologyConfig.getBoolean(migrationPath, false)) return false;
@@ -865,7 +866,7 @@ final class CultureConfigRepair {
         return true;
     }
 
-    /** Converts legacy scalar outcome IDs to one-item lists without changing configured IDs. */
+    /** 将旧版单值结果标识转换为仅含一项的列表，且不更改已配置标识。 */
     private boolean normalizeMemeOutcomeEffectLists() {
         var registry = ideologyConfig.getConfigurationSection("memes.registry");
         if (registry == null) return false;
@@ -884,7 +885,7 @@ final class CultureConfigRepair {
         return changed;
     }
 
-    /** Adds the new nature-primacy inspiration to old configs without replacing custom meme effects. */
+    /** 向旧配置添加自然至上灵感效果，同时保留自定义模因效果。 */
     private boolean ensureNaturePrimacyTamingInspirationMigration() {
         String migrationPath = "internalMigrations.naturePrimacyTamingInspirationV1";
         if (ideologyConfig.getBoolean(migrationPath, false)) return false;
@@ -913,7 +914,7 @@ final class CultureConfigRepair {
         return true;
     }
 
-    /** Adds the nightingale inspiration to old darkness memes without replacing custom effects. */
+    /** 向旧版黑暗模因添加夜莺灵感效果，同时保留自定义效果。 */
     private boolean ensureDarknessNightingaleInspirationMigration() {
         String migrationPath = "internalMigrations.darknessNightingaleInspirationV1";
         if (ideologyConfig.getBoolean(migrationPath, false)) return false;
@@ -942,7 +943,7 @@ final class CultureConfigRepair {
         return true;
     }
 
-    /** Adds the consolation inspiration to old proselytizer memes without replacing custom effects. */
+    /** 向旧版传教者模因添加慰藉灵感效果，同时保留自定义效果。 */
     private boolean ensureProselytizerConsolationInspirationMigration() {
         String migrationPath = "internalMigrations.proselytizerConsolationInspirationV1";
         if (ideologyConfig.getBoolean(migrationPath, false)) return false;
@@ -971,7 +972,7 @@ final class CultureConfigRepair {
         return true;
     }
 
-    /** Adds the action incentive to old nudist memes without replacing custom effects. */
+    /** 向旧版裸体主义模因添加行动激励效果，同时保留自定义效果。 */
     private boolean ensureNudistActionIncentiveInspirationMigration() {
         String migrationPath = "internalMigrations.nudistActionIncentiveInspirationV1";
         if (ideologyConfig.getBoolean(migrationPath, false)) return false;
@@ -1000,7 +1001,7 @@ final class CultureConfigRepair {
         return true;
     }
 
-    /** Adds the mining incentive to old tunneler memes without replacing custom effects. */
+    /** 向旧版掘穴者模因添加采矿激励效果，同时保留自定义效果。 */
     private boolean ensureTunnelerMiningIncentiveInspirationMigration() {
         String migrationPath = "internalMigrations.tunnelerMiningIncentiveInspirationV1";
         if (ideologyConfig.getBoolean(migrationPath, false)) return false;
@@ -1029,7 +1030,7 @@ final class CultureConfigRepair {
         return true;
     }
 
-    /** Adds the pain-virtue collapse and inspiration effects without replacing custom lists. */
+    /** 添加苦痛美德崩溃与灵感效果，同时保留自定义列表。 */
     private boolean ensurePainVirtueMoodEffectMigration() {
         String migrationPath = "internalMigrations.painVirtueMoodEffectsV1";
         if (ideologyConfig.getBoolean(migrationPath, false)) return false;
@@ -1098,7 +1099,7 @@ final class CultureConfigRepair {
 
         List<String> migratedIds = new ArrayList<>();
         for (String id : doctrineRegistry.getKeys(false)) {
-            // Namespaced entries are doctrine IDs; only legacy bare meme IDs belong here.
+            // 带命名空间的条目是戒律标识；这里只应保留旧版的不带命名空间的模因标识。
             if (!id.matches("^[a-z0-9_.-]+$")) {
                 continue;
             }

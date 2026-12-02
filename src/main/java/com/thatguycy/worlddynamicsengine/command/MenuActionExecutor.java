@@ -8,7 +8,7 @@ import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import java.util.List;
 import org.bukkit.entity.Player;
 
-/** Typed command entry points for inventory actions that carry structured state. */
+/** 为携带结构化状态的物品栏操作提供类型化命令入口。 */
 public final class MenuActionExecutor {
     private final WorldDynamicsEngine plugin;
 

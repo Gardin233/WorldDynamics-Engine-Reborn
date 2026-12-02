@@ -11,6 +11,10 @@ import org.bukkit.configuration.serialization.SerializableAs;
 
 /** 永久城镇史书索引及结构化事件副本；城镇解散后仅归档，不删除历史。 */
 @SerializableAs("TownChronicle")
+/**
+ *
+ * 保存单个城镇的编年史事件及其持久化标识。
+ */
 public final class TownChronicle implements ConfigurationSerializable {
     public final String id;
     public final String townUuid;

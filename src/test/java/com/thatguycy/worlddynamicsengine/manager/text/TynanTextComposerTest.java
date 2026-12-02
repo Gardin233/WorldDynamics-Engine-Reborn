@@ -15,6 +15,9 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
+/**
+ * 验证 {@code TynanTextComposer} 的预期行为及关键边界条件。
+ */
 class TynanTextComposerTest {
     @Test
     void fullYamlDataSupportsDeterministicBilingualGeneration() throws Exception {

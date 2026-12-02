@@ -3,7 +3,7 @@ package com.thatguycy.worlddynamicsengine.manager.economy;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-/** Pure aggregation of a town's population, land, and resident account balances. */
+/** 纯函数式地汇总城镇人口、地块及居民账户余额。 */
 public final class TownWealthCalculator {
     private TownWealthCalculator() {}
 

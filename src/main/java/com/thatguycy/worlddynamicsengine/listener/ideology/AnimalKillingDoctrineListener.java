@@ -1,6 +1,6 @@
 package com.thatguycy.worlddynamicsengine.listener.ideology;
 
-import com.thatguycy.worlddynamicsengine.manager.ideology.AnimalKillingDoctrineManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.AnimalKillingDoctrineManager;
 import org.bukkit.entity.Animals;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;

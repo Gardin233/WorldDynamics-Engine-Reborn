@@ -1,10 +1,8 @@
 package com.thatguycy.worlddynamicsengine.command;
 
 import com.palmergames.bukkit.towny.TownyUniverse;
-import com.thatguycy.worlddynamicsengine.command.admin.AdminTabCompleter;
-import com.thatguycy.worlddynamicsengine.command.system.HelpCommand;
 import com.thatguycy.worlddynamicsengine.manager.background.BackgroundManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.ReligionManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.religion.ReligionManager;
 import com.thatguycy.worlddynamicsengine.manager.organization.OrgManager;
 import com.thatguycy.worlddynamicsengine.model.background.RoleBackgroundStage;
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
@@ -17,6 +15,8 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
+import com.thatguycy.worlddynamicsengine.command.admin.AdminTabCompleter;
+import com.thatguycy.worlddynamicsengine.command.system.HelpCommand;
 
 /**
  * 根据命令上下文补全国家、城镇、集团、意识形态和背景参数，并过滤受权限限制的入口。
@@ -69,7 +69,7 @@ public class MyTabCompleter implements TabCompleter {
                 completions.add("org"); // Added 'org'
                 completions.add("ideology");
                 completions.add("mood");
-                // Add more first-level options as needed
+                // 按需添加更多一级选项
             } else if (rootArg.equals("gift")) {
                 if (args.length == 2) completions.addAll(onlinePlayerNames);
                 else if (args.length == 4 && WorldDynamicsEngine.getInstance().getEconomyBridge() != null) {

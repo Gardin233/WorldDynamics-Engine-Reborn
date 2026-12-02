@@ -10,8 +10,12 @@ import java.util.UUID;
 import org.bukkit.configuration.serialization.ConfigurationSerializable;
 import org.bukkit.configuration.serialization.SerializableAs;
 
-/** Durable record of a non-enforceable, player-authored contract proposal. */
+/** 保存玩家创建的非强制性契约提案及其持久化记录。 */
 @SerializableAs("ContractRecord")
+/**
+ *
+ * 保存玩家创建的非强制性契约提案及其签署和决策记录。
+ */
 public final class ContractRecord implements ConfigurationSerializable {
     public final String id;
     public final String fromType;

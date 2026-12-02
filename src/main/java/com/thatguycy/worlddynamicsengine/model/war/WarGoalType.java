@@ -1,6 +1,6 @@
 package com.thatguycy.worlddynamicsengine.model.war;
 
-/** Defines the measurable military objective implied by a war reason. */
+/** 定义战争理由所对应的可量化军事目标。 */
 public enum WarGoalType {
     NONE,
     CAPTURE_TOWN,

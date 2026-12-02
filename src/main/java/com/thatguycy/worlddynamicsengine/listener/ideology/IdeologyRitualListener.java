@@ -1,6 +1,6 @@
 package com.thatguycy.worlddynamicsengine.listener.ideology;
 
-import com.thatguycy.worlddynamicsengine.manager.ideology.IdeologyRitualManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.ritual.IdeologyRitualManager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;

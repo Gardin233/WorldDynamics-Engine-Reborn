@@ -12,7 +12,7 @@ import java.util.Set;
 import com.thatguycy.worlddynamicsengine.util.TextColors;
 
 /**
- * Describes a meme's display data, exclusivity, mood ranges and outcome effect identifiers.
+ * 描述模因的显示数据、互斥关系、心情范围及结果效果标识。
  */
 public class IdeologyMemeDefinition {
     private final String id;

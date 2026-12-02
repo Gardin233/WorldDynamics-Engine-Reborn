@@ -97,7 +97,7 @@ public final class TownyLifecycleListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onKingChange(NationKingChangeEvent event) {
-        // This is a cancellable pre-change event; inspect only the affected nation after it commits.
+        // 这是可取消的变更前事件；提交后只需检查受影响的国家。
         var townyNation = event.getNation();
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (event.isCancelled()) return;

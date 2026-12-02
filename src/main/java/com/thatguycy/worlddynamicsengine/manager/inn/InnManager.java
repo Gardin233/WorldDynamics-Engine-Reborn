@@ -311,7 +311,7 @@ public final class InnManager {
         Payment payment = new Payment(player.getUniqueId(), plot.recipient().getUUID(),
                 player.getWorld().getName(), key(foot), charge);
         pending.put(player.getUniqueId(), payment);
-        // Wait for actual bed entry so later event cancellations never cost money.
+        // 等待玩家实际进入床位后再收费，避免之后事件取消仍扣除费用。
         plugin.getServer().getScheduler().runTask(plugin, () -> settle(player, payment));
         return true;
     }

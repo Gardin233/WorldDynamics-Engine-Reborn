@@ -18,7 +18,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 
-/** Persists background-stage snapshots independently from the other resident data. */
+/** 独立于其他居民数据持久化背景阶段快照。 */
 public final class BackgroundStageStorage {
     private static final String CATEGORY = "background_stages";
     private static final String ACTIVE_TYPE_PATH = "storage.internal.active-type";
@@ -32,7 +32,7 @@ public final class BackgroundStageStorage {
     }
 
     /**
-     * Imports legacy resident fields once, then copies the previous backend on storage-type changes.
+     * 仅导入一次旧版居民字段；存储类型变更时再复制旧存储后端的数据。
      */
     public synchronized boolean reload(ResidentManager residents) {
         var config = plugin.getBackgroundConfig();
@@ -243,6 +243,9 @@ public final class BackgroundStageStorage {
         return new File(plugin.getDataFolder(), relativePath);
     }
 
+    /**
+     * 定义背景阶段数据所使用的持久化后端。
+     */
     private enum Backend {
         SQLITE("sqlite"),
         MYSQL("mysql"),

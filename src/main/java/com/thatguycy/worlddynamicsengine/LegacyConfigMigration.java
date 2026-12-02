@@ -3,7 +3,7 @@ package com.thatguycy.worlddynamicsengine;
 import java.util.logging.Logger;
 import org.bukkit.configuration.file.FileConfiguration;
 
-/** Moves legacy root keys into their current module configurations. */
+/** 将旧版根配置键迁移至当前对应模块的配置中。 */
 final class LegacyConfigMigration {
     private final FileConfiguration root;
     private final Logger logger;

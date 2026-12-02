@@ -14,7 +14,7 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-/** Resolves the viewer and page before invoking a menu renderer. */
+/** 调用菜单渲染器前解析查看者和页面。 */
 final class MenuCommand implements CommandExecutor {
     static final String OTHERS_PERMISSION = "wde.menu.others";
     private final WorldDynamicsEngine plugin;
@@ -23,6 +23,9 @@ final class MenuCommand implements CommandExecutor {
         this.plugin = plugin;
     }
 
+    /**
+     * 封装菜单命令解析得到的玩家、页面和附加参数。
+     */
     record Request(String viewer, MenuPage page, List<String> parameters) {}
 
     static Request parse(String[] args) {

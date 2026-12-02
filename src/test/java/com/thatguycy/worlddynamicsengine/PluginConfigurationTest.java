@@ -15,6 +15,9 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+/**
+ * 验证 {@code PluginConfiguration} 的预期行为及关键边界条件。
+ */
 class PluginConfigurationTest {
     @TempDir Path folder;
     private final YamlConfiguration root = new YamlConfiguration();
@@ -455,6 +458,16 @@ class PluginConfigurationTest {
         assertEquals("mysql", configs.getBackgroundConfig().getString("storage.type"));
         assertEquals("data/background-stages.db",
                 configs.getBackgroundConfig().getString("storage.sqlite.file"));
+    }
+
+    @Test
+    void addsMadnessDependencyDecayDefaultToLegacyCultureConfig() {
+        var culture = new YamlConfiguration();
+
+        new CultureConfigRepair(culture, "default").apply();
+
+        assertEquals(1.0D, culture.getDouble(
+                "mood.doctrineActions.potions.dependencyDecayPercentPerMadnessHour"), 0.0D);
     }
 
     @Test

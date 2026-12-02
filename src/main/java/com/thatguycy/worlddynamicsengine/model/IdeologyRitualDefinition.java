@@ -10,6 +10,10 @@ import org.jetbrains.annotations.NotNull;
 
 /** 保存意识形态已注册的仪式定义；实际举行状态只保存在运行期内存中。 */
 @SerializableAs("IdeologyRitualDefinition")
+/**
+ *
+ * 定义意识形态仪式的显示信息、参与要求及执行配置。
+ */
 public final class IdeologyRitualDefinition implements ConfigurationSerializable {
     private final UUID ritualUuid;
     private final UUID ideologyUuid;

@@ -19,7 +19,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.MerchantRecipe;
 import org.bukkit.inventory.meta.ItemMeta;
 
-/** In-game editor for the extra trade pool used by wandering trader caravans. */
+/** 用于编辑流浪商人商队额外交易池的游戏内界面。 */
 final class CaravanTradeMenu implements Listener {
     private static final int PAGE_SIZE = 45;
     private static final int COST_ONE_SLOT = 10;
@@ -346,6 +346,9 @@ final class CaravanTradeMenu implements Listener {
                 .toList());
     }
 
+    /**
+     * 渲染和处理单项商队交易的菜单视图。
+     */
     private abstract static class TradeView implements InventoryHolder {
         final UUID owner;
         final Inventory inventory;
@@ -361,6 +364,9 @@ final class CaravanTradeMenu implements Listener {
         }
     }
 
+    /**
+     * 渲染商队交易列表并处理选择操作的菜单视图。
+     */
     private static final class ListView extends TradeView {
         private final int page;
 
@@ -370,6 +376,9 @@ final class CaravanTradeMenu implements Listener {
         }
     }
 
+    /**
+     * 编辑单笔商队交易配置的菜单视图。
+     */
     private static final class EditorView extends TradeView {
         private EditorView(UUID owner, String title) {
             super(owner, 54, title);
@@ -380,6 +389,9 @@ final class CaravanTradeMenu implements Listener {
         }
     }
 
+    /**
+     * 确认并处理移除商队交易的菜单视图。
+     */
     private static final class DeleteView extends TradeView {
         private final int page;
         private final int recipeIndex;

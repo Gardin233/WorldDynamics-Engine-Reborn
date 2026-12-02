@@ -2,7 +2,7 @@ package com.thatguycy.worlddynamicsengine.manager.background;
 
 import java.util.Map;
 
-/** Shared validation rules for the five skill points assigned by each background stage. */
+/** 供每个背景阶段分配五点技能点时共用的校验规则。 */
 public final class BackgroundPointRules {
     public static final int REQUIRED_POINTS = 5;
 

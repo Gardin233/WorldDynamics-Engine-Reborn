@@ -4,7 +4,7 @@ import com.thatguycy.worlddynamicsengine.manager.organization.WarManager;
 import com.palmergames.bukkit.towny.object.Resident;
 import com.palmergames.bukkit.towny.TownyUniverse;
 import com.thatguycy.worlddynamicsengine.command.CommandPermissions;
-import com.thatguycy.worlddynamicsengine.manager.event.EventManager;
+import com.thatguycy.worlddynamicsengine.events.EventManager;
 import com.thatguycy.worlddynamicsengine.manager.organization.OrgManager;
 import com.thatguycy.worlddynamicsengine.model.background.RoleBackgroundStage;
 import com.thatguycy.worlddynamicsengine.model.organization.SovereignSubjectState;
@@ -856,7 +856,7 @@ public final class AdminCommand implements CommandExecutor {
                 r.setBackgroundTitle(stage, definition.getTitle());
                 r.setBackgroundStory(stage, String.join("\n", definition.getLore()));
                 r.setBackgroundSkillPoints(stage, definition.getSkillPoints());
-                // Administrative corrections do not award skills; preserve prior award history.
+                // 管理员修正不会发放技能点；应保留先前的奖励记录。
                 r.markBackgroundBonusApplied("background-stage:" + stage.getConfigKey() + ":" + a[5]);
             }
         }

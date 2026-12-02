@@ -277,6 +277,8 @@ mood:
         increasePerConsecutiveDrinkPercent: 10
         maximumChancePercent: 100
         streakWindowMinutes: 10
+      # 疯狂阶段每小时减少的依赖百分点；归零后依赖心情与药水惩罚停止。
+      dependencyDecayPercentPerMadnessHour: 1.0
       # 满足度每小时自然减少值；依赖值达到 100% 时最多额外加速 20%。
       satisfactionDecayPerHour: 10
       maxDependencyDecayAccelerationPercent: 20

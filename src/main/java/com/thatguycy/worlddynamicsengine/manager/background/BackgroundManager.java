@@ -22,7 +22,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
 /**
- * Loads childhood and adulthood presets, validates each five-point allocation, and applies rewards once per stage.
+ * 加载童年和成年预设，校验每阶段五点分配，并确保每阶段只发放一次奖励。
  */
 public class BackgroundManager {
     private final WorldDynamicsEngine plugin;
@@ -704,7 +704,7 @@ public class BackgroundManager {
                 return name;
             }
         } catch (ReflectiveOperationException ignored) {
-            // Older AuraSkills versions may not expose a localized display name.
+            // 较旧版本的 AuraSkills 可能不提供本地化显示名称。
         }
         for (String methodName : List.of("getDisplayName", "getName")) {
             try {
@@ -719,7 +719,7 @@ public class BackgroundManager {
                     return value.toString();
                 }
             } catch (ReflectiveOperationException ignored) {
-                // AuraSkills versions expose different optional display-name methods.
+                // 不同版本的 AuraSkills 提供的可选显示名称方法可能不同。
             }
         }
         return prettifyAuraSkillId(normalizeAuraSkillId(fallback));
@@ -802,6 +802,9 @@ public class BackgroundManager {
                                        boolean selected) {
     }
 
+    /**
+     * 保存单项 AuraSkills 奖励的技能标识及等级。
+     */
     public record AuraSkillEntry(String id, String displayName) {
     }
 
@@ -811,6 +814,9 @@ public class BackgroundManager {
     private record ParsedAuraSkillBonus(String namespace, String key, int increment) {
     }
 
+    /**
+     * 封装背景编辑中技能等级调整前后的变化。
+     */
     private record SkillLevelChange(Object skill, int currentLevel, int targetLevel) {
     }
 }

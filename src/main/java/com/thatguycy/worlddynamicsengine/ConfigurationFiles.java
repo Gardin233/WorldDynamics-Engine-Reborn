@@ -17,7 +17,7 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
-/** Owns resource export, YAML I/O and legacy filesystem moves. */
+/** 负责导出资源、读写 YAML，以及迁移旧版文件。 */
 final class ConfigurationFiles {
     private static final String LEGACY_DATA_FOLDER_NAME = "WorldDynamicsEngine";
     private final Supplier<File> dataFolder;

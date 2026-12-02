@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Records continuous ownership intervals without inventing pre-upgrade history.
+ * 记录连续的所有权区间，不虚构升级前的历史。
  */
 public final class TownOwnershipHistory {
     private TownOwnershipHistory() {}

@@ -469,7 +469,7 @@ public class OrgManager {
             return false;
         }
 
-        // Independence ends membership rather than adding a permanent subject tier.
+        // 独立会终止成员关系，而不是增加永久附属等级。
         removeMemberNationAndAdjust(org, nationName);
         return true;
     }
@@ -1407,7 +1407,7 @@ public class OrgManager {
         List<String> removedAlliances = new ArrayList<>();
         if (!isNationNeutral(nationName)) return removedAlliances;
 
-        // Clear shared wars before an empty alliance can disappear from storage.
+        // 空联盟从存储中移除前，先清除其共享战争记录。
         warManager.clearWarsForNeutralNation(nationName);
         for (WDEorg org : getAllOrganizations()) {
             warManager.clearWarProposalsForNeutralNation(org, nationName);

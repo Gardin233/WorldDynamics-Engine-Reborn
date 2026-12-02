@@ -4,11 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.junit.jupiter.api.Test;
 import com.thatguycy.worlddynamicsengine.model.war.WarGoalState;
 import com.thatguycy.worlddynamicsengine.model.war.WarGoalType;
 import com.thatguycy.worlddynamicsengine.model.war.WarReason;
-import org.junit.jupiter.api.Test;
 
+/**
+ * 验证 {@code WarGoalState} 的预期行为及关键边界条件。
+ */
 class WarGoalStateTest {
     @Test
     void controlGoalRequiresStrictlyMoreThanHoldDurationAndResetsOnLoss() {

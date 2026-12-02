@@ -2,7 +2,7 @@ package com.thatguycy.worlddynamicsengine.model;
 
 import java.util.List;
 
-/** An effect identifier made available by a meme over an inclusive mood range. */
+/** 模因在包含上下限的心情范围内提供的一项效果标识。 */
 public record IdeologyMemeMoodEffect(int minimumMood, int maximumMood, List<String> effectIds) {
     public IdeologyMemeMoodEffect {
         minimumMood = Math.max(0, Math.min(100, minimumMood));

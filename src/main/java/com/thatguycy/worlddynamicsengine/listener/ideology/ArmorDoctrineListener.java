@@ -3,8 +3,8 @@ package com.thatguycy.worlddynamicsengine.listener.ideology;
 import com.destroystokyo.paper.event.player.PlayerArmorChangeEvent;
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import com.thatguycy.worlddynamicsengine.manager.governance.ResidentManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.MoodManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.ReligionManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.mood.MoodManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.religion.ReligionManager;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
 import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import java.util.HashSet;
@@ -20,7 +20,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.PlayerInventory;
 
-/** Tracks armor-doctrine compliance changes without repeatedly rewarding unchanged equipment. */
+/** 跟踪护甲戒律遵守状态的变化，不会因装备未变而重复发放奖励。 */
 public final class ArmorDoctrineListener implements Listener {
     private static final String DOCTRINE_ID = "gardin233:wder/armor_wearing";
     private final WorldDynamicsEngine plugin;
@@ -63,7 +63,7 @@ public final class ArmorDoctrineListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onArmorBreak(PlayerItemBreakEvent event) {
-        // Covers breaking custom or non-standard head-slot equipment as well.
+        // 同时覆盖自定义或非标准头部槽装备被破坏的情况。
         scheduleRefresh(event.getPlayer());
     }
 

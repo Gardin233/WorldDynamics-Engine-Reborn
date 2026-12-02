@@ -9,7 +9,7 @@ import io.papermc.paper.dialog.Dialog;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
-/** Narrow shared UI operations available to an individual menu page. */
+/** 单个菜单页面可使用的精简共享界面操作。 */
 interface MenuPageContext {
     WorldDynamicsEngine plugin();
     BackgroundManager backgrounds();

@@ -4,7 +4,7 @@ import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
-/** Keeps the optional PlaceholderAPI dependency isolated from the main plugin class. */
+/** 将可选的 PlaceholderAPI 依赖隔离在主插件类之外。 */
 public final class MoodPlaceholderIntegration {
     private static final String EXPANSION_CLASS =
             "com.thatguycy.worlddynamicsengine.integration.papi.WDERMoodExpansion";

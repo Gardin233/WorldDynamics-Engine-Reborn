@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
+/**
+ * 验证 {@code WDEtownWarPeace} 的预期行为及关键边界条件。
+ */
 class WDEtownWarPeaceTest {
     @Test
     void warAndPeaceTransitionTimeSurvivesSerialization() {

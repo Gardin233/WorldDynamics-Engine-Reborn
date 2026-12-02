@@ -5,39 +5,67 @@ import java.util.UUID;
 import org.bukkit.entity.Player;
 
 /**
- * Result of starting an event. One-shot events can use the defaults; ongoing events can
- * receive player lifecycle callbacks and clean up when their town becomes empty.
+ * 事件启动后的实例结果。一次性事件可使用默认实现；持续性事件可以
+ * 接收玩家生命周期回调，并在所属城镇无人在线时清理。
  */
 public interface RandomEventOccurrence {
-    /** Whether the event remains active after {@link RandomEvent#execute(RandomEventContext)} returns. */
+    /**
+     * {@link RandomEvent#execute(RandomEventContext)} 返回后事件是否仍保持活动状态。
+     *
+     * @return 持续运行时为 {@code true}
+     */
     default boolean isOngoing() {
         return false;
     }
 
-    /** Whether an ongoing event should finish when its town has no online players. */
+    /**
+     * 所属城镇没有在线玩家时，持续性事件是否应结束。
+     *
+     * @return 应在城镇无人在线时结束时为 {@code true}
+     */
     default boolean endsWhenTownEmpty() {
         return true;
     }
 
-    /** Called when a player belonging to the event's town dies. */
+    /**
+     * 事件所属城镇的玩家死亡时调用。
+     *
+     * @param playerId 死亡玩家的 UUID
+     */
     default void onPlayerDeath(UUID playerId) {
     }
 
-    /** Called when the set of online players in the event's town changes. */
+    /**
+     * 事件所属城镇的在线玩家集合发生变化时调用。
+     *
+     * @param onlinePlayers 最新在线玩家列表
+     */
     default void updateTownPlayers(List<Player> onlinePlayers) {
     }
 
-    /** Return true when the occurrence's own success condition has been met. */
+    /**
+     * 检查实例自身的成功条件是否满足。
+     *
+     * @return 成功条件满足时为 {@code true}
+     */
     default boolean wasSuccessful() {
         return false;
     }
 
-    /** Whether the manager should immediately finish this occurrence once it succeeds. */
+    /**
+     * 判断实例成功后管理器是否应立即结束该实例。
+     *
+     * @return 成功时应立即结束实例时为 {@code true}
+     */
     default boolean finishesWhenSuccessful() {
         return false;
     }
 
-    /** Called when the town has no online players, or when the occurrence is otherwise stopped. */
+    /**
+     * 城镇没有在线玩家或实例因其他原因停止时调用。
+     *
+     * @param successful 实例是否以成功状态结束
+     */
     default void finish(boolean successful) {
     }
 }

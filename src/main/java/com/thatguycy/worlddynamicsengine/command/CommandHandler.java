@@ -1,6 +1,5 @@
 package com.thatguycy.worlddynamicsengine.command;
 
-import com.thatguycy.worlddynamicsengine.command.system.HelpCommand;
 import java.util.HashMap;
 import java.util.Map;
 import com.thatguycy.worlddynamicsengine.util.TextColors;
@@ -8,6 +7,7 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
+import com.thatguycy.worlddynamicsengine.command.system.HelpCommand;
 
 /**
  * 分发 /wde 根命令与子命令，先检查入口权限；具体角色资格仍由业务命令校验。

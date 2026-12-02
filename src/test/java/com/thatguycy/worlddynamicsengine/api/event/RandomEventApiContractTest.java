@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
+/**
+ * 验证 {@code RandomEventApiContract} 的预期行为及关键边界条件。
+ */
 class RandomEventApiContractTest {
     @Test
     void eventDefaultsAreSuitableForOneShotEvents() {

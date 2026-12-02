@@ -1,13 +1,13 @@
 package com.thatguycy.worlddynamicsengine.manager.organization;
 
-import com.thatguycy.worlddynamicsengine.manager.organization.WarManager.MilitaryWarState;
-import com.thatguycy.worlddynamicsengine.manager.organization.WarManager.PeaceTreatyProposalState;
 import com.thatguycy.worlddynamicsengine.model.WDEorg;
 import com.thatguycy.worlddynamicsengine.model.WarLedger;
+import com.thatguycy.worlddynamicsengine.manager.organization.WarManager.MilitaryWarState;
+import com.thatguycy.worlddynamicsengine.manager.organization.WarManager.PeaceTreatyProposalState;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Reads and writes the existing war and treaty snapshots without performing disk I/O. */
+/** 读取和写入现有战争与条约快照，不直接执行磁盘 I/O。 */
 final class WarStateStore {
     private static final String TREATIES_KEY = "peaceTreatyProposals";
     private final WarLedger ledger;

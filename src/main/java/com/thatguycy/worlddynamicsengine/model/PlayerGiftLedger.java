@@ -5,8 +5,12 @@ import java.util.Map;
 import org.bukkit.configuration.serialization.ConfigurationSerializable;
 import org.bukkit.configuration.serialization.SerializableAs;
 
-/** Stores only pair cooldown timestamps; player names and request contents are not persisted. */
+/** 仅存储玩家配对冷却时间戳；不会持久化玩家名称或请求内容。 */
 @SerializableAs("PlayerGiftLedger")
+/**
+ *
+ * 记录玩家配对赠与冷却时间，不保存请求内容或玩家名称。
+ */
 public final class PlayerGiftLedger implements ConfigurationSerializable {
     private final Map<String, Long> requestCooldowns = new LinkedHashMap<>();
     private final Map<String, Long> kindnessGiftCooldowns = new LinkedHashMap<>();

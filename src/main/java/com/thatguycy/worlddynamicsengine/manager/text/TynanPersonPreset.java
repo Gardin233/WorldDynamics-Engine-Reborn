@@ -1,6 +1,6 @@
 package com.thatguycy.worlddynamicsengine.manager.text;
 
-/** A player-owned person preset modeled after TynanArtSimulator's local presets. */
+/** 参考 TynanArtSimulator 本地预设格式的玩家个人角色预设。 */
 public record TynanPersonPreset(String name, String title, String pronounId, boolean auto) {
     public TynanPersonPreset {
         name = name == null ? "" : name.trim();

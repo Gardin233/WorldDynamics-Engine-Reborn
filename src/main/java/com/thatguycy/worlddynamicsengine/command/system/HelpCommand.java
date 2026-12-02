@@ -85,7 +85,7 @@ public class HelpCommand implements CommandExecutor {
         }
         int start = (page - 1) * PAGE_SIZE;
         int end = Math.min(start + PAGE_SIZE, lines.size());
-        // Repeat the current category when a page starts midway through it.
+        // 页面从某个分类中途开始时，重复显示当前分类名称。
         if (moduleTitleKey == null && start > 0 && !lines.get(start).startsWith(TextColors.AQUA.toString())) {
             for (int i = start - 1; i >= 0; i--) {
                 if (lines.get(i).startsWith(TextColors.AQUA.toString())) {

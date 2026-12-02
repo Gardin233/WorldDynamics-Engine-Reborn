@@ -47,7 +47,7 @@ public class WDEorg implements ConfigurationSerializable {
         this.settings = new HashMap<>();
     }
 
-    // Constructor used for deserialization
+    // 供反序列化使用的构造器
     public WDEorg(Map<String, Object> map) {
         this.organizationName = (String) map.get("organizationName");
         this.organizationType = String.valueOf(map.getOrDefault("organizationType", "TRADE_ALLIANCE"));
@@ -67,7 +67,7 @@ public class WDEorg implements ConfigurationSerializable {
         this.settings = map.get("settings") instanceof Map<?, ?> ? new HashMap<>((Map<String, Object>) map.get("settings")) : new HashMap<>();
     }
 
-    // Method for serialization
+    // 序列化方法
     @Override
     public Map<String, Object> serialize() {
         Map<String, Object> map = new HashMap<>();
@@ -86,7 +86,7 @@ public class WDEorg implements ConfigurationSerializable {
         return map;
     }
 
-    // Getters and Setters
+    // 获取与设置方法
     public String getOrganizationName() {
         return organizationName;
     }

@@ -3,7 +3,7 @@ package com.thatguycy.worlddynamicsengine.manager.text;
 import java.util.List;
 import java.util.Map;
 
-/** Inputs for one or more deterministic Tynan-style art-description combinations. */
+/** 一条或多条确定性 Tynan 风格艺术描述组合的输入数据。 */
 public record TynanCompositionRequest(
         String taleId,
         String carrierId,

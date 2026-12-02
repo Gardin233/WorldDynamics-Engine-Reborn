@@ -1,63 +1,5 @@
 package com.thatguycy.worlddynamicsengine;
 
-import com.thatguycy.worlddynamicsengine.command.CommandRegistration;
-import com.thatguycy.worlddynamicsengine.api.event.RandomEventRegistry;
-import com.thatguycy.worlddynamicsengine.integration.craftengine.CraftEngineIntegration;
-import com.thatguycy.worlddynamicsengine.integration.papi.MoodPlaceholderIntegration;
-import com.thatguycy.worlddynamicsengine.listener.background.PlayerBackgroundListener;
-import com.thatguycy.worlddynamicsengine.listener.drop.PlayerDropListener;
-import com.thatguycy.worlddynamicsengine.listener.ideology.ArmorDoctrineListener;
-import com.thatguycy.worlddynamicsengine.listener.inn.InnListener;
-import com.thatguycy.worlddynamicsengine.listener.diplomacy.ContractBookListener;
-import com.thatguycy.worlddynamicsengine.listener.towny.NeutralityListener;
-import com.thatguycy.worlddynamicsengine.listener.towny.TownyEventListener;
-import com.thatguycy.worlddynamicsengine.listener.towny.TownyLifecycleListener;
-import com.thatguycy.worlddynamicsengine.manager.background.BackgroundManager;
-import com.thatguycy.worlddynamicsengine.manager.drop.PlayerDropManager;
-import com.thatguycy.worlddynamicsengine.manager.economy.EconomyBridge;
-import com.thatguycy.worlddynamicsengine.manager.economy.PlayerGiftManager;
-import com.thatguycy.worlddynamicsengine.manager.economy.TownWealthManager;
-import com.thatguycy.worlddynamicsengine.manager.event.EventManager;
-import com.thatguycy.worlddynamicsengine.manager.governance.NationManager;
-import com.thatguycy.worlddynamicsengine.manager.governance.ResidentManager;
-import com.thatguycy.worlddynamicsengine.manager.governance.TownManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.IdeologyTreasuryManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.IdeologyRitualManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.AnimalKillingDoctrineManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.AnimalResonanceDoctrineManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.CultureModule;
-import com.thatguycy.worlddynamicsengine.manager.ideology.BondingPainDoctrineManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.MentalCollapseManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.NonhumanizationMoodManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.WarMoodDoctrineManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.MoodManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.RitualMoodDoctrineManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.InspirationManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.RanchingDoctrineManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.RelicManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.ReligionManager;
-import com.thatguycy.worlddynamicsengine.manager.inn.InnManager;
-import com.thatguycy.worlddynamicsengine.manager.diplomacy.ContractManager;
-import com.thatguycy.worlddynamicsengine.manager.history.TownHistoryManager;
-import com.thatguycy.worlddynamicsengine.manager.history.IdeologyHistoryManager;
-import com.thatguycy.worlddynamicsengine.manager.menu.PlayerMenuManager;
-import com.thatguycy.worlddynamicsengine.manager.organization.OrgManager;
-import com.thatguycy.worlddynamicsengine.manager.storage.DataStorageManager;
-import com.thatguycy.worlddynamicsengine.manager.text.TynanTextCompositionManager;
-import com.thatguycy.worlddynamicsengine.manager.war.WarTruceClock;
-import com.thatguycy.worlddynamicsengine.manager.war.WarScoreboardManager;
-import com.thatguycy.worlddynamicsengine.model.InnBed;
-import com.thatguycy.worlddynamicsengine.model.WDEnation;
-import com.thatguycy.worlddynamicsengine.model.WDEorg;
-import com.thatguycy.worlddynamicsengine.model.WDEreligion;
-import com.thatguycy.worlddynamicsengine.model.WDEresident;
-import com.thatguycy.worlddynamicsengine.model.WDEtown;
-import com.thatguycy.worlddynamicsengine.model.ContractRecord;
-import com.thatguycy.worlddynamicsengine.model.TownChronicle;
-import com.thatguycy.worlddynamicsengine.model.IdeologyChronicle;
-import com.thatguycy.worlddynamicsengine.model.ChurchChronicle;
-import com.thatguycy.worlddynamicsengine.model.PlayerGiftLedger;
-import com.thatguycy.worlddynamicsengine.manager.ideology.DoctrineBuffManager;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.math.BigDecimal;
@@ -77,6 +19,64 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.scheduler.BukkitRunnable;
+import com.thatguycy.worlddynamicsengine.ideology.core.CultureModule;
+import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.AnimalKillingDoctrineManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.AnimalResonanceDoctrineManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.BondingPainDoctrineManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.RanchingDoctrineManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.WarMoodDoctrineManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.governance.IdeologyTreasuryManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.inspiration.InspirationManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.mood.MentalCollapseManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.mood.MoodManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.mood.NonhumanizationMoodManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.relic.DoctrineBuffManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.relic.RelicManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.religion.ReligionManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.ritual.IdeologyRitualManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.ritual.RitualMoodDoctrineManager;
+import com.thatguycy.worlddynamicsengine.api.event.RandomEventRegistry;
+import com.thatguycy.worlddynamicsengine.command.CommandRegistration;
+import com.thatguycy.worlddynamicsengine.events.EventManager;
+import com.thatguycy.worlddynamicsengine.integration.craftengine.CraftEngineIntegration;
+import com.thatguycy.worlddynamicsengine.integration.papi.MoodPlaceholderIntegration;
+import com.thatguycy.worlddynamicsengine.listener.background.PlayerBackgroundListener;
+import com.thatguycy.worlddynamicsengine.listener.diplomacy.ContractBookListener;
+import com.thatguycy.worlddynamicsengine.listener.drop.PlayerDropListener;
+import com.thatguycy.worlddynamicsengine.listener.ideology.ArmorDoctrineListener;
+import com.thatguycy.worlddynamicsengine.listener.inn.InnListener;
+import com.thatguycy.worlddynamicsengine.listener.towny.NeutralityListener;
+import com.thatguycy.worlddynamicsengine.listener.towny.TownyEventListener;
+import com.thatguycy.worlddynamicsengine.listener.towny.TownyLifecycleListener;
+import com.thatguycy.worlddynamicsengine.manager.background.BackgroundManager;
+import com.thatguycy.worlddynamicsengine.manager.diplomacy.ContractManager;
+import com.thatguycy.worlddynamicsengine.manager.drop.PlayerDropManager;
+import com.thatguycy.worlddynamicsengine.manager.economy.EconomyBridge;
+import com.thatguycy.worlddynamicsengine.manager.economy.PlayerGiftManager;
+import com.thatguycy.worlddynamicsengine.manager.economy.TownWealthManager;
+import com.thatguycy.worlddynamicsengine.manager.governance.NationManager;
+import com.thatguycy.worlddynamicsengine.manager.governance.ResidentManager;
+import com.thatguycy.worlddynamicsengine.manager.governance.TownManager;
+import com.thatguycy.worlddynamicsengine.manager.history.IdeologyHistoryManager;
+import com.thatguycy.worlddynamicsengine.manager.history.TownHistoryManager;
+import com.thatguycy.worlddynamicsengine.manager.inn.InnManager;
+import com.thatguycy.worlddynamicsengine.manager.menu.PlayerMenuManager;
+import com.thatguycy.worlddynamicsengine.manager.organization.OrgManager;
+import com.thatguycy.worlddynamicsengine.manager.storage.DataStorageManager;
+import com.thatguycy.worlddynamicsengine.manager.text.TynanTextCompositionManager;
+import com.thatguycy.worlddynamicsengine.manager.war.WarScoreboardManager;
+import com.thatguycy.worlddynamicsengine.manager.war.WarTruceClock;
+import com.thatguycy.worlddynamicsengine.model.ChurchChronicle;
+import com.thatguycy.worlddynamicsengine.model.ContractRecord;
+import com.thatguycy.worlddynamicsengine.model.IdeologyChronicle;
+import com.thatguycy.worlddynamicsengine.model.InnBed;
+import com.thatguycy.worlddynamicsengine.model.PlayerGiftLedger;
+import com.thatguycy.worlddynamicsengine.model.TownChronicle;
+import com.thatguycy.worlddynamicsengine.model.WDEnation;
+import com.thatguycy.worlddynamicsengine.model.WDEorg;
+import com.thatguycy.worlddynamicsengine.model.WDEreligion;
+import com.thatguycy.worlddynamicsengine.model.WDEresident;
+import com.thatguycy.worlddynamicsengine.model.WDEtown;
 
 /**
  * 插件生命周期入口，协调依赖接入、配置迁移、管理器初始化、命令注册和停服保存。
@@ -297,7 +297,7 @@ public class WorldDynamicsEngine extends JavaPlugin {
         return cultureModule.getReligionManager();
     }
 
-    public com.thatguycy.worlddynamicsengine.manager.ideology.IdeologyChurchManager getIdeologyChurchManager() {
+    public com.thatguycy.worlddynamicsengine.manager.ideology.governance.IdeologyChurchManager getIdeologyChurchManager() {
         return cultureModule.getIdeologyChurchManager();
     }
 
@@ -353,7 +353,7 @@ public class WorldDynamicsEngine extends JavaPlugin {
         return configuration.reloadMoodExpectationSettingsFromDisk();
     }
 
-    public com.thatguycy.worlddynamicsengine.manager.ideology.FoodDoctrineManager getFoodDoctrineManager() {
+    public com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.FoodDoctrineManager getFoodDoctrineManager() {
         return cultureModule.getFoodDoctrineManager();
     }
 
@@ -377,7 +377,7 @@ public class WorldDynamicsEngine extends JavaPlugin {
         return cultureModule.getBondingPainDoctrineManager();
     }
 
-    public com.thatguycy.worlddynamicsengine.manager.ideology.FaithConflictManager getFaithConflictManager() {
+    public com.thatguycy.worlddynamicsengine.manager.ideology.religion.FaithConflictManager getFaithConflictManager() {
         return cultureModule.getFaithConflictManager();
     }
 

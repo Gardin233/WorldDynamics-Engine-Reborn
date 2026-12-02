@@ -13,6 +13,9 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
+/**
+ * 验证 {@code IdeologyDoctrineDefaults} 的预期行为及关键边界条件。
+ */
 class IdeologyDoctrineDefaultsTest {
     @Test
     void bundledDoctrinesStartWithAnExistingNeutralOrOpposingAttitude() throws Exception {

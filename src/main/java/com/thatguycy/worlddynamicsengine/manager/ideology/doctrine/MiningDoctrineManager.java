@@ -1,0 +1,100 @@
+package com.thatguycy.worlddynamicsengine.manager.ideology.doctrine;
+
+import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import org.bukkit.Material;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import com.thatguycy.worlddynamicsengine.ideology.doctrine.calculator.MiningDoctrineCalculator;
+import com.thatguycy.worlddynamicsengine.ideology.doctrine.VanillaMaterialMatcher;
+
+/** 玩家挖掘配置为矿石的方块时应用采矿戒律。 */
+public final class MiningDoctrineManager implements Listener {
+    private static final String DOCTRINE_ID = "gardin233:wder/mining";
+    private static final String CONFIG_PATH = "mood.doctrineActions.mining.";
+
+    private final WorldDynamicsEngine plugin;
+    private Set<Material> vanillaOres = Set.of();
+    private Set<String> craftEngineOres = Set.of();
+    private boolean enabled;
+
+    public MiningDoctrineManager(WorldDynamicsEngine plugin) {
+        this.plugin = plugin;
+        reload();
+    }
+
+    public void reload() {
+        var config = plugin.getIdeologyConfig();
+        enabled = config == null || config.getBoolean(CONFIG_PATH + "enabled", true);
+
+        EnumSet<Material> loadedVanillaOres = EnumSet.noneOf(Material.class);
+        List<String> vanillaOreNames = config == null
+                ? List.of() : config.getStringList(CONFIG_PATH + "ores.vanilla");
+        for (String name : vanillaOreNames) {
+            Set<Material> matches = VanillaMaterialMatcher.expand(name,
+                    material -> !material.isAir() && material.isBlock());
+            if (matches.isEmpty()) {
+                plugin.getLogger().warning("Invalid vanilla mining ore block: " + name);
+                continue;
+            }
+            loadedVanillaOres.addAll(matches);
+        }
+
+        Set<String> loadedCraftEngineOres = new LinkedHashSet<>();
+        List<String> craftEngineOreIds = config == null
+                ? List.of() : config.getStringList(CONFIG_PATH + "ores.craftengine");
+        for (String id : craftEngineOreIds) {
+            String normalizedId = normalize(id);
+            if (!normalizedId.isBlank()) loadedCraftEngineOres.add(normalizedId);
+        }
+        vanillaOres = Collections.unmodifiableSet(loadedVanillaOres);
+        craftEngineOres = Collections.unmodifiableSet(loadedCraftEngineOres);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBlockBreak(BlockBreakEvent event) {
+        apply(event.getPlayer(), event.getBlock());
+    }
+
+    public void apply(Player player, Block block) {
+        if (!enabled || !plugin.religionEnabled || player == null || block == null
+                || !player.isOnline() || player.isDead()
+                || !plugin.getMoodManager().shouldProcessMoodAction(player)) {
+            return;
+        }
+
+        var craftEngine = plugin.getCraftEngineIntegration();
+        String craftEngineId = craftEngine == null ? null : craftEngine.getBlockId(block);
+        if (!MiningDoctrineCalculator.isConfiguredOre(
+                block.getType(), craftEngineId, vanillaOres, craftEngineOres)) {
+            return;
+        }
+
+        var resident = plugin.getResidentManager().getResident(player.getUniqueId());
+        if (resident == null || plugin.getReligionManager().getDoctrine(DOCTRINE_ID) == null) {
+            return;
+        }
+
+        String attitude = plugin.getReligionManager().getMoodDoctrineAttitude(resident, DOCTRINE_ID);
+        Boolean compliant = MiningDoctrineCalculator.assess(attitude);
+        if (compliant == null) return;
+
+        plugin.getMoodManager().applyDoctrineOutcome(player, DOCTRINE_ID, attitude, compliant);
+        if (!compliant && plugin.getPlayerMenuManager() != null) {
+            plugin.getPlayerMenuManager().sendDoctrineViolation(player, DOCTRINE_ID);
+        }
+    }
+
+    private static String normalize(String value) {
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+}

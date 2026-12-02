@@ -9,6 +9,9 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
+/**
+ * 验证 {@code BackgroundStageSnapshot} 的预期行为及关键边界条件。
+ */
 class BackgroundStageSnapshotTest {
     @Test
     void roundTripsBothStagesAndAppliedRewardMarkers() {

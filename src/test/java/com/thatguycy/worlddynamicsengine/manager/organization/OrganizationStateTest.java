@@ -5,11 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.thatguycy.worlddynamicsengine.manager.organization.WarManager.MilitaryWarState;
-import com.thatguycy.worlddynamicsengine.manager.organization.WarManager.PeaceTreatyProposalState;
 import com.thatguycy.worlddynamicsengine.model.WDEnation;
 import com.thatguycy.worlddynamicsengine.model.WDEorg;
 import com.thatguycy.worlddynamicsengine.model.WarLedger;
+import com.thatguycy.worlddynamicsengine.manager.organization.WarManager.MilitaryWarState;
+import com.thatguycy.worlddynamicsengine.manager.organization.WarManager.PeaceTreatyProposalState;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +18,9 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
+/**
+ * 验证 {@code OrganizationState} 的预期行为及关键边界条件。
+ */
 class OrganizationStateTest {
     @Test
     void migrationDisablesPercentageTributesAndPreservesExistingFixedAmounts() {

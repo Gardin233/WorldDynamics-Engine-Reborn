@@ -28,7 +28,7 @@ import java.util.Objects;
 import java.util.UUID;
 import org.bukkit.configuration.file.YamlConfiguration;
 
-/** Records town facts in the database and projects each event to a recoverable JSON file. */
+/** 将城镇事实记录到数据库，并将各事件投影到可恢复的 JSON 文件。 */
 public final class TownHistoryManager {
     private static final String CATEGORY = "town_history";
     private static final DateTimeFormatter REAL_DATE = DateTimeFormatter.ofPattern("yyyy.M.d");
@@ -68,7 +68,7 @@ public final class TownHistoryManager {
         return enabled;
     }
 
-    /** Reconciles persisted town identities after Towny has completed its startup import. */
+    /** Towny 完成启动导入后，校正已持久化的城镇身份关联。 */
     public void initialize() {
         for (TownChronicle book : new ArrayList<>(books.values())) {
             if (book.archived) continue;
@@ -102,7 +102,7 @@ public final class TownHistoryManager {
                 "TOWN_CREATED");
     }
 
-    /** Snapshot changes from the TownManager save path so all town governance commands are covered. */
+    /** 从 TownManager 的保存流程捕获变更，以覆盖所有城镇治理命令。 */
     public void observe(WDEtown record) {
         if (!enabled || record == null) return;
         Town town = townByName(record.getTownName());
@@ -142,7 +142,7 @@ public final class TownHistoryManager {
         }
     }
 
-    /** Appends a structured event to the active town chronicle. */
+    /** 向当前城镇编年史追加一条结构化事件。 */
     public boolean recordEvent(String townName, String type, Map<String, Object> values) {
         if (!enabled || townName == null || townName.isBlank() || type == null || type.isBlank()) {
             return false;
@@ -190,7 +190,7 @@ public final class TownHistoryManager {
         persist(book);
     }
 
-    /** Soft-archives a town before TownManager removes its runtime record. */
+    /** TownManager 移除城镇运行时记录前，将该城镇软归档。 */
     public void archive(String idOrName) {
         TownChronicle book = books.get(idOrName);
         if (book == null) book = activeByName(idOrName);

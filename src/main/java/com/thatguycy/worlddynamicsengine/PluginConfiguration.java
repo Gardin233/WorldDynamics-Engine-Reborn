@@ -1,6 +1,5 @@
 package com.thatguycy.worlddynamicsengine;
 
-import com.thatguycy.worlddynamicsengine.manager.economy.EconomyBridge;
 import java.io.File;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
@@ -12,8 +11,9 @@ import java.util.logging.Logger;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
+import com.thatguycy.worlddynamicsengine.manager.economy.EconomyBridge;
 
-/** Owns configuration files, disk reloads, default repair and legacy migrations. */
+/** 负责配置文件管理、磁盘重载、默认值修复及旧版配置迁移。 */
 final class PluginConfiguration {
     private final ConfigurationFiles files;
     private final Supplier<FileConfiguration> rootConfig;
@@ -32,6 +32,9 @@ final class PluginConfiguration {
         this.logger = logger;
     }
 
+    /**
+     * 保存插件运行期间使用的功能开关和运行时配置状态。
+     */
     record RuntimeFlags(String framework, boolean govEnabled, boolean orgEnabled, boolean armyEnabled,
                         boolean religionEnabled, int nationOrgLimit, String userLang) {}
 

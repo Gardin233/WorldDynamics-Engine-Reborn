@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
 
+/**
+ * 验证 {@code TextColors} 的预期行为及关键边界条件。
+ */
 class TextColorsTest {
     @Test
     void translatesAmpersandColorsThroughAdventure() {

@@ -9,6 +9,9 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
+/**
+ * 验证 {@code TownChronicle} 的预期行为及关键边界条件。
+ */
 class TownChronicleTest {
     @Test
     void serializationPreservesTownIdentitySnapshotAndEvents() {

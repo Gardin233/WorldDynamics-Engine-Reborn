@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.util.Locale;
 import java.util.Set;
 
-/** Pure validation and attitude rules for player gifts and alms. */
+/** 玩家赠与和施舍的纯校验与态度规则。 */
 public final class PlayerGiftCalculator {
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("1000000000000");
     private static final Set<String> KINDNESS_ATTITUDES = Set.of("required", "important", "joy");

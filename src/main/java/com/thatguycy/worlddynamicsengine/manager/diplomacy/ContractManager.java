@@ -29,7 +29,7 @@ import org.bukkit.event.player.PlayerEditBookEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BookMeta;
 
-/** Stores non-enforceable contract proposals and their signatures and decisions. */
+/** 保存不具强制执行力的契约提案、签署记录及决策。 */
 public final class ContractManager {
     private static final String STORAGE_CATEGORY = "contracts";
     private static final DateTimeFormatter DATE_FORMAT =
@@ -390,6 +390,14 @@ public final class ContractManager {
         player.sendMessage(plugin.formatLocaleMessage(player.getLocale(), key, args));
     }
 
+    /** 表示非强制性契约的一方签署者。 */
     private record Party(String type, String key, String display) {}
+
+    /**
+     * 保存签署双方已确定、但尚未完成提交的契约内容。
+     *
+     * @param from 契约发起方
+     * @param to 契约接收方
+     */
     private record Draft(Party from, Party to) {}
 }

@@ -4,7 +4,7 @@ import java.util.Objects;
 import com.thatguycy.worlddynamicsengine.util.TextColors;
 
 /**
- * Describes a doctrine attitude, its weight, and optional compliance/violation mood-change overrides.
+ * 描述戒律态度、权重，以及可选的遵守或违反行为心情变化覆盖值。
  */
 public class IdeologyDoctrineAttitudeDefinition {
     private final String id;
@@ -58,12 +58,12 @@ public class IdeologyDoctrineAttitudeDefinition {
         return moodWeight;
     }
 
-    /** Returns -1 when this attitude inherits the shared/configured mood change. */
+    /** 该态度继承通用或配置的心情变化值时返回 -1。 */
     public int getCompliantMoodChange() {
         return compliantMoodChange;
     }
 
-    /** Returns -1 when this attitude inherits the shared/configured mood change. */
+    /** 该态度继承通用或配置的心情变化值时返回 -1。 */
     public int getViolationMoodChange() {
         return violationMoodChange;
     }

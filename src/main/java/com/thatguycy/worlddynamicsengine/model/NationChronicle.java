@@ -6,6 +6,10 @@ import org.bukkit.configuration.serialization.SerializableAs;
 
 /** 史书永久索引及结构化事件副本；解散只归档，不删除索引。 */
 @SerializableAs("NationChronicle")
+/**
+ *
+ * 保存单个国家的编年史事件及其持久化标识。
+ */
 public final class NationChronicle implements ConfigurationSerializable {
     public final String id;
     public final String nationUuid;

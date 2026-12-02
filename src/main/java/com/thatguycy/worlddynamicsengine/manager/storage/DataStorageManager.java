@@ -41,6 +41,9 @@ public class DataStorageManager {
         }
     }
 
+    /**
+     * 描述一次待持久化实体写入及其存储键。
+     */
     public record EntityWrite(String category, String key, ConfigurationSerializable value) {
         public EntityWrite {
             if (category == null || category.isBlank() || key == null || key.isBlank() || value == null) {
@@ -191,7 +194,7 @@ public class DataStorageManager {
     }
 
     /**
-     * Serializes an entity on the caller's thread so the resulting payload can be written asynchronously.
+     * 在调用方线程序列化实体，以便随后异步写入生成的数据。
      */
     public String prepareEntityPayload(ConfigurationSerializable value) {
         if (value == null) {
@@ -221,7 +224,7 @@ public class DataStorageManager {
     }
 
     /**
-     * Atomically persists related entities so ideology reforms cannot split balances and ownership.
+     * 以原子方式持久化关联实体，避免意识形态改革造成余额与所有权记录不一致。
      */
     public synchronized void saveEntities(Collection<EntityWrite> writes) {
         if (writes == null || writes.isEmpty()) return;

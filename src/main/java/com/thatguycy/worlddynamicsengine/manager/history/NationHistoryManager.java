@@ -37,7 +37,7 @@ public final class NationHistoryManager {
         this.plugin = plugin;
         books = plugin.getDataStorageManager().loadStringKeyed(CATEGORY, NationChronicle.class);
         reload();
-        // Rebuild missing/stale JSON projections from the durable database, including archives.
+        // 根据持久化数据库重建缺失或过期的 JSON 投影文件，包括归档记录。
         for (NationChronicle book : books.values()) project(book);
     }
 
@@ -189,7 +189,7 @@ public final class NationHistoryManager {
         persist(book);
     }
 
-    // Treaty execution can dissolve a nation before its remaining clauses are recorded.
+    // 执行和约可能会在剩余条款记录完成前解散国家。
     public void beginSettlement() { transactionDepth++; }
     public void endSettlement() {
         if (--transactionDepth != 0) return;

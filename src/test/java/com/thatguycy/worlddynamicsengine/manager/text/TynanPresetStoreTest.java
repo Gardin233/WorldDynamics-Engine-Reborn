@@ -13,6 +13,9 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+/**
+ * 验证 {@code TynanPresetStore} 的预期行为及关键边界条件。
+ */
 class TynanPresetStoreTest {
     @Test
     void storesPlayerPresetsInIsolatedYamlAndKeepsOneDefault(@TempDir Path dataFolder) {

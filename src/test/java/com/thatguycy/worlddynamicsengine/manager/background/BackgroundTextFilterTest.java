@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
+/**
+ * 验证 {@code BackgroundTextFilter} 的预期行为及关键边界条件。
+ */
 class BackgroundTextFilterTest {
     @Test
     void catchesCaseWidthWhitespaceAndPunctuationVariations() {

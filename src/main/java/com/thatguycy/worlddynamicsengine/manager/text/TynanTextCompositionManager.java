@@ -18,8 +18,8 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 /**
- * Public Java API for Tynan-style text combinations and per-player person presets.
- * Generation data and shared presets are managed under {@code lang/tynan/}.
+ * 用于 Tynan 风格文本组合及玩家个人角色预设的公开 Java API。
+ * 生成数据和共享预设由 {@code lang/tynan/} 目录统一管理。
  */
 public final class TynanTextCompositionManager {
     private static final String PRESET_PATH = "lang/tynan/presets.yml";
@@ -46,7 +46,7 @@ public final class TynanTextCompositionManager {
         presetStore = new TynanPresetStore(plugin.getDataFolder(), plugin.getLogger(), sharedPresets);
     }
 
-    /** Generates between one and twenty descriptions from one event and carrier. */
+    /** 根据单个事件和载体生成一至二十条描述。 */
     public synchronized List<TynanGeneratedText> compose(TynanCompositionRequest request) {
         if (request == null) {
             throw new IllegalArgumentException("Tynan composition request cannot be null.");
@@ -54,12 +54,12 @@ public final class TynanTextCompositionManager {
         return composerFor(request.language()).generate(request);
     }
 
-    /** Selects a deterministic localized visitor name using the existing RimWorld name generator. */
+    /** 使用现有 RimWorld 名称生成器，确定性地选择本地化访客名称。 */
     public synchronized String generateRandomPersonName(String language, long seed) {
         return nameGeneratorFor(language).generate(new Random(seed));
     }
 
-    /** Generates a quest-style narrative using the default random text event profile. */
+    /** 使用默认随机文本事件配置生成任务风格的叙事文本。 */
     public synchronized TynanGeneratedText generateRandomEventText(String language, long seed) {
         String lang = "en".equalsIgnoreCase(language) ? "en" : "zh";
         return generateRandomEventText(language, "mislead_enemies", Map.of(
@@ -68,7 +68,7 @@ public final class TynanTextCompositionManager {
                 "REWARD", "en".equals(lang) ? "an agreed reward" : "约定的报酬"), seed);
     }
 
-    /** Keeps the event-specific generator easy to call when only the visitor is known. */
+    /** 仅已知访客时，也可便捷地调用事件专用生成器。 */
     public synchronized TynanGeneratedText generateRandomEventText(
             String language, String personName, long seed) {
         String lang = "en".equalsIgnoreCase(language) ? "en" : "zh";
@@ -80,13 +80,13 @@ public final class TynanTextCompositionManager {
                 "REWARD", "en".equals(lang) ? "an agreed reward" : "约定的报酬"), seed);
     }
 
-    /** Generates an event-specific quest narrative with the existing Tynan composer. */
+    /** 使用现有 Tynan 文本组合器生成特定事件的任务叙事文本。 */
     public synchronized TynanGeneratedText generateRandomEventText(
             String language, String eventId, Map<String, String> slots, long seed) {
         return composerFor(language).generateEventQuest(eventId, language, slots, seed);
     }
 
-    /** Generates one localized weighted phrase from an event's {@code phrases} profile. */
+    /** 根据事件的 {@code phrases} 配置生成一条本地化加权短语。 */
     public synchronized TynanGeneratedText generateRandomEventPhrase(
             String language, String phraseId, Map<String, String> slots, long seed) {
         return composerFor(language).generateEventPhrase(phraseId, language, slots, seed);
@@ -120,7 +120,7 @@ public final class TynanTextCompositionManager {
         return presetStore.defaultPreset(playerId);
     }
 
-    /** Saves or updates a preset owned by one player; marking it default clears their other defaults. */
+    /** 保存或更新玩家拥有的预设；将其设为默认时会取消该玩家其他预设的默认状态。 */
     public synchronized boolean savePersonPreset(UUID playerId, TynanPersonPreset preset) {
         if (preset == null || preset.name().isBlank() || preset.name().length() > 80
                 || composerFor("zh").pronoun(preset.pronounId()) == null) {
@@ -134,7 +134,7 @@ public final class TynanTextCompositionManager {
     }
 
     /**
-     * Applies a saved person preset to a role prefix such as {@code COLONIST} or {@code PAWN}.
+     * 将已保存的角色预设应用到指定角色前缀，例如 {@code COLONIST} 或 {@code PAWN}。
      */
     public synchronized Map<String, String> applyPersonPreset(
             UUID playerId, String presetName, String rolePrefix,
@@ -254,6 +254,9 @@ public final class TynanTextCompositionManager {
         }
     }
 
+    /**
+     * 表示叙事模板中可抽取的一项故事选项。
+     */
     public record TaleOption(String id, String label, String packageId,
                              List<String> carrierIds, int ruleCount, Map<String, Object> slots) {
         public TaleOption {
@@ -262,17 +265,29 @@ public final class TynanTextCompositionManager {
         }
     }
 
+    /**
+     * 表示文本组合中可抽取的一项载体选项。
+     */
     public record CarrierOption(String id, String label, boolean available) {
     }
 
+    /**
+     * 表示风格模板中的一条可选修饰条款。
+     */
     public record StyleClauseOption(String id, String label, String template, double weight,
                                     boolean usesArtStyle, boolean usesConcept,
                                     boolean usesComposition, boolean usesColor) {
     }
 
+    /**
+     * 封装文本生成所使用的风格配置。
+     */
     public record StyleOption(String id, String chinese, String english) {
     }
 
+    /**
+     * 表示概念文本组合使用的语气类别。
+     */
     public record ConceptTone(String id, String chinese, String english) {
     }
 }

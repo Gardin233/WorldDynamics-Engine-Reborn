@@ -13,7 +13,7 @@ import java.util.Random;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
-/** Uses the bundled RimWorld Sophian name rules and localized name pools. */
+/** 使用内置的 RimWorld Sophian 名称规则和本地化名称池。 */
 final class RimWorldPersonNameGenerator {
     private static final String ROOT = "/lang/tynan/rimworld/";
 
@@ -74,7 +74,7 @@ final class RimWorldPersonNameGenerator {
                     result.add(new Weighted<>(pattern, weight));
                 }
             } catch (IllegalArgumentException ignored) {
-                // Ignore unsupported name rules while preserving valid entries.
+                // 忽略不支持的名称规则，同时保留有效条目。
             }
         }
         return List.copyOf(result);
@@ -146,12 +146,18 @@ final class RimWorldPersonNameGenerator {
         return value == null ? "" : String.valueOf(value);
     }
 
+    /**
+     * 定义人物名称规则所使用的匹配模式。
+     */
     private enum Pattern {
         FIRST_LAST,
         FIRST_IMPERIAL,
         IMPERIAL_IMPERIAL
     }
 
+    /**
+     * 封装名称片段及其随机抽取权重。
+     */
     private record Weighted<T>(T value, double weight) {
     }
 }

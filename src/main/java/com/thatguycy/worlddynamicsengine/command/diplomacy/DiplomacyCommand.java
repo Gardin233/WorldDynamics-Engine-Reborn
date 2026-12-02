@@ -527,7 +527,7 @@ public class DiplomacyCommand implements CommandExecutor {
             return true;
         }
 
-        // Check visit cost and if player can afford it
+        // 检查访问费用及玩家是否有足够余额
         VisitResult visitResult = checkVisit(playerNationName, destinationNationName, nationManager);
         EconomyBridge.Charge cost = visitResult.getPrice();
         if (!visitResult.isAllowed()) {

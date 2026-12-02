@@ -9,8 +9,12 @@ import java.util.UUID;
 import org.bukkit.configuration.serialization.ConfigurationSerializable;
 import org.bukkit.configuration.serialization.SerializableAs;
 
-/** Permanent UUID index and event copy for one ideology timeline. */
+/** 某个意识形态历史的永久 UUID 索引及事件副本。 */
 @SerializableAs("IdeologyChronicle")
+/**
+ *
+ * 保存单个意识形态的编年史事件及其持久化标识。
+ */
 public final class IdeologyChronicle implements ConfigurationSerializable {
     public final String id;
     public final String ideologyUuid;

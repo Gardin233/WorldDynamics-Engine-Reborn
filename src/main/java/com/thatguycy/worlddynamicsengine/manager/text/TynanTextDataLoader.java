@@ -13,7 +13,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
-/** Combines the smaller Tynan YAML files into the in-memory data tree expected by the composer. */
+/** 将拆分存储的 Tynan YAML 文件合并为文本组合器所需的内存数据树。 */
 final class TynanTextDataLoader {
     private static final List<String> RULEPACK_FILES = List.of(
             "rulepacks/base.yml", "rulepacks/carriers.yml", "rulepacks/naming.yml");

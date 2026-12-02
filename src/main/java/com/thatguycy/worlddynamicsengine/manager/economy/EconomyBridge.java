@@ -238,7 +238,7 @@ public class EconomyBridge {
         return deposit(player, amount, defaultCurrency);
     }
 
-    // Inn payments must never fall back to a different currency.
+    // 旅馆付款绝不能回退使用其他货币。
     public boolean supportsExactCurrency(String currency) {
         String resolved = normalizeCurrency(currency);
         return hasProvider() && (modernEconomy != null
@@ -497,7 +497,7 @@ public class EconomyBridge {
             return normalizeCurrency(currency).equals(defaultCurrency);
         }
         String resolved = normalizeCurrency(currency);
-        // Providers may implement hasCurrency without case sensitivity.
+        // 货币提供方实现的 hasCurrency 可能不区分大小写。
         if (!currencies().contains(resolved)) {
             return false;
         }

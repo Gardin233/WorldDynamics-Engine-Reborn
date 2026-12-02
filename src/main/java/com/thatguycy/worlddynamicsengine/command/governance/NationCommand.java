@@ -41,22 +41,22 @@ public class NationCommand implements CommandExecutor {
             WorldDynamicsEngine.getInstance().getPlayerMenuManager().openNationManagement(player, null);
             return true;
         }
-        // Check if the nation subcommand and nation name are provided
+        // 检查是否提供了国家子命令和国家名称
         if (args.length < 2) {
             sender.sendMessage(TextColors.RED + msg("nation_usage_root"));
             return true;
         }
 
-        // args[0] is 'nation', args[1] should be the nation name
+        // args[0] 是“nation”，args[1] 应为国家名称
         String nationName = args[1];
         WDEnation nation = nationManager.getNation(nationName);
 
-        // If only the nation name is provided, display nation info
+        // 如果只提供国家名称，则显示国家信息
         if (args.length == 2) {
             return displayNationInfo(sender, nationName, nation);
         }
 
-        // Handling cases with additional subcommands
+        // 处理包含额外子命令的情况
         else if (args.length > 2) {
             switch (args[2].toLowerCase()) {
                 case "menu":
@@ -203,19 +203,19 @@ public class NationCommand implements CommandExecutor {
             return true;
         }
 
-        // Display nation information in a format similar to Towny's /t and /n
+        // 以类似 Towny /t 和 /n 命令的格式显示国家信息
         sender.sendMessage(TextColors.GOLD + msg("nation_info_header", nationName));
         sender.sendMessage(TextColors.YELLOW + msg("nation_info_government_type") + TextColors.WHITE + formatNationGovernmentType(nation.getGovernmentType()));
         sender.sendMessage(TextColors.YELLOW + msg("nation_info_religion") + TextColors.WHITE + nation.getReligionName());
         sender.sendMessage(TextColors.YELLOW + msg("nation_info_government_leader") + TextColors.WHITE + nation.getGovernmentLeader());
 
-        // Formatting the list of government members
+        // 格式化政府成员列表
         String membersList = String.join(", ", nation.getGovernmentMembers());
         sender.sendMessage(TextColors.YELLOW + msg("nation_info_government_members") + TextColors.WHITE + (membersList.isEmpty() ? msg("common_none") : membersList));
 
         sender.sendMessage(TextColors.YELLOW + msg("nation_info_army_commander") + TextColors.WHITE + nation.getArmyLeader());
 
-        // Formatting the list of government members
+        // 格式化政府成员列表
         String armyMembersList = String.join(", ", nation.getArmyMembers());
         sender.sendMessage(TextColors.YELLOW + msg("nation_info_army_members") + TextColors.WHITE + (armyMembersList.isEmpty() ? msg("common_none") : armyMembersList));
         String townList = String.join(", ", nation.getTownNames());
@@ -273,7 +273,7 @@ public class NationCommand implements CommandExecutor {
                 .map(this::formatNationGovernmentType)
                 .collect(java.util.stream.Collectors.joining(", "));
 
-        // Check if the provided government type is valid
+        // 检查提供的政府类型是否有效
         if (!validGovTypes.contains(govType.toUpperCase())) {
             sender.sendMessage(TextColors.RED + msg("nation_invalid_govtype", validGovTypeDisplay));
             return true;
@@ -283,7 +283,7 @@ public class NationCommand implements CommandExecutor {
             return true;
         }
 
-        // Set the government type
+        // 设置政府类型
         nation.setGovernmentType(govType);
         nation.setPendingGovernmentLeader("None");
         nation.setGovernmentLeaderVotes(new java.util.HashMap<>());
@@ -303,7 +303,7 @@ public class NationCommand implements CommandExecutor {
         }
         sender.sendMessage(TextColors.GREEN + msg("nation_govtype_set", formatNationGovernmentType(govType), nation.getNationName()));
 
-        // Save the updated nation information
+        // 保存更新后的国家信息
         nationManager.saveNations();
 
         return true;
@@ -785,12 +785,12 @@ public class NationCommand implements CommandExecutor {
         UUID uuid = targetPlayer.getUniqueId();
         WDEresident resident = residentManager.getResident(uuid);
         if (resident == null) {
-            resident = new WDEresident(uuid, username); // Create a new resident if not found
+            resident = new WDEresident(uuid, username); // 不存在时创建新的居民资料
             residentManager.addResident(resident);
         }
 
         resident.addFlag("diplomat");
-        residentManager.saveResidents(); // Save changes
+        residentManager.saveResidents(); // 保存更改
         sender.sendMessage(TextColors.GREEN + msg("nation_diplomat_added", username));
         return true;
     }
@@ -811,7 +811,7 @@ public class NationCommand implements CommandExecutor {
         }
 
         resident.removeFlag("diplomat");
-        residentManager.saveResidents(); // Save changes
+        residentManager.saveResidents(); // 保存更改
         sender.sendMessage(TextColors.GREEN + msg("nation_diplomat_removed", username));
         return true;
     }
@@ -907,12 +907,12 @@ public class NationCommand implements CommandExecutor {
                 Nation nation = town.getNation();
                 WDEnation wdeNation = nationManager.getNation(nation.getName());
 
-                // Check if player is the Nation Leader in Towny
+                // 检查玩家是否为 Towny 中的国家领袖
                 if (nation.isKing(resident)) {
                     return true;
                 }
 
-                // Check if player is the Government Leader or Army Leader in WDEnation
+                // 检查玩家是否为 WDEnation 中的政府领袖或军队领袖
                 String playerName = player.getName();
                 if (wdeNation != null) {
                     if (wdeNation.getGovernmentLeader().equalsIgnoreCase(playerName) ||

@@ -3,12 +3,15 @@ package com.thatguycy.worlddynamicsengine.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.thatguycy.worlddynamicsengine.manager.ideology.AnimalKillingDoctrineManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.DoctrineMoodEntry;
-import com.thatguycy.worlddynamicsengine.manager.ideology.FoodDoctrineManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.AnimalKillingDoctrineManager;
+import com.thatguycy.worlddynamicsengine.ideology.mood.DoctrineMoodEntry;
+import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.FoodDoctrineManager;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
+/**
+ * 验证 {@code DoctrineMoodAssessment} 的预期行为及关键边界条件。
+ */
 class DoctrineMoodAssessmentTest {
     @Test
     void animalActionCountsEachApplicableCompliantAndViolatedDoctrine() {

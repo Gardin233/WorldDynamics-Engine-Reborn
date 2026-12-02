@@ -4,7 +4,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
-/** Stable entry points, excluding transient confirmation and input sessions. */
+/** 稳定的菜单入口，不包含临时确认或输入流程。 */
 public enum MenuPage {
     HOME(0, 0), WAR(0, 1), WAR_DETAIL(1, 1), WAR_DECLARE(1, 2),
     TOWN(0, 1), NATION(0, 1), CONSCRIPT(2, 2),

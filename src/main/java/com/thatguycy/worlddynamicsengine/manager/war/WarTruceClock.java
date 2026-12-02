@@ -98,8 +98,8 @@ public final class WarTruceClock {
         return estimatedEndAt(entry) > System.currentTimeMillis();
     }
 
-    // Calendar time cannot be expressed as a real deadline. This compatibility projection is
-    // used only by the old timestamp accessor; active/expired status follows the stored clock.
+    // 日历时间无法表示为真实时间期限。此兼容性投影
+    // 仅供旧时间戳访问器使用；有效与过期状态以保存的时钟信息为准。
     public long estimatedEndAt(Map<String, Object> entry) {
         if ("REALISTIC_SEASONS".equals(entry.get("clock"))) {
             var date = currentDate(String.valueOf(entry.getOrDefault("world", "")));

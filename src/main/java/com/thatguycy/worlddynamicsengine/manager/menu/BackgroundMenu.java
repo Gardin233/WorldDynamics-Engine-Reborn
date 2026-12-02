@@ -27,7 +27,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import com.thatguycy.worlddynamicsengine.util.TextColors;
 
-/** Renders and handles the childhood/adulthood background selection pages. */
+/** 渲染并处理童年与成年背景选择页面。 */
 final class BackgroundMenu {
     private static final int POINTS = BackgroundPointRules.REQUIRED_POINTS;
     private static final int LIST_PAGE_SIZE = 8;
@@ -379,6 +379,9 @@ final class BackgroundMenu {
         context.showBackgroundDialog(player, Dialog.create(builder -> builder.empty().base(base).type(type)));
     }
 
+    /**
+     * 保存尚未确认提交的玩家背景选择和技能分配。
+     */
     private record Draft(String title, String story, Map<String, Integer> points) {
         int total() {
             return points.values().stream().mapToInt(Integer::intValue).sum();

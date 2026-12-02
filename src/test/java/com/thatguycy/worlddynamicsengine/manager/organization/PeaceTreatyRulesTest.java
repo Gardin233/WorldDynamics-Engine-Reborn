@@ -4,15 +4,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.thatguycy.worlddynamicsengine.manager.organization.WarManager.PeaceTreatyClauseState;
-import com.thatguycy.worlddynamicsengine.manager.organization.WarManager.PeaceTreatyClauseState.ClauseType;
 import com.thatguycy.worlddynamicsengine.model.war.WarGoalState;
 import com.thatguycy.worlddynamicsengine.model.war.WarReason;
+import com.thatguycy.worlddynamicsengine.manager.organization.WarManager.PeaceTreatyClauseState;
+import com.thatguycy.worlddynamicsengine.manager.organization.WarManager.PeaceTreatyClauseState.ClauseType;
 import java.util.List;
 import java.util.Map;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
+/**
+ * 验证 {@code PeaceTreatyRules} 的预期行为及关键边界条件。
+ */
 class PeaceTreatyRulesTest {
     @Test
     void appliesConfiguredCostsBeforeSeparatePeaceMultiplierAndRounding() {

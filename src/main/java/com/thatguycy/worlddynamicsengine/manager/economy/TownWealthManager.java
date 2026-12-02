@@ -14,14 +14,20 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.bukkit.World;
 
 /**
- * Refreshes town wealth without doing balance aggregation or database writes on the server thread.
+ * 刷新城镇财富值，并避免在服务器主线程汇总余额或写入数据库。
  */
 public final class TownWealthManager {
     private static final String STORAGE_CATEGORY = "towns";
 
+    /**
+     * 保存异步计算城镇财富所需的人口、地块和余额快照。
+     */
     private record TownSnapshot(String name, int population, int plotCount, List<UUID> residents,
                                 String worldName) {}
 
+    /**
+     * 封装单个城镇财富计算结果及其更新时间。
+     */
     private record WealthResult(String townName, BigDecimal wealth) {}
 
     private final WorldDynamicsEngine plugin;
@@ -199,5 +205,8 @@ public final class TownWealthManager {
         }
     }
 
+    /**
+     * 封装需要异步提交给数据存储层的序列化数据。
+     */
     private record DataStorageManagerPayload(String townName, String serialized) {}
 }

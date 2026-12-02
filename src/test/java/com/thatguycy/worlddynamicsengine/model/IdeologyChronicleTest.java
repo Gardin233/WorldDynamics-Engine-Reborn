@@ -8,6 +8,9 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
+/**
+ * 验证 {@code IdeologyChronicle} 的预期行为及关键边界条件。
+ */
 class IdeologyChronicleTest {
     @Test
     void serializationPreservesIdeologyIdentityParentageAndProposalStates() {

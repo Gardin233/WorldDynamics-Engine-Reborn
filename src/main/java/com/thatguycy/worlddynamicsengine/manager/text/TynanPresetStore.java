@@ -11,7 +11,7 @@ import java.util.logging.Logger;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
-/** Reads shared presets and persists each player's editable presets in a separate YAML file. */
+/** 读取共享预设，并将每位玩家可编辑的预设分别保存到独立 YAML 文件。 */
 final class TynanPresetStore {
     private final File dataFolder;
     private final Logger logger;

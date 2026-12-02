@@ -6,6 +6,9 @@ import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
+/**
+ * 验证 {@code TownWealthCalculator} 的预期行为及关键边界条件。
+ */
 class TownWealthCalculatorTest {
     @Test
     void combinesPopulationLandAndResidentBalances() {

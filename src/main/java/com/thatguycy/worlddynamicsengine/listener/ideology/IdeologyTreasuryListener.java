@@ -18,7 +18,7 @@ public final class IdeologyTreasuryListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onNewDay(NewDayEvent event) {
-        // Economy calls and ideology mutations run on the server thread, after Towny's daily collection.
+        // 经济调用和意识形态变更在 Towny 每日征收完成后于服务器主线程执行。
         plugin.getServer().getScheduler().runTask(plugin, () -> plugin.getIdeologyTreasuryManager().collectDailyTithes());
     }
 }

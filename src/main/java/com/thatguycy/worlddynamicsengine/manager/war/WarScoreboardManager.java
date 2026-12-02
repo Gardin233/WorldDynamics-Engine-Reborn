@@ -317,6 +317,9 @@ public final class WarScoreboardManager {
         return value + TextColors.RESET.toString().repeat(count);
     }
 
+    /**
+     * 保存玩家当前计分板焦点及战争信息展示上下文。
+     */
     private record FocusContext(WDEresident resident, String nation, String town,
                                 List<WarManager.WarFocusOption> options,
                                 WarManager.WarFocusDetails details) {}

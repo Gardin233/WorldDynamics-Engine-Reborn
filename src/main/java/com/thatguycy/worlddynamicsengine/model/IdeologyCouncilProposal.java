@@ -10,13 +10,23 @@ import org.jetbrains.annotations.NotNull;
 
 /** 持久化神圣大会议案、密封教会表决及执行状态。 */
 @SerializableAs("IdeologyCouncilProposal")
+/**
+ *
+ * 保存教会会议提案的类型、状态、参与记录和处理结果。
+ */
 public final class IdeologyCouncilProposal implements ConfigurationSerializable {
+    /**
+     * 定义教会会议可提交的提案类型。
+     */
     public enum Type {
         SET_MEMES, SET_DOCTRINE, SET_TITHE,
         SANCTION_CHURCH, LIFT_SANCTION, APPEAL_SANCTION,
         REFORM_UNION
     }
 
+    /**
+     * 定义会议提案的生命周期状态。
+     */
     public enum State { PENDING, APPROVED, REJECTED, COMPLETED, FAILED }
 
     private final UUID proposalUuid;

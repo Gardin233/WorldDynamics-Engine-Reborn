@@ -19,7 +19,10 @@ import org.jetbrains.annotations.NotNull;
  */
 @SerializableAs("WDEreligion")
 public class WDEreligion implements ConfigurationSerializable {
+    /** 定义宗教什一税的征收类型。 */
     public enum TitheType { FIXED }
+
+    /** 定义宗教领袖的产生方式及其治理规则。 */
     public enum GovernanceMode { LIFETIME, CARDINAL, SYNODAL }
     public static final BigDecimal MAX_FIXED_TITHE = new BigDecimal("1000000000000");
     private final String religionName;
@@ -197,7 +200,7 @@ public class WDEreligion implements ConfigurationSerializable {
         return treasuryBalance;
     }
 
-    // Player-facing withdrawals remain forbidden; governance fees use the dedicated debit method.
+    // 仍禁止面向玩家的提款；治理费用必须使用专用扣款方法。
     public void creditTreasury(BigDecimal amount) {
         if (amount == null || amount.signum() <= 0) {
             throw new IllegalArgumentException("Treasury credits must be positive.");

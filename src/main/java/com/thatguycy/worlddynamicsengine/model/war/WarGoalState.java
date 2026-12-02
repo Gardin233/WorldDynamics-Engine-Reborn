@@ -5,7 +5,7 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
-/** Persisted objective, population snapshot, and continuous-control timer for one war. */
+/** 单场战争的持久化目标、人口快照及持续控制计时器。 */
 public final class WarGoalState {
     private final WarGoalType type;
     private String targetTownName;

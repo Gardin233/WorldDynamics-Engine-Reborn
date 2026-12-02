@@ -5,7 +5,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 
 /**
- * Adventure-backed color helpers for existing Bukkit APIs that still consume legacy strings.
+ * 为仍使用旧式字符串的现有 Bukkit API 提供基于 Adventure 的颜色工具。
  */
 public final class TextColors {
     private static final LegacyComponentSerializer SECTION_SERIALIZER =
@@ -30,7 +30,7 @@ public final class TextColors {
     private TextColors() {}
 
     /**
-     * Translates valid legacy color pairs and serializes them through Adventure.
+     * 转换有效的旧版颜色代码，并通过 Adventure 序列化文本。
      */
     public static String translateAlternateColorCodes(char alternateColorChar, String text) {
         if (text == null || text.isEmpty()) return text;
@@ -40,7 +40,7 @@ public final class TextColors {
     }
 
     /**
-     * Returns the last color and formatting codes so wrapped legacy text keeps its style.
+     * 返回最后使用的颜色及格式代码，使换行后的旧式文本保持原有样式。
      */
     public static String getLastColors(String text) {
         if (text == null || text.isEmpty()) return "";

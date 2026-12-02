@@ -1,7 +1,7 @@
 package com.thatguycy.worlddynamicsengine.manager.economy;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
-import com.thatguycy.worlddynamicsengine.manager.ideology.DoctrineMoodEntry;
+import com.thatguycy.worlddynamicsengine.ideology.mood.DoctrineMoodEntry;
 import com.thatguycy.worlddynamicsengine.model.PlayerGiftLedger;
 import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import java.math.BigDecimal;
@@ -13,7 +13,7 @@ import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
-/** Handles online player-to-player gifts and alms requests. */
+/** 处理在线玩家之间的赠与和施舍请求。 */
 public final class PlayerGiftManager {
     private static final String STORAGE_CATEGORY = "player_gifts";
     private static final String STORAGE_KEY = "ledger";
@@ -21,22 +21,38 @@ public final class PlayerGiftManager {
     private static final long MINUTE_MILLIS = 60_000L;
     private static final long HOUR_MILLIS = 60L * MINUTE_MILLIS;
 
+    /**
+     * 定义玩家赠与转账的处理状态。
+     */
     public enum TransferStatus {
         SUCCESS, INVALID_AMOUNT, SELF, DISABLED, ECONOMY_UNAVAILABLE, INVALID_CURRENCY,
         INSUFFICIENT_FUNDS, TRANSFER_FAILED, REFUND_FAILED, NO_PENDING, REQUEST_EXPIRED
     }
 
+    /**
+     * 封装玩家赠与的转账结果及失败原因。
+     */
     public record TransferResult(TransferStatus status, BigDecimal amount, String currency,
                                  boolean kindnessMoodApplied) {}
 
+    /**
+     * 定义施舍请求的当前处理状态。
+     */
     public enum RequestStatus {
         SENT, NOT_LOW_ASSET, COOLDOWN, ALREADY_PENDING, DISABLED, ECONOMY_UNAVAILABLE
     }
 
+    /**
+     * 封装施舍请求操作的结果及对应状态。
+     */
     public record RequestResult(RequestStatus status, long retryAfterMillis, long expiresAt) {}
 
+    /** 定义请求接收方拒绝施舍请求后的处理结果。 */
     public enum RefusalStatus { PENALTY_APPLIED, NO_PENALTY, NO_PENDING, EXPIRED, REQUESTER_OFFLINE }
 
+    /**
+     * 保存尚待响应的施舍请求及其有效期限。
+     */
     private record PendingRequest(UUID requester, UUID recipient, long expiresAt) {}
 
     private final WorldDynamicsEngine plugin;

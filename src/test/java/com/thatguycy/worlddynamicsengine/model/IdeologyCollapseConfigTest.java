@@ -7,6 +7,9 @@ import com.thatguycy.worlddynamicsengine.ConfigTestFixtures;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
+/**
+ * 验证 {@code IdeologyCollapseConfig} 的预期行为及关键边界条件。
+ */
 class IdeologyCollapseConfigTest {
     @Test
     void defaultConfigDefinesSeverityAndAllRequestedEffects() throws Exception {

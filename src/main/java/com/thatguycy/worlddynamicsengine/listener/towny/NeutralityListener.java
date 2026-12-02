@@ -79,7 +79,7 @@ public final class NeutralityListener implements Listener {
     public void onNationNeutral(NationToggleNeutralEvent event) {
         if (!event.getFutureState()) return;
         var nation = event.getNation();
-        // The toggle event precedes the final state and fee transaction.
+        // 切换事件先于最终状态更新及费用交易发生。
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (event.isCancelled() || !nation.isNeutral()) return;
             var removed = plugin.getOrgManager().enforceNeutralNation(nation.getName());

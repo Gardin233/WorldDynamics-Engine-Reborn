@@ -11,6 +11,9 @@ import java.util.Map;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
+/**
+ * 验证 {@code BackgroundPointRules} 的预期行为及关键边界条件。
+ */
 class BackgroundPointRulesTest {
     @Test
     void acceptsExactlyFiveNonNegativeSkillPoints() {

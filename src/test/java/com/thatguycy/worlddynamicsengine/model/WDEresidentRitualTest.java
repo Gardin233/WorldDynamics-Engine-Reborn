@@ -7,6 +7,9 @@ import java.util.HashMap;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
+/**
+ * 验证 {@code WDEresidentRitual} 的预期行为及关键边界条件。
+ */
 class WDEresidentRitualTest {
     @Test
     void ritualParticipationTimestampPersistsAndLegacyProfilesReceiveGracePeriod() {

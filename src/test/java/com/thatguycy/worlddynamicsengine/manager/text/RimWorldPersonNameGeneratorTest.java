@@ -7,6 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 
+/**
+ * 验证 {@code RimWorldPersonNameGenerator} 的预期行为及关键边界条件。
+ */
 class RimWorldPersonNameGeneratorTest {
     @Test
     void generatesDeterministicNamesFromLocalizedRimWorldPools() {

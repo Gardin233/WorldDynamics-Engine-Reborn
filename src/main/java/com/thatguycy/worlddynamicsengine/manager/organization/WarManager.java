@@ -36,7 +36,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
 
-/** Owns war state, war progression and peace treaty workflows. */
+/** 负责战争状态、战争推进及和平条约流程。 */
 public final class WarManager {
     private static final String ACTIVE_MILITARY_WARS_SETTING = "activeMilitaryWars";
     private final JavaPlugin plugin;
@@ -970,7 +970,7 @@ public final class WarManager {
     }
 
     public void prepareIndependenceWarHostilities(WDEorg org, String rebelNationName, NationManager nationManager) {
-        // Independence wars are now tracked as independent war states rather than persisted diplomatic attitudes.
+        // 独立战争现在作为单独的战争状态跟踪，而不再持久化为外交态度。
     }
 
     public IndependenceWarResolutionResult surrenderIndependenceWar(WDEorg org, String rebelNationName) {
@@ -2599,7 +2599,7 @@ public final class WarManager {
         }
         for (String owner : war.attackerNationNames) {
             for (var town : occupationWeightsForSide(owner, war.defenderNationNames).entrySet()) {
-                // On attacker territory, an empty town earns neither side points.
+                // 在进攻方领土上，空城不会为任一方增加分数。
                 if (countOccupiers(town.getKey(), war.defenderNationNames, war.attackerNationNames, census, true) == 0) continue;
                 double defendPoints = town.getValue() * (1D - occupancyShare(town.getKey(), war, census));
                 war.defenderOccupation.merge(owner, defendPoints, Double::sum);
@@ -2943,7 +2943,7 @@ public final class WarManager {
         if (nationName == null || nationName.isBlank()) return false;
         Nation nation = organizations.resolveTownyNation(nationName);
         if (nation != null && nation.hasActiveWar()) return true;
-        // Inspect raw participation, not hostility, which may be filtered by neutrality.
+        // 检查原始参战状态，而不是可能受中立规则过滤的敌对状态。
         for (MilitaryWarState war : getActiveMilitaryWars(null)) {
                 if (war.isAttackerNation(nationName) || war.isDefenderNation(nationName)) return true;
         }
@@ -3135,6 +3135,9 @@ public final class WarManager {
                                   List<String> friendlyParticipants, List<String> enemyParticipants,
                                   long startedAt, int elapsedCycles) {}
 
+    /**
+     * 封装战争目标面向玩家展示的标题和说明。
+     */
     public record WarGoalDisplay(WarGoalType type, String target, long progress, long required,
                                  long holdRemainingMillis, boolean conditionMet, boolean forcedReady,
                                  boolean forcedTreatyAllowed) {}
@@ -3570,6 +3573,9 @@ public final class WarManager {
         }
     }
 
+    /**
+     * 封装城镇战争启动操作的结果及相关标识。
+     */
     public static class TownWarStartResult {
         private final boolean started;
         private final String failureMessageKey;

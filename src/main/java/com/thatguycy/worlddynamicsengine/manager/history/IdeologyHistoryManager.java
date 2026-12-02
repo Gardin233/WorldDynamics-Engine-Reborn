@@ -38,7 +38,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.bukkit.configuration.file.YamlConfiguration;
 
-/** Independent, privacy-filtered ideology and church timelines. */
+/** 相互独立且经过隐私筛选的意识形态与教会历史记录。 */
 public final class IdeologyHistoryManager {
     private static final String IDEOLOGY_CATEGORY = "ideology_history";
     private static final String CHURCH_CATEGORY = "church_history";
@@ -86,7 +86,7 @@ public final class IdeologyHistoryManager {
         return enabled;
     }
 
-    /** Reconciles UUID identities after ideology and church records have loaded. */
+    /** 意识形态与教会记录加载后，校正 UUID 身份关联。 */
     public synchronized void initialize() {
         List<WDEreligion> currentIdeologies = plugin.getReligionManager().getAllReligions();
         Map<String, AffiliationCounts> counts = enabled
@@ -161,7 +161,7 @@ public final class IdeologyHistoryManager {
         observeIdeology(ideology, affiliationCounts(plugin.getReligionManager().getAllReligions()));
     }
 
-    /** Recounts organization affiliations without exposing any individual follower identity. */
+    /** 重新统计组织归属，但不暴露任何单个信徒的身份。 */
     public synchronized void refreshAffiliations() {
         if (!enabled) return;
         observeIdeologies(plugin.getReligionManager().getAllReligions());
@@ -870,6 +870,9 @@ public final class IdeologyHistoryManager {
         }
     }
 
+    /**
+     * 汇总组织中的信仰人数，避免暴露个体信徒身份。
+     */
     private record AffiliationCounts(int players, int towns, int nations) {
         private static final AffiliationCounts ZERO = new AffiliationCounts(0, 0, 0);
     }

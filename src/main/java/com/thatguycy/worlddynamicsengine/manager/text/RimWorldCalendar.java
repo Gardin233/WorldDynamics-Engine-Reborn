@@ -6,7 +6,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 
-/** Configurable RimWorld-style year, quadrums, and localized calendar labels. */
+/** 可配置的 RimWorld 风格年份、季度及本地化日历标签。 */
 final class RimWorldCalendar {
     private final String chineseName;
     private final String englishName;
@@ -116,6 +116,9 @@ final class RimWorldCalendar {
                 ? fallback : String.valueOf(value);
     }
 
+    /**
+     * 定义 RimWorld 日历中的季度及其显示信息。
+     */
     private record Season(String chineseName, String englishName, int days) {
     }
 }

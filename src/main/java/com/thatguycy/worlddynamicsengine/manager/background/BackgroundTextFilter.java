@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Matches blocked words after removing width, case, whitespace, and punctuation variations. */
+/** 去除字符宽度、大小写、空格和标点差异后匹配屏蔽词。 */
 public final class BackgroundTextFilter {
     private final Map<String, String> blockedWords;
 
@@ -26,7 +26,7 @@ public final class BackgroundTextFilter {
         this.blockedWords = Map.copyOf(normalized);
     }
 
-    /** Returns the configured spelling of the first match, or {@code null} when allowed. */
+    /** 返回首个匹配词在配置中的原始写法；文本通过检查时返回 {@code null}。 */
     public String findBlockedWord(String title, String story) {
         String match = findIn(title);
         return match != null ? match : findIn(story);

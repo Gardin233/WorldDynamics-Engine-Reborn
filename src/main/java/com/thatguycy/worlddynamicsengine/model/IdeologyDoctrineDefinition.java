@@ -67,7 +67,7 @@ public class IdeologyDoctrineDefinition {
         this.defaultAttitudeId = preferredDefaultAttitudeId(this.id, this.attitudes.keySet());
     }
 
-    /** Uses an existing neutral attitude, or the mildest available opposition for extreme doctrines. */
+    /** 优先使用现有中立态度；对于极端戒律，则使用可用的最温和反对态度。 */
     public static String preferredDefaultAttitudeId(String doctrineId, Collection<String> attitudeIds) {
         if (attitudeIds == null || attitudeIds.isEmpty()) return "";
         String normalizedDoctrineId = normalizeId(doctrineId);

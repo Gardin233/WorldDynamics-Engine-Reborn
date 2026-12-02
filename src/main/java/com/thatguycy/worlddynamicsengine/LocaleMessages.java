@@ -13,8 +13,11 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import org.bukkit.configuration.file.YamlConfiguration;
 
-/** Loads and resolves plugin messages without depending on the plugin lifecycle. */
+/** 加载并解析插件消息，不依赖插件生命周期。 */
 final class LocaleMessages {
+    /**
+     * 保存单一语言的自定义消息及内置回退消息配置。
+     */
     private record Catalog(Map<String, YamlConfiguration> custom, Map<String, YamlConfiguration> bundled) {}
 
     private final Function<String, InputStream> resources;

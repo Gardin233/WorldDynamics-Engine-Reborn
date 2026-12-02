@@ -3,11 +3,14 @@ package com.thatguycy.worlddynamicsengine.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.thatguycy.worlddynamicsengine.model.background.RoleBackgroundStage;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import com.thatguycy.worlddynamicsengine.model.background.RoleBackgroundStage;
 
+/**
+ * 验证 {@code WDEresidentBackground} 的预期行为及关键边界条件。
+ */
 class WDEresidentBackgroundTest {
     @Test
     void roundTripsStageSnapshotsAndLegacyBackgroundFields() {

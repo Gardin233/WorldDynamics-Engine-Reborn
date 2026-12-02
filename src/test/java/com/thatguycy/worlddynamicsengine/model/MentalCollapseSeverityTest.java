@@ -2,9 +2,12 @@ package com.thatguycy.worlddynamicsengine.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.thatguycy.worlddynamicsengine.manager.ideology.MentalCollapseManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.mood.MentalCollapseManager;
 import org.junit.jupiter.api.Test;
 
+/**
+ * 验证 {@code MentalCollapseSeverity} 的预期行为及关键边界条件。
+ */
 class MentalCollapseSeverityTest {
     @Test
     void remainingMoodSelectsTheExpectedSeverityAtEachBoundary() {

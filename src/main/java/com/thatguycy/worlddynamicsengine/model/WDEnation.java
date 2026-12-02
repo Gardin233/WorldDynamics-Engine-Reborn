@@ -332,12 +332,12 @@ public class WDEnation implements ConfigurationSerializable {
         this.townNames = townNames;
     }
 
-    // Getter for diplomatic relations
+    // 获取外交关系
     public Map<String, String> getDiplomaticRelations() {
         return this.diplomaticRelations;
     }
 
-    // Setter for a single diplomatic relation
+    // 设置单项外交关系
     public void setDiplomaticRelation(String nationName, String relationStatus) {
         if (this.diplomaticRelations == null) {
             this.diplomaticRelations = new HashMap<>();
@@ -345,7 +345,7 @@ public class WDEnation implements ConfigurationSerializable {
         this.diplomaticRelations.put(nationName, relationStatus);
     }
 
-    // Getter for trading status
+    // 获取贸易状态
     public Map<String, Boolean> getTradingStatus() {
         return this.tradingStatus;
     }
@@ -366,7 +366,7 @@ public class WDEnation implements ConfigurationSerializable {
         settings.put(key, value);
     }
 
-    // Setter for a single trading status
+    // 设置单项贸易状态
     public void setTradingStatus(String nationName, boolean status) {
         if (this.tradingStatus == null) {
             this.tradingStatus = new HashMap<>();

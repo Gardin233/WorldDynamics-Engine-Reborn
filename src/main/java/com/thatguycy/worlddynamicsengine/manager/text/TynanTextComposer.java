@@ -14,7 +14,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.bukkit.configuration.ConfigurationSection;
 
-/** Java implementation of TynanArtSimulator's weighted rule and template engine. */
+/** TynanArtSimulator 加权规则与模板引擎的 Java 实现。 */
 final class TynanTextComposer {
     private static final Pattern TEMPLATE_TOKEN = Pattern.compile("\\[([A-Za-z0-9_]+)]");
     private static final String[] STYLE_LABELS_ZH = {
@@ -915,12 +915,18 @@ final class TynanTextComposer {
         return value;
     }
 
+    /**
+     * 封装候选文本及其抽取权重。
+     */
     private record WeightedText(String text, double weight) {
         private WeightedText {
             text = text == null ? "" : text;
         }
     }
 
+    /**
+     * 保存一对需要共同参与文本组合的双语文本。
+     */
     private record BiText(String en, String zh, double weight) {
         private BiText {
             en = en == null ? "" : en;

@@ -21,7 +21,7 @@ public final class FoodDoctrineListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onConsume(PlayerItemConsumeEvent event) {
         var item = event.getItem().clone();
-        // Apply after vanilla consumption, including milk's effect removal.
+        // 在原版进食处理后应用效果，包括牛奶移除药水效果之后。
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (!event.isCancelled()) {
                 var manager = plugin.getFoodDoctrineManager();

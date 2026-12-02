@@ -1,8 +1,8 @@
 package com.thatguycy.worlddynamicsengine.command.ideology;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
-import com.thatguycy.worlddynamicsengine.manager.ideology.InspirationManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.MoodManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.inspiration.InspirationManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.mood.MoodManager;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
 import com.thatguycy.worlddynamicsengine.util.TextColors;
 import java.util.List;
@@ -12,7 +12,7 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-/** Shows the sender's active mood deltas. */
+/** 显示命令发送者当前生效的心情变化值。 */
 public final class MoodCommand implements CommandExecutor {
     private final WorldDynamicsEngine plugin;
 

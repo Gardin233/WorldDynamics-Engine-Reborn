@@ -10,7 +10,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.serialization.ConfigurationSerializable;
 import org.bukkit.configuration.serialization.SerializableAs;
 
-/** Persistent portion of a resident profile owned by the background-stage store. */
+/** 由背景阶段存储管理的居民资料持久化部分。 */
 @SerializableAs("BackgroundStageSnapshot")
 public final class BackgroundStageSnapshot implements ConfigurationSerializable {
     private final UUID userUUID;

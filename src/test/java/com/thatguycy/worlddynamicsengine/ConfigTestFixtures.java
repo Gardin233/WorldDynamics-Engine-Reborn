@@ -12,7 +12,7 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.mockbukkit.mockbukkit.MockBukkit;
 
-/** Loads categorized bundled YAML as the runtime aggregate views used by managers. */
+/** 加载分类存放的内置 YAML，并构建供管理器使用的运行时聚合视图。 */
 public final class ConfigTestFixtures {
     private ConfigTestFixtures() {}
 

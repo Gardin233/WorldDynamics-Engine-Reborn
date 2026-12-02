@@ -7,7 +7,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 
-/** Inventory state shared by menu renderers and the central click listener. */
+/** 菜单渲染器与中央点击监听器共用的物品栏状态。 */
 final class MenuView implements InventoryHolder {
     final UUID owner;
     final Inventory inventory;

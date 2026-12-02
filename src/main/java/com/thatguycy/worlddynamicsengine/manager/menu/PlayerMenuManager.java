@@ -5,8 +5,8 @@ import com.thatguycy.worlddynamicsengine.command.MenuActionExecutor;
 import com.thatguycy.worlddynamicsengine.command.ideology.ReligionCommand;
 import com.thatguycy.worlddynamicsengine.manager.background.BackgroundManager;
 import com.thatguycy.worlddynamicsengine.manager.economy.EconomyBridge;
-import com.thatguycy.worlddynamicsengine.manager.ideology.IdeologyTreasuryManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.ReligionManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.governance.IdeologyTreasuryManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.religion.ReligionManager;
 import com.thatguycy.worlddynamicsengine.manager.organization.OrgManager;
 import com.thatguycy.worlddynamicsengine.model.IdeologyDoctrineAttitudeDefinition;
 import com.thatguycy.worlddynamicsengine.model.IdeologyDoctrineDefinition;
@@ -243,7 +243,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
         openWarMenu(player, 0);
     }
 
-    /** Opens a fresh page; transient drafts and confirmations are still created by their owning page. */
+    /** 打开新的页面；临时草稿和确认流程仍由对应页面自行创建。 */
     public void openPage(Player player, MenuPage page, List<String> args) {
         boolean hasPageAccess = player.hasPermission("wde.player")
                 || page == MenuPage.CARAVAN_TRADES && player.hasPermission("wde.admin.event");
@@ -1656,7 +1656,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
         if (!actor.equals(treatyActor(player)) || !plugin.orgEnabled) {
             player.sendMessage(text("peace.no_authority")); player.closeInventory(); return;
         }
-        // Never accept a replacement proposal using an older inventory's confirmation.
+        // 不得使用旧物品栏中的确认状态接受替换提案。
         boolean current = plugin.getOrgManager().getWarManager().getIncomingPeaceTreaties(actor).stream()
                 .anyMatch(t -> t.organization().equals(incoming.organization())
                         && t.proposal().getWarKey().equals(incoming.proposal().getWarKey())
@@ -1707,7 +1707,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
 
     @Override
     public void showBackgroundDialog(Player player, io.papermc.paper.dialog.Dialog dialog) {
-        // Closing the inventory for a dialog must not trigger the forced-selection reopen.
+        // 为打开对话框而关闭物品栏时，不得触发强制选择界面的重新打开。
         openingBackgroundDialog = player.getUniqueId();
         try {
             if (player.getOpenInventory().getTopInventory().getType() != InventoryType.CRAFTING) {
@@ -1869,7 +1869,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
             BigDecimal amount;
             try {
                 amount = new BigDecimal(value);
-                // Validate without mutating the live policy before confirmation.
+                // 确认前只进行校验，不修改当前生效的策略。
                 WDEreligion.validateTithePolicy(type, amount);
             } catch (IllegalArgumentException ex) { return false; }
             confirm(player, text("treasury.policy", managementValue(type.name()),
@@ -1910,7 +1910,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
         return true;
     }
 
-    private com.thatguycy.worlddynamicsengine.manager.ideology.IdeologyChurchManager churchManager() {
+    private com.thatguycy.worlddynamicsengine.manager.ideology.governance.IdeologyChurchManager churchManager() {
         return plugin.getIdeologyChurchManager();
     }
 
@@ -2191,7 +2191,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
         List<String> lines = new ArrayList<>();
         for (String line : lore) {
             for (String paragraph : line.split("\\R")) {
-                // Wrap long descriptions so custom stories remain readable in a tooltip.
+                // 对过长描述进行换行，确保自定义故事在提示框中仍清晰可读。
                 String colored = TextColors.translateAlternateColorCodes('&', paragraph);
                 int offset = 0;
                 String carry = "";
@@ -2238,7 +2238,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
         Runnable action = menu.actions.get(event.getRawSlot());
         if (action == null) return;
         menu.busy = true;
-        // Inventory transitions must occur after the click event; each view submits at most once per tick.
+        // 物品栏切换必须在点击事件结束后执行；每个视图每 tick 最多提交一次。
         Bukkit.getScheduler().runTask(plugin, () -> {
             try {
                 if (!player.hasPermission("wde.player")) {

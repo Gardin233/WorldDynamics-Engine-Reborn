@@ -5,8 +5,6 @@ import com.palmergames.bukkit.towny.object.Government;
 import com.palmergames.bukkit.towny.object.Nation;
 import com.palmergames.bukkit.towny.object.Resident;
 import com.palmergames.bukkit.towny.TownyUniverse;
-import com.thatguycy.worlddynamicsengine.command.organization.PeaceTreatyCommand;
-import com.thatguycy.worlddynamicsengine.command.organization.SovereignSubjectCommand;
 import com.thatguycy.worlddynamicsengine.manager.economy.EconomyBridge;
 import com.thatguycy.worlddynamicsengine.manager.economy.GovernmentTreasury;
 import com.thatguycy.worlddynamicsengine.manager.governance.NationManager;

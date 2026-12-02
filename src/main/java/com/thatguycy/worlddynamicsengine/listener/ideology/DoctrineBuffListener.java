@@ -1,6 +1,6 @@
 package com.thatguycy.worlddynamicsengine.listener.ideology;
 
-import com.thatguycy.worlddynamicsengine.manager.ideology.DoctrineBuffManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.relic.DoctrineBuffManager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
