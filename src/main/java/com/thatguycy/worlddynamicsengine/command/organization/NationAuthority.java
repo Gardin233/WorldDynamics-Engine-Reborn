@@ -6,7 +6,7 @@ import com.thatguycy.worlddynamicsengine.manager.governance.NationManager;
 import com.thatguycy.worlddynamicsengine.model.WDEnation;
 
 /**
- * 集中判断集团事务中的国家代表资格：国王、政府领袖或军队统帅，不替代和约的国王专属校验。
+ * 集中判断集团事务中的国家代表资格。
  */
 final class NationAuthority {
     private NationAuthority() {}
@@ -18,7 +18,7 @@ final class NationAuthority {
             }
             Nation nation = resident.getTown().getNation();
             WDEnation data = nationManager.getNation(nation.getName());
-            if (nation.isKing(resident)) {
+            if (nationManager.hasNationExecutiveAuthority(nation.getName(), playerName)) {
                 return nation.getName();
             }
             if (data != null && (data.getGovernmentLeader().equalsIgnoreCase(playerName)

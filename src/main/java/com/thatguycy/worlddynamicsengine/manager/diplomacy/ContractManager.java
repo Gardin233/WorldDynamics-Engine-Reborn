@@ -331,13 +331,7 @@ public final class ContractManager {
         if (nationToNationInitiation && "DEMOCRACY".equalsIgnoreCase(data.getGovernmentType())) {
             return diplomat;
         }
-        boolean leader = data.getGovernmentLeader() != null
-                && data.getGovernmentLeader().equalsIgnoreCase(player.getName());
-        try {
-            Resident resident = TownyUniverse.getInstance().getResident(player.getName());
-            leader |= resident != null && townyNation.isKing(resident);
-        } catch (Exception ignored) {
-        }
+        boolean leader = nationManager.hasNationExecutiveAuthority(nationName, player.getName());
         return leader || diplomat;
     }
 

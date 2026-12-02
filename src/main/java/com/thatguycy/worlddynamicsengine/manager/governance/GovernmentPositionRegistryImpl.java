@@ -38,7 +38,8 @@ public final class GovernmentPositionRegistryImpl implements GovernmentPositionR
         registerBuiltIn(new GovernmentPosition(DIPLOMAT, "外交官", 1, Set.of(CAPABILITY_DIPLOMATIC_LETTER)));
         registerBuiltIn(new GovernmentPosition(PARLIAMENTARIAN, "议员", 3, Set.of(CAPABILITY_PARLIAMENT_VOTE)));
         registerBuiltIn(new GovernmentPosition(MARSHAL, "元帅", 1, Set.of(CAPABILITY_MARSHAL_TELEPORT)));
-        registerBuiltIn(new GovernmentPosition(REGENT, "摄政", 1, Set.of()));
+        registerBuiltIn(new GovernmentPosition(REGENT, "摄政", 1,
+                Set.of(CAPABILITY_ALL_EXCEPT_LEADER_CHANGE)));
         registerBuiltIn(new GovernmentPosition(TREASURER, "财务总管", 1, Set.of(CAPABILITY_TREASURY_WITHDRAW)));
         registerBuiltIn(new GovernmentPosition(STATE_MINISTER, "国教大臣", 1, Set.of(CAPABILITY_STATE_RELIGION)));
         registerBuiltIn(new GovernmentPosition(CHRONICLER, "史官", 1, Set.of(CAPABILITY_CUSTOM_HISTORY)));
@@ -130,6 +131,14 @@ public final class GovernmentPositionRegistryImpl implements GovernmentPositionR
         if (nations.isNationLeader(nationName, playerName)) {
             return true;
         }
+        if (!CAPABILITY_LEADER_CHANGE.equalsIgnoreCase(capability)
+                && hasPositionCapability(nationName, playerName, CAPABILITY_ALL_EXCEPT_LEADER_CHANGE)) {
+            return true;
+        }
+        return hasPositionCapability(nationName, playerName, capability);
+    }
+
+    private boolean hasPositionCapability(String nationName, String playerName, String capability) {
         return positions.values().stream()
                 .filter(position -> position.hasCapability(capability))
                 .anyMatch(position -> hasPosition(nationName, playerName, position.id()));

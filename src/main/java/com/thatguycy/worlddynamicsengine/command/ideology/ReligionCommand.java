@@ -1389,11 +1389,10 @@ public class ReligionCommand implements CommandExecutor {
                 return false;
             }
 
-            if (townyNation.isKing(resident)) {
+            if (nationManager.hasNationExecutiveAuthority(nation.getNationName(), player.getName())) {
                 return true;
             }
-
-            return nation.getGovernmentLeader() != null && nation.getGovernmentLeader().equalsIgnoreCase(player.getName());
+            return false;
         } catch (Exception e) {
             return false;
         }

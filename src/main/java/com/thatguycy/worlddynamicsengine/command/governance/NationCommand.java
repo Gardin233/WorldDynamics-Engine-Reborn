@@ -299,7 +299,8 @@ public class NationCommand implements CommandExecutor {
             return true;
         }
 
-        if (!resident.equals(townyNation.getKing())) {
+        // 切换政体会重置投票状态，仅国家领袖可执行，避免摄政借此绕开现行投票规则。
+        if (!nationManager.isNationLeader(nation.getNationName(), sender.getName())) {
             sender.sendMessage(TextColors.RED + msg("nation_must_be_leader"));
             return true;
         }
@@ -367,7 +368,8 @@ public class NationCommand implements CommandExecutor {
 
         Resident resident = TownyUniverse.getInstance().getResident(sender.getName());
         Nation townyNation = TownyUniverse.getInstance().getNation(nation.getNationName());
-        if (townyNation == null || resident == null || !resident.equals(townyNation.getKing())) {
+        if (townyNation == null || resident == null
+                || !nationManager.hasNationLeaderChangeAuthority(nation.getNationName(), sender.getName())) {
             sender.sendMessage(TextColors.RED + msg("nation_must_be_king"));
             return true;
         }
@@ -422,11 +424,7 @@ public class NationCommand implements CommandExecutor {
             return true;
         }
 
-        Resident resident = TownyUniverse.getInstance().getResident(sender.getName());
-        Nation townyNation = TownyUniverse.getInstance().getNation(nation.getNationName());
-        boolean isTownyKing = townyNation != null && resident != null && resident.equals(townyNation.getKing());
-        boolean isGovernmentLeader = nation.getGovernmentLeader() != null && nation.getGovernmentLeader().equalsIgnoreCase(sender.getName());
-        if (!isTownyKing && !isGovernmentLeader) {
+        if (!nationManager.hasNationLeaderChangeAuthority(nation.getNationName(), sender.getName())) {
             sender.sendMessage(TextColors.RED + msg("nation_start_election_only_leader"));
             return true;
         }
@@ -511,7 +509,7 @@ public class NationCommand implements CommandExecutor {
             sender.sendMessage(TextColors.RED + msg("nation_usage_appoint_position"));
             return true;
         }
-        if (!nationManager.isNationLeader(nation.getNationName(), sender.getName())) {
+        if (!nationManager.hasNationExecutiveAuthority(nation.getNationName(), sender.getName())) {
             sender.sendMessage(TextColors.RED + msg("nation_must_be_leader"));
             return true;
         }
@@ -538,7 +536,7 @@ public class NationCommand implements CommandExecutor {
             sender.sendMessage(TextColors.RED + msg("nation_usage_dismiss_position"));
             return true;
         }
-        if (!nationManager.isNationLeader(nation.getNationName(), sender.getName())) {
+        if (!nationManager.hasNationExecutiveAuthority(nation.getNationName(), sender.getName())) {
             sender.sendMessage(TextColors.RED + msg("nation_must_be_leader"));
             return true;
         }
@@ -751,7 +749,8 @@ public class NationCommand implements CommandExecutor {
             return true;
         }
 
-        if (!sender.getName().equalsIgnoreCase(nation.getGovernmentLeader())) {
+        if (!nationManager.hasNationExecutiveAuthority(nation.getNationName(), sender.getName())
+                && !sender.getName().equalsIgnoreCase(nation.getGovernmentLeader())) {
             sender.sendMessage(TextColors.RED + msg("nation_must_be_government_leader"));
             return true;
         }
@@ -777,7 +776,8 @@ public class NationCommand implements CommandExecutor {
             return true;
         }
 
-        if (!sender.getName().equalsIgnoreCase(nation.getGovernmentLeader())) {
+        if (!nationManager.hasNationExecutiveAuthority(nation.getNationName(), sender.getName())
+                && !sender.getName().equalsIgnoreCase(nation.getGovernmentLeader())) {
             sender.sendMessage(TextColors.RED + msg("nation_must_be_government_leader"));
             return true;
         }
@@ -805,7 +805,8 @@ public class NationCommand implements CommandExecutor {
 
         Resident resident = TownyUniverse.getInstance().getResident(sender.getName());
         Nation townyNation = TownyUniverse.getInstance().getNation(nation.getNationName());
-        if (townyNation == null || resident == null || !resident.equals(townyNation.getKing())) {
+        if (townyNation == null || resident == null
+                || !nationManager.hasNationExecutiveAuthority(nation.getNationName(), sender.getName())) {
             sender.sendMessage(TextColors.RED + msg("nation_must_be_king"));
             return true;
         }
@@ -1158,12 +1159,10 @@ public class NationCommand implements CommandExecutor {
                 Nation nation = town.getNation();
                 WDEnation wdeNation = nationManager.getNation(nation.getName());
 
-                // 检查玩家是否为 Towny 中的国家领袖
-                if (nation.isKing(resident)) {
+                if (nationManager.hasNationExecutiveAuthority(nation.getName(), player.getName())) {
                     return true;
                 }
 
-                // 检查玩家是否为 WDEnation 中的政府领袖或军队领袖
                 String playerName = player.getName();
                 if (wdeNation != null) {
                     if (wdeNation.getGovernmentLeader().equalsIgnoreCase(playerName) ||
@@ -1196,7 +1195,7 @@ public class NationCommand implements CommandExecutor {
 
             Nation nation = town.getNation();
             WDEnation wdeNation = nationManager.getNation(nation.getName());
-            if (nation.isKing(resident)) {
+            if (nationManager.hasNationExecutiveAuthority(nation.getName(), player.getName())) {
                 return nation.getName();
             }
 

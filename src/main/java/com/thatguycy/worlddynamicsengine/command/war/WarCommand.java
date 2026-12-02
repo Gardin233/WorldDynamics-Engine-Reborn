@@ -69,9 +69,8 @@ public final class WarCommand implements CommandExecutor {
         }
         if (!"nation".equalsIgnoreCase(args[2]) || nation == null) { send(player, "war_usage"); return true; }
         var data = plugin.getNationManager().getNation(nation.getName());
-        boolean king = nation.getKing() != null && nation.getKing().getUUID().equals(player.getUniqueId());
-        if (data == null || !king && !player.getName().equalsIgnoreCase(data.getGovernmentLeader())
-                && !player.getName().equalsIgnoreCase(data.getArmyCommander())) {
+        boolean executive = plugin.getNationManager().hasNationExecutiveAuthority(nation.getName(), player.getName());
+        if (data == null || !executive && !player.getName().equalsIgnoreCase(data.getArmyCommander())) {
             send(player, "common_no_authority"); return true;
         }
         String target = args[3];

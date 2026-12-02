@@ -344,7 +344,7 @@ public class DiplomacyCommand implements CommandExecutor {
             Resident resident = TownyUniverse.getInstance().getResident(senderName);
             if (resident != null && resident.hasTown() && resident.getTown().hasNation()) {
                 Nation senderNation = resident.getTown().getNation();
-                if (senderName.equalsIgnoreCase(senderNation.getKing().getName())) {
+                if (nationManager.hasNationExecutiveAuthority(senderNation.getName(), senderName)) {
                     return true;
                 }
 

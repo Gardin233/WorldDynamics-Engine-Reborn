@@ -565,7 +565,8 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
                     || town.getMayor() != null && player.getUniqueId().equals(town.getMayor().getUUID()));
         var target = com.palmergames.bukkit.towny.TownyAPI.getInstance().getTown(name);
         var targetNation = target == null ? null : target.getNationOrNull();
-        return local || !direct && targetNation != null && targetNation.getName().equalsIgnoreCase(kingNation(player));
+        return local || !direct && targetNation != null
+                && plugin.getNationManager().hasNationExecutiveAuthority(targetNation.getName(), player.getName());
     }
 
     private boolean nationRole(Player player, String name, String role) {
@@ -575,7 +576,12 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
             case "king" -> name.equalsIgnoreCase(kingNation(player));
             case "government" -> player.getName().equalsIgnoreCase(nation.getGovernmentLeader());
             case "army" -> player.getName().equalsIgnoreCase(nation.getArmyCommander());
-            case "authority" -> nationRole(player, name, "king") || nationRole(player, name, "government") || nationRole(player, name, "army");
+            case "executive" -> plugin.getNationManager().hasNationExecutiveAuthority(name, player.getName());
+            case "leader_change" -> plugin.getNationManager()
+                    .hasNationLeaderChangeAuthority(name, player.getName());
+            case "regime_change" -> plugin.getNationManager().isNationLeader(name, player.getName());
+            case "authority" -> nationRole(player, name, "executive") || nationRole(player, name, "government")
+                    || nationRole(player, name, "army");
             default -> false;
         };
     }
@@ -727,9 +733,15 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
         if (nation == null) { player.sendMessage(text("management.no_nation")); return; }
         MenuView menu = menu(player, text("management.nation_title", name));
         Runnable refresh = () -> openNationManagement(player, name);
-        BooleanSupplier king = () -> plugin.govEnabled && nationRole(player, name, "king");
+        BooleanSupplier executive = () -> plugin.govEnabled && nationRole(player, name, "executive");
+        BooleanSupplier leaderChange = () -> plugin.govEnabled && nationRole(player, name, "leader_change");
+        BooleanSupplier regimeChange = () -> plugin.govEnabled && nationRole(player, name, "regime_change");
         BooleanSupplier government = () -> plugin.govEnabled && nationRole(player, name, "government");
         BooleanSupplier army = () -> plugin.armyEnabled && nationRole(player, name, "army");
+        BooleanSupplier marshal = () -> plugin.armyEnabled && plugin.getGovernmentPositionRegistry() != null
+                && plugin.getGovernmentPositionRegistry().hasCapability(name, player.getName(),
+                        com.thatguycy.worlddynamicsengine.api.government.GovernmentPositionRegistry
+                                .CAPABILITY_MARSHAL_TELEPORT);
         BooleanSupplier authority = () -> plugin.govEnabled && nationRole(player, name, "authority");
         var governmentDefinition = plugin.getNationGovernmentRegistry() == null ? null
                 : plugin.getNationGovernmentRegistry().getGovernment(nation.getGovernmentType());
@@ -745,21 +757,24 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
                 0, value -> openNationManagement(player, value), refresh));
         button(menu, 16, Material.GRASS_BLOCK, text("management.towns"), List.of(), () -> managementChoices(player,
                 text("management.towns"), nation.getTownNames(), 0, value -> openTownManagement(player, value), refresh));
-        if (king.getAsBoolean()) {
+        if (executive.getAsBoolean()) {
+            if (plugin.armyEnabled) managementPlayerAction(menu, 21, player, name, "appointarmycommander", "management.appoint_commander",
+                    nationResidents(name), () -> executive.getAsBoolean() && plugin.armyEnabled, refresh);
+            managementPlayerAction(menu, 22, player, name, "addgovmember", "management.add_government", nationResidents(name), executive, refresh);
+            managementPlayerAction(menu, 23, player, name, "kickgovmember", "management.remove_government", nation.getGovernmentMembers(), executive, refresh);
+        }
+        if (regimeChange.getAsBoolean()) {
             button(menu, 19, Material.COMMAND_BLOCK, text("management.setgov"), List.of(), () -> managementChoices(player,
                     text("management.setgov"), plugin.getValidGovernmentTypes(), 0,
-                    value -> managementSubmit(player, king, managementValue(value), refresh, "nation", name, "setgovtype", value), refresh));
-            if (leaderSelection != com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection.SCHEDULED_ELECTION
-                    && leaderSelection != com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection.LIFELONG) {
-                managementPlayerAction(menu, 20, player, name,
-                    "setgovleader", "management.setleader", nationResidents(name), king, refresh);
-            }
-            if (plugin.armyEnabled) managementPlayerAction(menu, 21, player, name, "appointarmycommander", "management.appoint_commander",
-                    nationResidents(name), () -> king.getAsBoolean() && plugin.armyEnabled, refresh);
+                    value -> managementSubmit(player, regimeChange, managementValue(value), refresh, "nation", name, "setgovtype", value), refresh));
+        }
+        if (leaderChange.getAsBoolean()
+                && leaderSelection != com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection.SCHEDULED_ELECTION
+                && leaderSelection != com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection.LIFELONG) {
+            managementPlayerAction(menu, 20, player, name,
+                    "setgovleader", "management.setleader", nationResidents(name), leaderChange, refresh);
         }
         if (government.getAsBoolean()) {
-            managementPlayerAction(menu, 22, player, name, "addgovmember", "management.add_government", nationResidents(name), government, refresh);
-            managementPlayerAction(menu, 23, player, name, "kickgovmember", "management.remove_government", nation.getGovernmentMembers(), government, refresh);
             if (leaderSelection == com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection.SCHEDULED_ELECTION) button(menu, 28, Material.CLOCK,
                     text("management.start_election"), List.of(), () -> managementSubmit(player, government,
                             text("management.start_election"), refresh, "nation", name, "startelection"));
@@ -767,11 +782,15 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
         if (army.getAsBoolean()) {
             managementPlayerAction(menu, 29, player, name, "enlistarmymember", "management.enlist", nationResidents(name), army, refresh);
             managementPlayerAction(menu, 30, player, name, "dischargearmymember", "management.discharge", nation.getArmyMembers(), army, refresh);
+        }
+        if (army.getAsBoolean() || marshal.getAsBoolean()) {
             managementPlayerAction(menu, 31, player, name, "tpconscript", "management.tpconscript",
                     nation.getTownNames().stream().map(plugin.getTownManager()::getTown).filter(Objects::nonNull)
-                            .flatMap(t -> t.getConscripts().keySet().stream()).sorted().toList(), army, refresh);
+                            .flatMap(t -> t.getConscripts().keySet().stream()).sorted().toList(),
+                    () -> army.getAsBoolean() || marshal.getAsBoolean(), refresh);
             button(menu, 32, Material.ENDER_PEARL, text("management.tpchair"), List.of(), () ->
-                    managementSubmit(player, army, text("management.tpchair"), refresh, "nation", name, "tpchaircommander"));
+                    managementSubmit(player, () -> army.getAsBoolean() || marshal.getAsBoolean(),
+                            text("management.tpchair"), refresh, "nation", name, "tpchaircommander"));
         }
         if (authority.getAsBoolean()) {
             managementPlayerAction(menu, 37, player, name, "adddiplomat", "management.add_diplomat", nationResidents(name), authority, refresh);
@@ -786,10 +805,10 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
                                 return true;
                             }), refresh), refresh));
         }
-        if (plugin.religionEnabled && (king.getAsBoolean() || government.getAsBoolean())) {
+        if (plugin.religionEnabled && (executive.getAsBoolean() || government.getAsBoolean())) {
             button(menu, 24, Material.ENCHANTED_BOOK, text("management.setfaith"), List.of(text("management.cost_hint")), () ->
                     managementChoices(player, text("management.setfaith"), faithChoices(), 0, value ->
-                            managementSubmit(player, () -> plugin.religionEnabled && (king.getAsBoolean() || government.getAsBoolean()),
+                            managementSubmit(player, () -> plugin.religionEnabled && (executive.getAsBoolean() || government.getAsBoolean()),
                                     managementValue(value), refresh, "ideology", "setnation", name, value), refresh));
         }
         if (!"DICTATORSHIP".equalsIgnoreCase(nation.getGovernmentType()) && memberOfNation(player, name)) {
@@ -994,7 +1013,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
     }
 
     private void organizationPeaceButtons(MenuView menu, Player player, WDEorg org) {
-        if (kingNation(player) == null) return;
+        if (treatyActor(player) == null) return;
         button(menu, 39, Material.WRITABLE_BOOK, text("peace.title"), List.of(), () -> openPeaceTreaty(player, org.getOrganizationName()));
         button(menu, 41, Material.CHEST, text("peace.inbox"), List.of(), () -> openPeaceInbox(player, org.getOrganizationName()));
     }

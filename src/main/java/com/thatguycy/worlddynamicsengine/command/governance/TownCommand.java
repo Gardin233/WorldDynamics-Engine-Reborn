@@ -394,7 +394,9 @@ public class TownCommand implements CommandExecutor {
                 if (playerTown.hasNation()) {
                     Nation nation = playerTown.getNation();
                     Town targetTown = TownyUniverse.getInstance().getTown(town.getTownName());
-                    return nation.isKing(resident) && targetTown != null && targetTown.getNationOrNull() == nation;
+                    return targetTown != null && targetTown.getNationOrNull() == nation
+                            && WorldDynamicsEngine.getInstance().getNationManager()
+                                    .hasNationExecutiveAuthority(nation.getName(), player.getName());
                 }
                 return false;
             }

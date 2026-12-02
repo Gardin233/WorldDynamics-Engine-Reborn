@@ -13,6 +13,10 @@ public interface GovernmentPositionRegistry {
     String CAPABILITY_TREASURY_WITHDRAW = "treasury_withdraw";
     String CAPABILITY_STATE_RELIGION = "state_religion";
     String CAPABILITY_CUSTOM_HISTORY = "custom_history";
+    /** 除更替国家领袖外的全部国家领袖权限；内置摄政职位使用此能力。 */
+    String CAPABILITY_ALL_EXCEPT_LEADER_CHANGE = "all_except_leader_change";
+    /** 更替国家领袖的专属能力；内置摄政职位不拥有此能力。 */
+    String CAPABILITY_LEADER_CHANGE = "leader_change";
 
     /**
      * 注册由扩展插件提供的职位。

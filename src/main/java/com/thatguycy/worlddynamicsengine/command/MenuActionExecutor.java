@@ -22,8 +22,8 @@ public final class MenuActionExecutor {
         if (town.getMayor() != null && player.getUniqueId().equals(town.getMayor().getUUID())
                 && wars().isTownInActiveWar(town.getName())) return "town:" + town.getName();
         var nation = town.getNationOrNull();
-        return nation != null && nation.getKing() != null
-                && player.getUniqueId().equals(nation.getKing().getUUID()) ? nation.getName() : null;
+        return nation != null && plugin.getNationManager()
+                .hasNationExecutiveAuthority(nation.getName(), player.getName()) ? nation.getName() : null;
     }
 
     public WarManager.PeaceTreatyProposalResult propose(Player player, String scope, String actor, String target,

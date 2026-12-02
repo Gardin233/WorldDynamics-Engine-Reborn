@@ -660,6 +660,48 @@ public class NationManager {
         }
     }
 
+    /**
+     * 判断玩家是否拥有国家领袖级的国家管理权限，但不包含更替国家领袖的权限。
+     *
+     * @param nationName 国家名称
+     * @param playerName 玩家名称
+     * @return 玩家为国家领袖或拥有全权摄政职位时返回 true
+     */
+    public boolean hasNationExecutiveAuthority(String nationName, String playerName) {
+        if (nationName == null || playerName == null) {
+            return false;
+        }
+        if (isNationLeader(nationName, playerName)) {
+            return true;
+        }
+        var positions = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin)
+                .getGovernmentPositionRegistry();
+        return positions != null && positions.hasCapability(nationName, playerName,
+                com.thatguycy.worlddynamicsengine.api.government.GovernmentPositionRegistry
+                        .CAPABILITY_ALL_EXCEPT_LEADER_CHANGE);
+    }
+
+    /**
+     * 判断玩家是否拥有国家领袖更替权限；摄政职位不授予此权限。
+     *
+     * @param nationName 国家名称
+     * @param playerName 玩家名称
+     * @return 当前国家领袖可更替领袖时返回 true
+     */
+    public boolean hasNationLeaderChangeAuthority(String nationName, String playerName) {
+        if (nationName == null || playerName == null) {
+            return false;
+        }
+        if (isNationLeader(nationName, playerName)) {
+            return true;
+        }
+        var positions = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin)
+                .getGovernmentPositionRegistry();
+        return positions != null && positions.hasCapability(nationName, playerName,
+                com.thatguycy.worlddynamicsengine.api.government.GovernmentPositionRegistry
+                        .CAPABILITY_LEADER_CHANGE);
+    }
+
     public String findTownLedByCandidate(WDEnation nation, String candidateName) {
         if (nation == null || candidateName == null || candidateName.isBlank()) {
             return null;
