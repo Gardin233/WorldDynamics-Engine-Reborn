@@ -13,7 +13,7 @@ import org.bukkit.scheduler.BukkitTask;
 
 /** Maintains the permanent shame mood modifier required by nonhumanization. */
 public final class NonhumanizationMoodManager implements Listener {
-    private static final String DOCTRINE_ID = "namespace:wder/nonhumanization";
+    private static final String DOCTRINE_ID = "gardin233:wder/nonhumanization";
     private static final String REQUIRED_ATTITUDE = DOCTRINE_ID + "/required";
     private static final String SOURCE_PREFIX = "nonhumanization_shame|";
     private static final String SOURCE = SOURCE_PREFIX + "permanent";

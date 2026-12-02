@@ -11,6 +11,7 @@ import com.thatguycy.worlddynamicsengine.api.event.RandomEventRegistry;
 import com.thatguycy.worlddynamicsengine.manager.economy.EconomyBridge;
 import com.thatguycy.worlddynamicsengine.model.WDEtown;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -28,6 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Location;
 import org.bukkit.Chunk;
 import org.bukkit.NamespacedKey;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -47,13 +49,30 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.event.world.PortalCreateEvent;
+import org.bukkit.inventory.MerchantRecipe;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 
 /** Schedules gameplay events and owns their active lifecycle. */
 public final class EventManager implements Listener, RandomEventRegistry {
-    private static final BigDecimal RAID_SUCCESS_LOSS_RATE = new BigDecimal("0.05");
+    private static final String RAID_SUCCESS_LOSS_PERCENT_PATH =
+            "generation.successful-raid-loss-percent";
+    private static final double DEFAULT_RAID_SUCCESS_LOSS_PERCENT = 1.0D;
     private static final String EVENT_ID_PATTERN = "[a-z0-9][a-z0-9_-]{0,63}";
+    private static final List<String> CONFIG_RESOURCES = List.of(
+            "config/events/generation.yml",
+            "config/events/raiding.yml",
+            "config/events/zombie-siege.yml",
+            "config/events/refugees.yml",
+            "config/events/nether-invasion.yml",
+            "config/events/caravan.yml",
+            "config/events/lightning-storm.yml",
+            "config/events/wandering-livestock.yml",
+            "config/events/maddened-animals.yml",
+            "config/events/phantom-migration.yml",
+            "config/events/random-text/children-request.yml",
+            "config/events/random-text/mislead-enemies.yml",
+            "config/events/random-text/weird-villager.yml");
 
     private final WorldDynamicsEngine plugin;
     private final Map<String, GameEvent> events = new ConcurrentHashMap<>();
@@ -76,12 +95,17 @@ public final class EventManager implements Listener, RandomEventRegistry {
         this.netherInvasionKey = new NamespacedKey(plugin, "nether_invasion_id");
         this.maddenedAnimalKey = new NamespacedKey(plugin, "maddened_animal_id");
         events.put("raiding", new RaidingEvent(plugin));
+        events.put("zombie_siege", new ZombieSiegeEvent(plugin));
+        events.put("caravan", new CaravanEvent(plugin));
+        events.put("lightning_storm", new LightningStormEvent(plugin));
         events.put("refugees", new RefugeesEvent(plugin));
         events.put("nether_invasion", new NetherInvasionEvent(plugin));
         events.put("wandering_livestock", new WanderingLivestockEvent(plugin));
         events.put("maddened_animals", new MaddenedAnimalsEvent(plugin));
         events.put("phantom_migration", new PhantomMigrationEvent(plugin));
+        events.put("children_request", new ChildrenRequestTextEvent(plugin));
         events.put("mislead_enemies", new MisleadEnemiesTextEvent(plugin));
+        events.put("weird_villager", new WeirdVillagerEvent(plugin));
         reload();
     }
 
@@ -113,6 +137,34 @@ public final class EventManager implements Listener, RandomEventRegistry {
 
     public FileConfiguration getConfig() {
         return config;
+    }
+
+    public List<MerchantRecipe> getCaravanCustomTrades() {
+        return CaravanTradePool.load(config.getConfigurationSection("caravan.custom-trades"));
+    }
+
+    public boolean saveCaravanCustomTrades(List<MerchantRecipe> recipes) {
+        if (recipes == null || recipes.size() > 1000) {
+            return false;
+        }
+        List<Map<String, Object>> entries;
+        try {
+            entries = CaravanTradePool.serialize(recipes);
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+
+        String path = "caravan.custom-trades.entries";
+        Object previous = config.get(path);
+        config.set(path, entries);
+        try {
+            saveEventSection("caravan", configValue("caravan"));
+            return true;
+        } catch (IOException exception) {
+            config.set(path, previous);
+            plugin.getLogger().warning("Could not save caravan custom trades: " + exception.getMessage());
+            return false;
+        }
     }
 
     public RandomTextTaskManager getRandomTextTaskManager() {
@@ -179,8 +231,11 @@ public final class EventManager implements Listener, RandomEventRegistry {
                         + "' because generation.strength-formula is invalid: " + exception.getMessage());
                 return ForceEventResult.INVALID_STRENGTH_FORMULA;
             }
-            strengthPoints = StrengthFormulaEvaluator.scalePointsForOnlinePopulation(
-                    strengthPoints, townPlayers.size(), population);
+            int unscaledStrengthPoints = strengthPoints;
+            int onlineScaledStrengthPoints = StrengthFormulaEvaluator.scalePointsForOnlinePopulation(
+                    unscaledStrengthPoints, townPlayers.size(), population);
+            strengthPoints = strengthPointsForEvent(
+                    event, unscaledStrengthPoints, onlineScaledStrengthPoints);
             double multiplier = event instanceof RandomTextEvent textEvent
                     ? textEvent.rollStrengthMultiplier(random) : event.strengthMultiplier();
             strengthPoints = StrengthFormulaEvaluator.applyMultiplier(strengthPoints, multiplier);
@@ -332,7 +387,10 @@ public final class EventManager implements Listener, RandomEventRegistry {
     }
 
     String message(String eventId, String key) {
-        return config.getString(eventId + ".messages." + key, "");
+        return config.getString(eventId + ".messages." + key, "")
+                .replace("%percent%", formatRaidSuccessLossPercent(
+                        config.getDouble(RAID_SUCCESS_LOSS_PERCENT_PATH,
+                                DEFAULT_RAID_SUCCESS_LOSS_PERCENT)));
     }
 
     void sendTownMessage(String townName, String text) {
@@ -379,18 +437,21 @@ public final class EventManager implements Listener, RandomEventRegistry {
                 UUID.randomUUID(), sourceContext.target(), sourceContext.town(),
                 sourceContext.townWealth(), sourceContext.onlinePopulation(),
                 sourceContext.population(), sourceContext.townPlayers(), sourceContext.strengthPoints());
-        EventOccurrence occurrence = event.execute(context);
+        EventOccurrence occurrence = event instanceof ZombieSiegeEvent zombieSiege
+                ? zombieSiege.executeForced(context)
+                : event.execute(context);
         if (occurrence == null) {
             return false;
         }
-        if (occurrence.isOngoing()) {
-            activeEvents.put(occurrence.eventId(), occurrence);
-            activeTownEvents.computeIfAbsent(occurrence.townName(), ignored -> new ArrayList<>()).add(occurrence);
-        }
+        trackOccurrence(occurrence);
         return true;
     }
 
     void chargeSuccessfulRaidLoss(UUID playerId, String worldName, String townName) {
+        chargeSuccessfulRaidLoss(playerId, worldName, townName, "raiding");
+    }
+
+    void chargeSuccessfulRaidLoss(UUID playerId, String worldName, String townName, String eventId) {
         EconomyBridge economy = plugin.getEconomyBridge();
         if (economy == null || !economy.supportsExactCurrency(economy.getDefaultCurrency())) {
             return;
@@ -398,28 +459,48 @@ public final class EventManager implements Listener, RandomEventRegistry {
         String currency = economy.getDefaultCurrency();
         Set<UUID> chargedPlayers = new HashSet<>();
         if (playerId != null) {
-            chargeRaidLoss(playerId, worldName, economy, currency);
+            chargeRaidLoss(playerId, worldName, economy, currency, eventId);
             chargedPlayers.add(playerId);
         }
         for (Player player : onlineTownPlayers(townName, null)) {
             if (chargedPlayers.add(player.getUniqueId())) {
-                chargeRaidLoss(player.getUniqueId(), player.getWorld().getName(), economy, currency);
+                chargeRaidLoss(player.getUniqueId(), player.getWorld().getName(), economy, currency, eventId);
             }
         }
     }
 
     private void chargeRaidLoss(UUID playerId, String worldName,
-                                EconomyBridge economy, String currency) {
+                                EconomyBridge economy, String currency, String eventId) {
         BigDecimal balance = economy.getBalance(playerId, worldName, currency).max(BigDecimal.ZERO);
-        BigDecimal loss = balance.multiply(RAID_SUCCESS_LOSS_RATE).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal loss = calculateRaidSuccessLoss(balance,
+                config.getDouble(RAID_SUCCESS_LOSS_PERCENT_PATH, DEFAULT_RAID_SUCCESS_LOSS_PERCENT));
         if (loss.signum() > 0 && economy.withdrawExact(
                 playerId, worldName, economy.charge(loss, currency)).success()) {
             Player player = plugin.getServer().getPlayer(playerId);
             if (player != null) {
-                player.sendMessage(message("money-lost")
+                player.sendMessage(message(eventId, "money-lost")
                         .replace("%amount%", economy.format(loss, currency)));
             }
         }
+    }
+
+    static BigDecimal calculateRaidSuccessLoss(BigDecimal balance, double configuredPercent) {
+        BigDecimal safeBalance = balance == null ? BigDecimal.ZERO : balance.max(BigDecimal.ZERO);
+        BigDecimal lossRate = normalizeRaidSuccessLossPercent(configuredPercent).movePointLeft(2);
+        return safeBalance.multiply(lossRate).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    static BigDecimal normalizeRaidSuccessLossPercent(double configuredPercent) {
+        if (!Double.isFinite(configuredPercent)) {
+            return BigDecimal.valueOf(DEFAULT_RAID_SUCCESS_LOSS_PERCENT);
+        }
+        return BigDecimal.valueOf(Math.max(0.0D, Math.min(100.0D, configuredPercent)));
+    }
+
+    private static String formatRaidSuccessLossPercent(double configuredPercent) {
+        return normalizeRaidSuccessLossPercent(configuredPercent)
+                .stripTrailingZeros()
+                .toPlainString();
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -461,8 +542,11 @@ public final class EventManager implements Listener, RandomEventRegistry {
         List<Player> remainingPlayers = onlineTownPlayers(town.getName(), player.getUniqueId());
         for (EventOccurrence activeEvent : townEvents) {
             activeEvent.updateTownPlayers(remainingPlayers);
-            if (remainingPlayers.isEmpty() && activeEvent.endsWhenTownEmpty()) {
-                finishEvent(activeEvent, activeEvent.wasSuccessful());
+            activeEvent.onPlayerQuit(player.getUniqueId());
+            boolean successful = activeEvent.wasSuccessful();
+            if ((activeEvent.finishesWhenSuccessful() && successful)
+                    || (remainingPlayers.isEmpty() && activeEvent.endsWhenTownEmpty())) {
+                finishEvent(activeEvent, successful);
             }
         }
     }
@@ -594,11 +678,12 @@ public final class EventManager implements Listener, RandomEventRegistry {
                 continue;
             }
 
-            int strengthPoints = 1;
+            int unscaledStrengthPoints = 1;
+            int onlineScaledStrengthPoints = 1;
             boolean hasStrengthEvent = eligibleEvents.stream().anyMatch(GameEvent::requiresStrengthPoints);
             if (hasStrengthEvent) {
                 try {
-                    strengthPoints = StrengthFormulaEvaluator.calculatePoints(
+                    unscaledStrengthPoints = StrengthFormulaEvaluator.calculatePoints(
                             formula, onlineTown.townWealth(), maximumPoints);
                     warnedInvalidFormula = null;
                 } catch (IllegalArgumentException exception) {
@@ -608,15 +693,17 @@ public final class EventManager implements Listener, RandomEventRegistry {
                         warnedInvalidFormula = formula;
                     }
                     eligibleEvents.removeIf(GameEvent::requiresStrengthPoints);
-                    strengthPoints = 1;
                 }
                 if (eligibleEvents.stream().anyMatch(GameEvent::requiresStrengthPoints)) {
-                    strengthPoints = StrengthFormulaEvaluator.scalePointsForOnlinePopulation(
-                            strengthPoints, onlineTown.onlinePlayers().size(), onlineTown.population());
-                    if (strengthPoints <= 0) {
-                        eligibleEvents.removeIf(GameEvent::requiresStrengthPoints);
-                        strengthPoints = 1;
-                    }
+                    onlineScaledStrengthPoints = StrengthFormulaEvaluator.scalePointsForOnlinePopulation(
+                            unscaledStrengthPoints,
+                            onlineTown.onlinePlayers().size(),
+                            onlineTown.population());
+                    int rawPointsForEligibility = unscaledStrengthPoints;
+                    int scaledPointsForEligibility = onlineScaledStrengthPoints;
+                    eligibleEvents.removeIf(event -> event.requiresStrengthPoints()
+                            && strengthPointsForEvent(event, rawPointsForEligibility,
+                            scaledPointsForEligibility) <= 0);
                 }
             }
             if (eligibleEvents.isEmpty()) {
@@ -630,25 +717,24 @@ public final class EventManager implements Listener, RandomEventRegistry {
             Player target = selected instanceof RandomTextEvent
                     ? onlineTown.mayor()
                     : onlineTown.onlinePlayers().get(random.nextInt(onlineTown.onlinePlayers().size()));
+            int selectedStrengthPoints = strengthPointsForEvent(
+                    selected, unscaledStrengthPoints, onlineScaledStrengthPoints);
             RandomEventContext context = new RandomEventContext(
                     UUID.randomUUID(), target, onlineTown.town(), onlineTown.townWealth(),
                     onlineTown.onlinePlayers().size(), onlineTown.population(),
-                    onlineTown.onlinePlayers(), strengthPoints);
+                    onlineTown.onlinePlayers(), selectedStrengthPoints);
             if (selected.requiresStrengthPoints()) {
                 double multiplier = selected instanceof RandomTextEvent textEvent
                         ? textEvent.rollStrengthMultiplier(random) : selected.strengthMultiplier();
                 context = context.withStrengthPoints(StrengthFormulaEvaluator.applyMultiplier(
-                        strengthPoints, multiplier));
+                        selectedStrengthPoints, multiplier));
             }
             if (!selected.isEligible(context)) {
                 continue;
             }
             EventOccurrence occurrence = selected.execute(context);
             if (occurrence != null) {
-                if (occurrence.isOngoing()) {
-                    activeEvents.put(occurrence.eventId(), occurrence);
-                    activeTownEvents.computeIfAbsent(townName, ignored -> new ArrayList<>()).add(occurrence);
-                }
+                trackOccurrence(occurrence);
             }
         }
     }
@@ -734,8 +820,26 @@ public final class EventManager implements Listener, RandomEventRegistry {
         return Double.isFinite(weight) ? Math.max(0.0D, weight) : 0.0D;
     }
 
+    private int strengthPointsForEvent(GameEvent event, int unscaledPoints, int onlineScaledPoints) {
+        boolean scaleByOnlinePopulation = !(event instanceof RandomTextEvent textEvent)
+                || textEvent.scalesStrengthForOnlinePopulation();
+        return StrengthFormulaEvaluator.pointsForEvent(
+                unscaledPoints, onlineScaledPoints, scaleByOnlinePopulation);
+    }
+
+    private void trackOccurrence(EventOccurrence occurrence) {
+        boolean ongoing = occurrence.isOngoing();
+        if (ongoing) {
+            activeEvents.put(occurrence.eventId(), occurrence);
+            activeTownEvents.computeIfAbsent(occurrence.townName(), ignored -> new ArrayList<>()).add(occurrence);
+        }
+        recordTownHistoryEvent(occurrence.townName(),
+                ongoing ? "TOWN_RANDOM_EVENT_STARTED" : "TOWN_RANDOM_EVENT_OCCURRED",
+                Map.of("event", occurrence.eventTypeId()));
+    }
+
     private void finishEvent(EventOccurrence occurrence, boolean successful) {
-        activeEvents.remove(occurrence.eventId(), occurrence);
+        boolean tracked = activeEvents.remove(occurrence.eventId(), occurrence);
         List<EventOccurrence> townEvents = activeTownEvents.get(occurrence.townName());
         if (townEvents != null) {
             townEvents.remove(occurrence);
@@ -743,7 +847,26 @@ public final class EventManager implements Listener, RandomEventRegistry {
                 activeTownEvents.remove(occurrence.townName());
             }
         }
-        occurrence.finish(successful);
+        try {
+            occurrence.finish(successful);
+        } finally {
+            if (tracked) {
+                recordTownHistoryEvent(occurrence.townName(), "TOWN_RANDOM_EVENT_FINISHED",
+                        Map.of("event", occurrence.eventTypeId(),
+                                "result", successful ? "SUCCESS" : "FAILED"));
+            }
+        }
+    }
+
+    private void recordTownHistoryEvent(String townName, String type, Map<String, Object> values) {
+        var history = plugin.getTownHistoryManager();
+        if (history == null) return;
+        try {
+            history.recordEvent(townName, type, values);
+        } catch (RuntimeException exception) {
+            plugin.getLogger().warning("Could not record random event '" + values.get("event")
+                    + "' in the town chronicle: " + exception.getMessage());
+        }
     }
 
     void finishEvent(UUID eventId, boolean successful) {
@@ -997,6 +1120,17 @@ public final class EventManager implements Listener, RandomEventRegistry {
         }
 
         @Override
+        public void onPlayerQuit(UUID playerId) {
+            if (delegate instanceof EventOccurrence occurrence) {
+                try {
+                    occurrence.onPlayerQuit(playerId);
+                } catch (RuntimeException exception) {
+                    logApiFailure(eventTypeId, "player-quit callback", exception);
+                }
+            }
+        }
+
+        @Override
         public void updateTownPlayers(List<Player> onlinePlayers) {
             try {
                 delegate.updateTownPlayers(onlinePlayers);
@@ -1051,27 +1185,141 @@ public final class EventManager implements Listener, RandomEventRegistry {
     }
 
     private void loadConfig() {
-        File file = new File(plugin.getDataFolder(), "events.yml");
-        if (!file.exists()) {
-            plugin.saveResource("events.yml", false);
+        config = new YamlConfiguration();
+        Set<String> loadedResources = new HashSet<>();
+        for (String resource : CONFIG_RESOURCES) {
+            File file = new File(plugin.getDataFolder(), resource);
+            if (!file.isFile()) {
+                plugin.saveResource(resource, false);
+            }
+            FileConfiguration fragment = YamlConfiguration.loadConfiguration(file);
+            boolean changed = repairEventDefaults(resource, fragment);
+            if (changed) {
+                try {
+                    fragment.save(file);
+                } catch (IOException exception) {
+                    plugin.getLogger().warning("Could not repair " + resource + ": " + exception.getMessage());
+                }
+            }
+            mergeConfig(config, fragment);
+            loadedResources.add(file.toPath().toAbsolutePath().normalize().toString());
         }
-        config = YamlConfiguration.loadConfiguration(file);
-        try (var reader = new InputStreamReader(
-                java.util.Objects.requireNonNull(plugin.getResource("events.yml")), StandardCharsets.UTF_8)) {
-            FileConfiguration defaults = YamlConfiguration.loadConfiguration(reader);
-            boolean changed = migrateLegacySettings();
+        File configFolder = new File(plugin.getDataFolder(), "config/events");
+        if (configFolder.isDirectory()) {
+            try (var paths = java.nio.file.Files.walk(configFolder.toPath())) {
+                paths.filter(java.nio.file.Files::isRegularFile)
+                        .filter(path -> path.toString().endsWith(".yml"))
+                        .sorted()
+                        .filter(path -> !loadedResources.contains(
+                                path.toAbsolutePath().normalize().toString()))
+                        .forEach(path -> mergeConfig(config,
+                                YamlConfiguration.loadConfiguration(path.toFile())));
+            } catch (IOException exception) {
+                plugin.getLogger().warning("Could not read config/events/: " + exception.getMessage());
+            }
+        }
+        if (migrateLegacySettings()) {
+            saveEventConfigFragments();
+        }
+    }
+
+    private boolean repairEventDefaults(String resource, FileConfiguration fragment) {
+        try (var input = plugin.getResource(resource)) {
+            if (input == null) return false;
+            FileConfiguration defaults = YamlConfiguration.loadConfiguration(
+                    new InputStreamReader(input, StandardCharsets.UTF_8));
+            boolean changed = false;
             for (String path : defaults.getKeys(true)) {
-                if (!defaults.isConfigurationSection(path) && !config.contains(path)) {
-                    config.set(path, defaults.get(path));
+                if (!defaults.isConfigurationSection(path) && !fragment.contains(path)) {
+                    fragment.set(path, defaults.get(path));
                     changed = true;
                 }
             }
-            if (changed) {
-                config.save(file);
-            }
+            return changed;
         } catch (Exception exception) {
-            plugin.getLogger().warning("Could not repair events.yml defaults: " + exception.getMessage());
+            plugin.getLogger().warning("Could not read defaults from " + resource + ": "
+                    + exception.getMessage());
+            return false;
         }
+    }
+
+    private void mergeConfig(FileConfiguration target, FileConfiguration source) {
+        for (String path : source.getKeys(true)) {
+            if (!source.isConfigurationSection(path)) {
+                target.set(path, source.get(path));
+            }
+        }
+    }
+
+    private void saveEventConfigFragments() {
+        try {
+            for (String event : config.getKeys(false)) {
+                if ("generation".equals(event) || "random-text-events".equals(event)
+                        || !event.matches(EVENT_ID_PATTERN)) {
+                    continue;
+                }
+                saveEventSection(event, configValue(event));
+            }
+            saveEventSection("generation", configValue("generation"));
+            var randomText = config.getConfigurationSection("random-text-events");
+            if (randomText != null) {
+                for (String event : randomText.getKeys(false)) {
+                    if (!event.matches(EVENT_ID_PATTERN)) continue;
+                    saveRandomTextEvent(event, configValue("random-text-events." + event));
+                }
+            }
+        } catch (IOException exception) {
+            plugin.getLogger().warning("Could not save migrated event config: " + exception.getMessage());
+        }
+    }
+
+    private void saveEventSection(String event, Object value) throws IOException {
+        if (!event.matches(EVENT_ID_PATTERN)) {
+            throw new IOException("Invalid event config ID: " + event);
+        }
+        File file = new File(plugin.getDataFolder(), "config/events/" + event + ".yml");
+        YamlConfiguration fragment = new YamlConfiguration();
+        fragment.set(event, value);
+        File parent = file.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            throw new IOException("Could not create " + parent.getAbsolutePath());
+        }
+        fragment.save(file);
+    }
+
+    private Object configValue(String path) {
+        return copyConfigValue(config.get(path));
+    }
+
+    private Object copyConfigValue(Object value) {
+        if (value instanceof ConfigurationSection section) {
+            Map<String, Object> result = new LinkedHashMap<>();
+            for (String key : section.getKeys(false)) {
+                result.put(key, copyConfigValue(section.get(key)));
+            }
+            return result;
+        }
+        if (value instanceof Map<?, ?> map) {
+            Map<String, Object> result = new LinkedHashMap<>();
+            map.forEach((key, nested) -> result.put(String.valueOf(key), copyConfigValue(nested)));
+            return result;
+        }
+        if (value instanceof List<?> list) {
+            return list.stream().map(this::copyConfigValue).toList();
+        }
+        return value;
+    }
+
+    private void saveRandomTextEvent(String event, Object value) throws IOException {
+        File file = new File(plugin.getDataFolder(),
+                "config/events/random-text/" + event + ".yml");
+        YamlConfiguration fragment = new YamlConfiguration();
+        fragment.set("random-text-events." + event, value);
+        File parent = file.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            throw new IOException("Could not create " + parent.getAbsolutePath());
+        }
+        fragment.save(file);
     }
 
     private boolean migrateLegacySettings() {

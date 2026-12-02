@@ -1,0 +1,6 @@
+id: "human_primacy"
+title: "人类至上"
+color: "&6"
+description: "人类是宇宙的道德中心。"
+exclusive_with:
+  - animal_personhood

@@ -7,7 +7,7 @@ import java.util.Locale;
 
 /** Evaluates registered doctrine choices without reading or changing culture/player state. */
 public final class DoctrineAttitudePolicy {
-    private static final String NONHUMANIZATION_DOCTRINE = "namespace:wder/nonhumanization";
+    private static final String NONHUMANIZATION_DOCTRINE = "gardin233:wder/nonhumanization";
     private static final String NONHUMANIZATION_MEME = "nonhuman_alienation";
     private static final String DOCTRINE_ID_PATTERN = "^[a-z0-9_.-]+:(?:wde|wder)/[a-z0-9_.-]+$";
     private static final String ATTITUDE_ID_PATTERN = "^[a-z0-9_.-]+:(?:wde|wder)/[a-z0-9_.-]+/[a-z0-9_.-]+$";

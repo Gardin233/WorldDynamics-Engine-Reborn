@@ -1,0 +1,46 @@
+id: "gardin233:wder/armor_wearing"
+title: "穿着护甲"
+color: "&7"
+lore: "对于身体遮蔽与护甲穿着的态度"
+icon: IRON_CHESTPLATE
+meme:
+  - nudist:
+      default:
+        - naked
+      cant_use:
+        - unrestricted
+        - pants_only
+        - fully_covered
+attitudes:
+  - unrestricted:
+      title: "无规则"
+      color: "&7"
+      moodWeight: 1
+      moodChange:
+        compliant: 0
+        violation: 0
+      lore: "穿不穿护甲都只是个人选择，无需上升为信条。"
+  - naked:
+      title: "全裸"
+      color: "&e"
+      moodWeight: 3
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "身体不该被护甲束缚，赤裸才是最自然的状态。"
+  - pants_only:
+      title: "仅裤子"
+      color: "&6"
+      moodWeight: 1
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "最低限度的遮蔽已经足够，其余护甲都显得多余。"
+  - fully_covered:
+      title: "完全遮蔽"
+      color: "&9"
+      moodWeight: 3
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "身体应被严密遮蔽，完整护甲象征体面与秩序。"

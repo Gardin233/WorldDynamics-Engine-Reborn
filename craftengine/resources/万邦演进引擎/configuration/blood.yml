@@ -38,3 +38,27 @@ items:
       food:
         nutrition: 2  # 0~20, 整数
         saturation: 2  # 0~10, 单精度浮点数
+
+# Add these CE items after vanilla entity drops; never replace the vanilla loot.
+vanilla_loot:
+  world_dynamics_engine:human_blood_drops:
+    type: entity_death
+    target:
+      - minecraft:villager
+      - minecraft:wandering_trader
+      - minecraft:pillager
+      - minecraft:vindicator
+      - minecraft:evoker
+      - minecraft:illusioner
+    overwrite: none
+    loot:
+      pools:
+        # Match drops.yml: three rolls, each selecting one item with equal weight.
+        - rolls: 3
+          entries:
+            - type: item
+              item: world_dynamics_engine:blood_meat
+              weight: 1
+            - type: item
+              item: world_dynamics_engine:blood
+              weight: 1

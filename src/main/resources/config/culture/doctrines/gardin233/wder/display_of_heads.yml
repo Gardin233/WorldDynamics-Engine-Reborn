@@ -1,0 +1,19 @@
+id: "gardin233:wder/display_of_heads"
+title: "枭示"
+color: "&5"
+lore: "对于公开枭首示众的态度"
+attitudes:
+  - disgust:
+      title: "反感"
+      color: "&e"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "以头颅示众过于残忍低劣，不应成为常态。"
+  - crave:
+      title: "渴望"
+      color: "&d"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "枭示能传递威慑与荣耀，值得主动追求。"

@@ -1,0 +1,47 @@
+id: "gardin233:wder/betrayal"
+title: "变节"
+color: "&8"
+lore: "对于背叛、倒戈与失节的态度"
+meme:
+  - loyalty:
+      default:
+        - hostile
+      cant_use:
+        - neutral
+        - disgust
+  - collectivist:
+      default:
+        - abhor
+      cant_use:
+        - neutral
+        - hostile
+        - disgust
+attitudes:
+  - neutral:
+      title: "无态度"
+      color: "&7"
+      moodChange:
+        compliant: 0
+        violation: 0
+      lore: "立场转换只是现实选择，并不天然带有道德污点。"
+  - hostile:
+      title: "敌视"
+      color: "&4"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "背叛者必须被视为永远的敌人。"
+  - abhor:
+      title: "厌恶"
+      color: "&4"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "变节令人深恶痛绝，几乎不可原谅。"
+  - disgust:
+      title: "反感"
+      color: "&e"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "虽不至于绝对敌对，但仍应受到明显贬斥。"

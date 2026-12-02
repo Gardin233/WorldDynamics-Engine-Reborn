@@ -53,10 +53,10 @@ public final class InnManager {
     }
 
     public void reload() {
-        File file = new File(plugin.getDataFolder(), "inn.yml");
+        File file = new File(plugin.getDataFolder(), "config/gameplay/inn.yml");
         boolean createdConfig = !file.exists();
         if (createdConfig) {
-            plugin.saveResource("inn.yml", false);
+            plugin.saveResource("config/gameplay/inn.yml", false);
         }
         config = YamlConfiguration.loadConfiguration(file);
         int priceMigrationVersion = config.getInt("priceMigrationVersion", 0);
@@ -85,7 +85,7 @@ public final class InnManager {
                 config.set("priceMigrationVersion", 1);
             }
         }
-        try (var stream = plugin.getResource("inn.yml")) {
+        try (var stream = plugin.getResource("config/gameplay/inn.yml")) {
             if (stream != null) {
                 var defaults = YamlConfiguration.loadConfiguration(
                         new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8));

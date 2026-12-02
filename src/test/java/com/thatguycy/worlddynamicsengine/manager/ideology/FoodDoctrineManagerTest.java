@@ -20,7 +20,7 @@ class FoodDoctrineManagerTest {
     void tierMoodChangeIsAllowedForCompliantFood() {
         FoodDoctrineManager.Assessment assessment = FoodDoctrineManager.evaluate(
                 FoodDoctrineManager.FoodCategory.MEAT,
-                Map.of("namespace:wder/meat_eating", "namespace:wder/meat_eating/anti_vegetarian_hate"));
+                Map.of("gardin233:wder/meat_eating", "gardin233:wder/meat_eating/anti_vegetarian_hate"));
 
         assertTrue(FoodDoctrineManager.shouldApplyTierMoodChange(assessment));
     }
@@ -29,7 +29,7 @@ class FoodDoctrineManagerTest {
     void tierMoodChangeIsSuppressedForFoodThatViolatesDietaryDoctrine() {
         FoodDoctrineManager.Assessment assessment = FoodDoctrineManager.evaluate(
                 FoodDoctrineManager.FoodCategory.MEAT,
-                Map.of("namespace:wder/meat_eating", "namespace:wder/meat_eating/abhor_meat"));
+                Map.of("gardin233:wder/meat_eating", "gardin233:wder/meat_eating/abhor_meat"));
 
         assertFalse(FoodDoctrineManager.shouldApplyTierMoodChange(assessment));
     }

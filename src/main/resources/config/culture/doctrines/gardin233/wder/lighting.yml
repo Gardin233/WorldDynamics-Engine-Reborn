@@ -1,0 +1,35 @@
+id: "gardin233:wder/lighting"
+title: "照明"
+color: "&e"
+lore: "对于光照环境的偏好"
+meme:
+  - darkness:
+      default:
+        - dim
+      cant_use:
+        - neutral
+        - crave
+attitudes:
+  - neutral:
+      title: "无态度"
+      color: "&7"
+      moodChange:
+        compliant: 0
+        violation: 0
+      lore: "亮与暗都只是环境条件，没有特殊偏好。"
+  - dim:
+      title: "微光"
+      color: "&6"
+      moodWeight: 1
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "只喜爱低于7的光照；夜晚忽略天空光，只按方块光计算。"
+  - crave:
+      title: "渴求"
+      color: "&d"
+      moodWeight: 1
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "必须身处大于7的光照中；夜晚忽略天空光，只按方块光计算。"

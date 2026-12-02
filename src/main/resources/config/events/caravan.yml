@@ -1,0 +1,26 @@
+caravan:
+  spawn:
+    center-attempts: 40
+    group-radius: 8
+    attempts-per-trader: 30
+    # Wandering traders normally leave after 40 minutes.
+    despawn-delay-ticks: 48000
+  # Each trader keeps vanilla offers and samples up to this many trades from entries.
+  custom-trades:
+    maximum-offers: 3
+    entries:
+      - result:
+          ==: org.bukkit.inventory.ItemStack
+          id: minecraft:emerald
+          count: 1
+          schema_version: 1
+        ingredients:
+          - ==: org.bukkit.inventory.ItemStack
+            id: minecraft:iron_ingot
+            count: 8
+            schema_version: 1
+        max-uses: 12
+  messages:
+    arrived: "§e一支由 %count% 名流浪商人组成的商队抵达了 %town% 的边境，欢迎前去交易！"
+
+# Real vanilla lightning repeatedly strikes selected claimed town plots.

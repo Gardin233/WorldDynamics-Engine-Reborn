@@ -11,7 +11,7 @@ class IndoorsDoctrineCalculatorTest {
     @Test
     void skyLightBelowTenIsIndoorForLoveAttitude() {
         assertTrue(IndoorsDoctrineCalculator.assess(0, "love"));
-        assertTrue(IndoorsDoctrineCalculator.assess(9, "namespace:wder/indoors/love"));
+        assertTrue(IndoorsDoctrineCalculator.assess(9, "gardin233:wder/indoors/love"));
     }
 
     @Test

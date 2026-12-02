@@ -138,7 +138,7 @@ public final class BackgroundStageStorage {
     private Backend configuredBackend(String value) {
         Backend backend = Backend.parse(value);
         if (backend == null) {
-            plugin.getLogger().warning("Invalid backgrounds.yml storage.type '" + value
+            plugin.getLogger().warning("Invalid config/background/definitions.yml storage.type '" + value
                     + "'; using sqlite.");
             return Backend.SQLITE;
         }

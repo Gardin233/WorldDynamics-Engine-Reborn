@@ -8,7 +8,7 @@ class MulticulturalismDoctrineCalculatorTest {
     @Test
     void prejudiceAttitudesAreViolatedOncePerDifferentFaithResident() {
         var assessment = MulticulturalismDoctrineCalculator.assess(
-                "namespace:wder/multiculturalism/strong_prejudice", 4);
+                "gardin233:wder/multiculturalism/strong_prejudice", 4);
 
         assertEquals(false, assessment.compliant());
         assertEquals(4, assessment.differentFaithResidents());

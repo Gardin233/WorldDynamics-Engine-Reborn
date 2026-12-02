@@ -1,7 +1,6 @@
 package com.thatguycy.worlddynamicsengine.manager.ideology;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
-import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -77,13 +76,7 @@ public final class AnimalKillingDoctrineManager {
         }
 
         var resident = plugin.getResidentManager().getResident(player.getUniqueId());
-        WDEreligion religion = resident == null
-                ? null : plugin.getReligionManager().getReligion(resident.getReligionName());
-        if (religion == null) {
-            return;
-        }
-
-        Map<String, String> attitudes = plugin.getReligionManager().getConfiguredDoctrineAttitudes(religion);
+        Map<String, String> attitudes = plugin.getReligionManager().getMoodDoctrineAttitudes(resident);
         String instantAction = "animalKilling";
         Assessment assessment = evaluate(isInnocentAnimal(animal), attitudes,
                 plugin.getReligionManager()::getDoctrineMoodWeight,

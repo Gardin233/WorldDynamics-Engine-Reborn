@@ -4,7 +4,7 @@ meta:
   titleEn: TynanArt Test · Official-data rebuild
   generatedAt: '2026-08-07T03:23:05Z'
   scheme: C
-  version: 0.3.0-test
+  version: 0.4.0-test
 carriers:
 - id: sculpture
   label:

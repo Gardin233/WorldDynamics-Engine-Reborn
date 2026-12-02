@@ -1,0 +1,41 @@
+id: "gardin233:wder/logging"
+title: "伐木"
+color: "&2"
+lore: "对于砍伐树木的态度"
+meme:
+  - nature_primacy:
+      default:
+        - taboo
+      cant_use:
+        - neutral
+        - fear
+        - disgust
+attitudes:
+  - neutral:
+      title: "无态度"
+      color: "&7"
+      moodChange:
+        compliant: 0
+        violation: 0
+      lore: "树木只是资源之一，取用与否无关信仰。"
+  - taboo:
+      title: "禁忌"
+      color: "&4"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "伤害树木就是触犯禁忌，不能轻易进行。"
+  - fear:
+      title: "畏惧"
+      color: "&6"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "砍树会带来不安和后果，应尽量避免。"
+  - disgust:
+      title: "反感"
+      color: "&e"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "虽然并非绝对禁止，但仍不赞同滥伐。"

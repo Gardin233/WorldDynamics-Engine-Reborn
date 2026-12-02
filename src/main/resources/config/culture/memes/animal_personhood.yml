@@ -1,0 +1,7 @@
+id: "animal_personhood"
+title: "动物平权"
+color: "&b"
+description: "动物应该拥有和人类一样的权利。"
+moodEffects:
+  collapse:
+    - wild_outburst

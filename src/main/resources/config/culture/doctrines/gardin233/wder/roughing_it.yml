@@ -1,0 +1,25 @@
+id: "gardin233:wder/roughing_it"
+title: "餐风露宿"
+color: "&8"
+lore: "对于露天生存与艰苦环境的态度"
+meme:
+  - tunneler:
+      default:
+        - neutral
+      cant_use:
+        - accept
+attitudes:
+  - neutral:
+      title: "无感"
+      color: "&7"
+      moodChange:
+        compliant: 0
+        violation: 0
+      lore: "露宿并无特殊意义，只是环境条件。"
+  - accept:
+      title: "接纳"
+      color: "&a"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "风餐露宿是生活的一部分，应坦然接受。"

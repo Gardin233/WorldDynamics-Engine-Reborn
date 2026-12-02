@@ -4,7 +4,6 @@ import com.thatguycy.worlddynamicsengine.manager.organization.WarManager;
 import com.palmergames.bukkit.towny.TownyUniverse;
 import com.palmergames.bukkit.towny.object.Town;
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
-import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
 import com.thatguycy.worlddynamicsengine.model.WDEtown;
 import java.util.ArrayList;
@@ -21,7 +20,7 @@ import org.bukkit.Bukkit;
 /** Maintains each town's war and prolonged-peace mood state. */
 public final class WarMoodDoctrineManager {
     private static final String DOCTRINE_ID = "namespace:wde/war";
-    private static final String RAIDING_DOCTRINE_ID = "namespace:wder/raiding";
+    private static final String RAIDING_DOCTRINE_ID = "gardin233:wder/raiding";
     private static final String CONFIG_PATH = "mood.doctrineActions.war.";
     private static final String RAIDING_CONFIG_PATH = "mood.doctrineActions.raiding.";
     private static final String MOOD_SOURCE_PREFIX = "doctrine|" + DOCTRINE_ID + "|";
@@ -207,21 +206,19 @@ public final class WarMoodDoctrineManager {
     private void refreshResidentMood(UUID residentUuid, boolean atWar, boolean longPeace,
             boolean economicTermsInWar, long lastEconomicWarAt, long now) {
         WDEresident resident = plugin.getResidentManager().getResident(residentUuid);
-        WDEreligion religion = resident == null
-                ? null : plugin.getReligionManager().getReligion(resident.getReligionName());
-        String warAttitude = religion == null ? null : religion.getDoctrineAttitude(DOCTRINE_ID);
+        String warAttitude = plugin.getReligionManager().getMoodDoctrineAttitude(resident, DOCTRINE_ID);
         Boolean warCompliant = null;
-        if (plugin.religionEnabled && isEnabled() && religion != null) {
+        if (plugin.religionEnabled && isEnabled() && resident != null) {
             warCompliant = atWar ? WarMoodDoctrineCalculator.assessWarEntry(warAttitude)
                     : longPeace ? WarMoodDoctrineCalculator.assessLongPeace(warAttitude) : null;
         }
 
         boolean longEconomicPeace = !atWar
                 && now - lastEconomicWarAt >= getRaidingPeaceThresholdMillis();
-        String raidingAttitude = religion == null
-                ? null : religion.getDoctrineAttitude(RAIDING_DOCTRINE_ID);
+        String raidingAttitude = plugin.getReligionManager()
+                .getMoodDoctrineAttitude(resident, RAIDING_DOCTRINE_ID);
         Boolean raidingCompliant = null;
-        if (plugin.religionEnabled && isRaidingEnabled() && religion != null) {
+        if (plugin.religionEnabled && isRaidingEnabled() && resident != null) {
             raidingCompliant = atWar
                     ? RaidingDoctrineCalculator.assessEconomicWar(raidingAttitude, economicTermsInWar)
                     : longEconomicPeace ? RaidingDoctrineCalculator.assessLongPeace(raidingAttitude) : null;

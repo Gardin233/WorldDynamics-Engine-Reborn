@@ -1,0 +1,22 @@
+zombie-siege:
+  minimum-town-wealth: 1200.0
+  maximum-zombies: 60
+  strength:
+    zombies-per-strength-point: 1.0
+    # Every tier interval raises the highest material a zombie can roll.
+    points-per-equipment-tier: 10
+  equipment:
+    weapon-chance: 0.65
+    armor-piece-chance: 0.35
+  folding:
+    strength-threshold: 20
+    maximum-folds: 2
+    damage-multiplier: 1.2
+  spawn:
+    center-attempts: 40
+    group-radius: 5
+    attempts-per-zombie: 20
+  messages:
+    arrived: "§c夜幕降临，城镇 %town% 附近出现了 %count% 只僵尸（强度点数：%points%）。"
+
+# Refugees arrive as a compact group in the wilderness near the town.

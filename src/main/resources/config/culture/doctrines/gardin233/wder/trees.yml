@@ -1,0 +1,25 @@
+id: "gardin233:wder/trees"
+title: "树"
+color: "&2"
+lore: "对于树木与林地本身的态度"
+meme:
+  - nature_primacy:
+      default:
+        - crave
+      cant_use:
+        - neutral
+attitudes:
+  - neutral:
+      title: "无态度"
+      color: "&7"
+      moodChange:
+        compliant: 0
+        violation: 0
+      lore: "树只是环境的一部分，没有特别倾向。"
+  - crave:
+      title: "渴望"
+      color: "&d"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "树木、林冠与绿意本身就是值得主动追求的存在。"

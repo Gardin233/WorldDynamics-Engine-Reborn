@@ -9,19 +9,19 @@ import org.junit.jupiter.api.Test;
 class RanchingDoctrineCalculatorTest {
     @Test
     void primaryAndNeutralAttitudesAcceptBreeding() {
-        assertTrue(RanchingDoctrineCalculator.assess("namespace:wder/ranching/primary"));
-        assertTrue(RanchingDoctrineCalculator.assess("namespace:wder/ranching/none"));
+        assertTrue(RanchingDoctrineCalculator.assess("gardin233:wder/ranching/primary"));
+        assertTrue(RanchingDoctrineCalculator.assess("gardin233:wder/ranching/none"));
         assertTrue(RanchingDoctrineCalculator.assess("neutral"));
     }
 
     @Test
     void opposingAttitudeTreatsBreedingAsViolation() {
-        assertFalse(RanchingDoctrineCalculator.assess("namespace:wder/ranching/oppose"));
+        assertFalse(RanchingDoctrineCalculator.assess("gardin233:wder/ranching/oppose"));
     }
 
     @Test
     void unknownAttitudesDoNotProduceMoodChanges() {
         assertNull(RanchingDoctrineCalculator.assess(null));
-        assertNull(RanchingDoctrineCalculator.assess("namespace:wder/ranching/custom"));
+        assertNull(RanchingDoctrineCalculator.assess("gardin233:wder/ranching/custom"));
     }
 }

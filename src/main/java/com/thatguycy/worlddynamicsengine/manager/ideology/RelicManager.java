@@ -24,8 +24,8 @@ public final class RelicManager {
     }
 
     public void reload() {
-        File file = new File(plugin.getDataFolder(), "relics.yml");
-        if (!file.exists()) plugin.saveResource("relics.yml", false);
+        File file = new File(plugin.getDataFolder(), "config/culture/relics.yml");
+        if (!file.exists()) plugin.saveResource("config/culture/relics.yml", false);
         YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
         boolean changed = false;
         for (var entry : List.of(

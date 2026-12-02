@@ -1,0 +1,73 @@
+id: "gardin233:wder/multiculturalism"
+title: "多元文化"
+color: "&b"
+lore: "对于外来文化与异质群体的态度"
+meme:
+  - original_sin:
+      default:
+        - strong_prejudice
+      cant_use:
+        - neutral
+        - mild_prejudice
+        - approve
+        - highly_approve
+        - noble
+  - supremacist:
+      default:
+        - strong_prejudice
+      cant_use:
+        - neutral
+        - mild_prejudice
+        - approve
+        - highly_approve
+        - noble
+attitudes:
+  - neutral:
+      title: "中立"
+      color: "&7"
+      moodChange:
+        compliant: 0
+        violation: 0
+      lore: "文化差异只是事实本身，不特别赞扬也不特别排斥。"
+  - strong_prejudice:
+      title: "强烈的偏见"
+      color: "&4"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "异文化被视为威胁，必须保持明确隔阂。"
+  - measured_prejudice:
+      title: "适当的偏见"
+      color: "&6"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "可以接触外来者，但必须始终保留戒备与优先级差异。"
+  - mild_prejudice:
+      title: "温和的偏见"
+      color: "&e"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "对外来文化不完全信任，但也不必彻底拒绝。"
+  - approve:
+      title: "认可"
+      color: "&a"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "不同文化能共处并互补，多样性值得接纳。"
+  - highly_approve:
+      title: "高度认可"
+      color: "&b"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "文化交融会让共同体更强大，应积极欢迎。"
+  - noble:
+      title: "高尚"
+      color: "&d"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "尊重多元并保护差异，本身就是一种高贵德性。"

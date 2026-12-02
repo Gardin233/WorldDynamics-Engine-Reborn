@@ -1,0 +1,25 @@
+id: "gardin233:wder/pain"
+title: "痛苦"
+color: "&5"
+lore: "对于痛苦与受难的态度"
+meme:
+  - pain_is_virtue:
+      default:
+        - ideal
+      cant_use:
+        - none
+attitudes:
+  - none:
+      title: "无"
+      color: "&7"
+      moodChange:
+        compliant: 0
+        violation: 0
+      lore: "痛苦只是处境之一，并不带有特殊价值。"
+  - ideal:
+      title: "理想"
+      color: "&d"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "痛苦能提炼人格与意义，因此值得追求。"

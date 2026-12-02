@@ -1,7 +1,6 @@
 package com.thatguycy.worlddynamicsengine.manager.ideology;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
-import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
 import java.util.HashMap;
 import java.util.Map;
@@ -21,7 +20,7 @@ import org.bukkit.event.player.PlayerStatisticIncrementEvent;
 
 /** Rewards a completed outdoor sleep for players whose roughing-it attitude accepts it. */
 public final class RoughingItDoctrineManager implements Listener {
-    private static final String DOCTRINE_ID = "namespace:wder/roughing_it";
+    private static final String DOCTRINE_ID = "gardin233:wder/roughing_it";
     private static final String CONFIG_PATH = "mood.doctrineActions.roughingIt.enabled";
     private static final long SLEEP_ATTEMPT_MAX_AGE_MILLIS = 30L * 60L * 1000L;
 
@@ -74,11 +73,9 @@ public final class RoughingItDoctrineManager implements Listener {
         }
 
         WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
-        WDEreligion religion = resident == null
-                ? null : plugin.getReligionManager().getReligion(resident.getReligionName());
-        if (religion == null || plugin.getReligionManager().getDoctrine(DOCTRINE_ID) == null) return;
+        if (resident == null || plugin.getReligionManager().getDoctrine(DOCTRINE_ID) == null) return;
 
-        String attitude = religion.getDoctrineAttitude(DOCTRINE_ID);
+        String attitude = plugin.getReligionManager().getMoodDoctrineAttitude(resident, DOCTRINE_ID);
         Boolean compliant = RoughingItDoctrineCalculator.assessOutdoorSleep(attitude, true);
         if (compliant != null) {
             plugin.getMoodManager().applyDoctrineOutcome(player, DOCTRINE_ID, attitude, compliant);

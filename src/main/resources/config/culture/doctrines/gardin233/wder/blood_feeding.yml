@@ -1,0 +1,71 @@
+id: "gardin233:wder/blood_feeding"
+title: "血食"
+color: "&c"
+lore: "对于饮用或食用血液的态度"
+icon: REDSTONE
+meme:
+  - bloodfeeder:
+      default:
+        - greedy
+      cant_use:
+        - disgust
+        - abhor
+        - fear
+        - accept
+attitudes:
+  - disgust:
+      title: "反感"
+      color: "&e"
+      moodWeight: 1
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "排斥食用血液。"
+  - abhor:
+      title: "厌恶"
+      color: "&4"
+      moodWeight: 3
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "饮血是不可接受的禁忌。"
+  - fear:
+      title: "畏惧"
+      color: "&6"
+      moodWeight: 2
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "血食令人不安，应当回避。"
+  - accept:
+      title: "认可"
+      color: "&a"
+      moodWeight: 1
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "血食是可以接受的进食方式。"
+  - enjoy:
+      title: "喜好"
+      color: "&b"
+      moodWeight: 2
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "血食带来满足。"
+  - crave:
+      title: "渴望"
+      color: "&d"
+      moodWeight: 3
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "渴望饮血或食用血液。"
+  - greedy:
+      title: "贪婪"
+      color: "&5"
+      moodWeight: 4
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "对血食有强烈而持续的需求。"

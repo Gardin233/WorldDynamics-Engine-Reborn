@@ -1,0 +1,67 @@
+random-text-events:
+  children-request:
+    task-expiry:
+      type: "rs"
+      duration: 3
+      unit: "days"
+    duration-seconds: 300
+    strength:
+      minimum-multiplier: 1.0
+      maximum-multiplier: 1.0
+    reward-selection: "single"
+    single-reward-type: "money"
+    rewards:
+      money:
+        currency: "default"
+        minimum: 0.0
+        maximum: 0.0
+      items:
+        filter-mode: "whitelist"
+        filter-materials: []
+    request:
+      food:
+        weight: 1.0
+        minimum: 8
+        maximum: 24
+        excluded-materials:
+          - ROTTEN_FLESH
+          - POISONOUS_POTATO
+          - SPIDER_EYE
+          - PUFFERFISH
+      mineral:
+        weight: 1.0
+        minimum: 4
+        maximum: 12
+        materials:
+          - COAL
+          - CHARCOAL
+          - RAW_COPPER
+          - RAW_IRON
+          - RAW_GOLD
+          - COPPER_INGOT
+          - IRON_INGOT
+          - GOLD_INGOT
+          - DIAMOND
+          - EMERALD
+          - LAPIS_LAZULI
+          - REDSTONE
+          - QUARTZ
+          - AMETHYST_SHARD
+          - NETHERITE_SCRAP
+          - NETHERITE_INGOT
+      currency:
+        weight: 1.0
+        currency: "default"
+        minimum: 25.0
+        maximum: 100.0
+    messages:
+      title: "§6孩子们的请求"
+      body: "§7%name% 和一群孩子来到了 %town%，他们遇到了一些困难。\n\n§f%story%\n\n§e他们请求你提供：%request%。接受后将从你的背包或钱包中交付。"
+      accept: "§a帮助他们"
+      defer: "§e稍后处理"
+      decline: "§c拒绝请求"
+      accepted: "§a你已交付 %request%，帮助他人的心情变化已按全镇文化结算。"
+      declined: "§c你拒绝了孩子们的请求：%request%。全镇心情变化已按各自文化结算。"
+      cannot-pay: "§c交付失败：你没有足够的 %request%，或对应货币不可用。"
+      expired: "§7孩子们的请求已过期。"
+

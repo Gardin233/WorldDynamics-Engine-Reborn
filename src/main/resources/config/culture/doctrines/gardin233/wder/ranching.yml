@@ -1,0 +1,39 @@
+id: "gardin233:wder/ranching"
+title: "畜牧"
+color: "&2"
+lore: "对于驯养与规模化饲养动物的态度"
+meme:
+  - animal_personhood:
+      default:
+        - oppose
+      cant_use:
+        - none
+        - primary
+  - nature_primacy:
+      default:
+        - oppose
+      cant_use:
+        - none
+        - primary
+attitudes:
+  - none:
+      title: "无"
+      color: "&7"
+      moodChange:
+        compliant: 0
+        violation: 0
+      lore: "不特别强调畜牧，它只是众多手段之一。"
+  - primary:
+      title: "主要"
+      color: "&d"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "畜牧应成为生产与生活的主要支柱。"
+  - oppose:
+      title: "反对"
+      color: "&c"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "主动繁殖与扩大畜群违背信条，应当避免。"

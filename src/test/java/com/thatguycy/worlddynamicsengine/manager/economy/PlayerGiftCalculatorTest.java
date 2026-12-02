@@ -19,7 +19,7 @@ class PlayerGiftCalculatorTest {
 
     @Test
     void acceptsOnlySupportedKindnessAttitudes() {
-        assertTrue(PlayerGiftCalculator.supportsKindness("namespace:wder/kindness/required"));
+        assertTrue(PlayerGiftCalculator.supportsKindness("gardin233:wder/kindness/required"));
         assertTrue(PlayerGiftCalculator.supportsKindness("important"));
         assertTrue(PlayerGiftCalculator.supportsKindness("joy"));
         assertFalse(PlayerGiftCalculator.supportsKindness("neutral"));

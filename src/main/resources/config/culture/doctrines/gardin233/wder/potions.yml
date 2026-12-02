@@ -1,0 +1,33 @@
+id: "gardin233:wder/potions"
+title: "药水"
+color: "&d"
+lore: "对于药水使用目的与频率的态度"
+attitudes:
+  - forbidden:
+      title: "禁止"
+      color: "&4"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "药水会破坏纯粹与秩序，应被严格禁用。"
+  - medical_only:
+      title: "仅医疗"
+      color: "&6"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "药水只应用于治疗与救命，不应用于其他用途。"
+  - medical_or_social:
+      title: "医疗或社交"
+      color: "&b"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "治疗与社交仪式中的药水都可接受，但不应滥用；饮用负面效果药水会额外获得醉生梦死。"
+  - required:
+      title: "必须"
+      color: "&d"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "药水是文明生活的重要组成部分，应被主动使用；饮用负面效果药水会额外获得醉生梦死。"

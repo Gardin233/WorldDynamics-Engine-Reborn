@@ -1,0 +1,10 @@
+phantom-migration:
+  minimum-phantoms: 3
+  maximum-phantoms: 40
+  minimum-height-above-ground: 10
+  spawn:
+    attempts-per-phantom: 20
+  messages:
+    arrived: "§5一大群幻翼把 %town% 当作歇脚点了！城镇上空出现了 %count% 只幻翼（强度：%points%）。"
+
+# Random text events are only considered while the town mayor is online.

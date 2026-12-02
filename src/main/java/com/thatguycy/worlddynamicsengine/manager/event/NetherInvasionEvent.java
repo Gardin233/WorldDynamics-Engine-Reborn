@@ -19,6 +19,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityPortalEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.world.PortalCreateEvent;
 import org.bukkit.persistence.PersistentDataType;
@@ -148,6 +149,7 @@ final class NetherInvasionEvent implements AttackGameEvent {
         private final int blockProtectionRadius;
         private final int durationMinutes;
         private final RaidSuccessTracker successTracker = new RaidSuccessTracker();
+        private final TrackedMobRegistry mobRegistry = new TrackedMobRegistry();
         private final String ownerWorld;
         private final Random random = new Random();
         private final RaidProgressBar progressBar;
@@ -178,7 +180,8 @@ final class NetherInvasionEvent implements AttackGameEvent {
             addParticipant(context.target());
             this.progressBar = new RaidProgressBar(
                     plugin, context.townName(), "下界入侵", durationMinutes,
-                    this::countActiveMobs, context.townPlayers());
+                    mobRegistry::livingCount, context.townPlayers(),
+                    this::portalStatus, () -> {});
         }
 
         @Override
@@ -282,6 +285,16 @@ final class NetherInvasionEvent implements AttackGameEvent {
         }
 
         @Override
+        public void onEntityDeath(EntityDeathEvent event) {
+            Entity entity = event.getEntity();
+            String taggedId = entity.getPersistentDataContainer().get(
+                    plugin.getEventManager().getNetherInvasionKey(), PersistentDataType.STRING);
+            if (eventId().toString().equals(taggedId)) {
+                mobRegistry.recordDeath(entity.getUniqueId());
+            }
+        }
+
+        @Override
         public void finish(boolean successful) {
             if (finished) {
                 return;
@@ -339,7 +352,8 @@ final class NetherInvasionEvent implements AttackGameEvent {
         }
 
         private boolean spawnMob(Player target) {
-            if (finished || (maximumActiveMobs > 0 && countActiveMobs() >= maximumActiveMobs)) {
+            if (finished || (maximumActiveMobs > 0
+                    && mobRegistry.livingCount() >= maximumActiveMobs)) {
                 return false;
             }
             EntityType type = NetherInvasionComposition.chooseMob(mobWeights, random);
@@ -358,6 +372,7 @@ final class NetherInvasionEvent implements AttackGameEvent {
                     plugin.getEventManager().getNetherInvasionKey(),
                     PersistentDataType.STRING, eventId().toString());
             mob.setTarget(target != null && target.isOnline() && !target.isDead() ? target : null);
+            mobRegistry.register(mob.getUniqueId());
             return true;
         }
 
@@ -403,18 +418,12 @@ final class NetherInvasionEvent implements AttackGameEvent {
             return null;
         }
 
-        private int countActiveMobs() {
-            int count = 0;
-            for (World world : plugin.getServer().getWorlds()) {
-                for (Entity entity : world.getEntities()) {
-                    String taggedId = entity.getPersistentDataContainer().get(
-                            plugin.getEventManager().getNetherInvasionKey(), PersistentDataType.STRING);
-                    if (eventId().toString().equals(taggedId) && entity.isValid() && !entity.isDead()) {
-                        count++;
-                    }
-                }
-            }
-            return count;
+        private String portalStatus(Player player) {
+            Location gate = portalSite.center();
+            Location viewer = player.getLocation();
+            return PortalLocationStatus.format(
+                    gate.getWorld().getName(), gate.getBlockX(), gate.getBlockY(), gate.getBlockZ(),
+                    viewer.getWorld().getName(), viewer.getX(), viewer.getY(), viewer.getZ());
         }
 
         private void updateMobTargets() {

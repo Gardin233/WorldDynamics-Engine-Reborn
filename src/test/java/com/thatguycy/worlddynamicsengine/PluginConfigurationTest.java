@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -29,13 +30,15 @@ class PluginConfigurationTest {
 
         files.ensureResources();
 
-        assertTrue(exported.contains("nation.yml"));
+        assertTrue(exported.contains("config/political/nation.yml"));
+        assertTrue(exported.contains("config/political/town.yml"));
         assertTrue(exported.contains("lang/en/messages.yml"));
-        assertTrue(exported.contains("background-stages.yml"));
+        assertTrue(exported.contains("config/background/stages.yml"));
         assertTrue(exported.contains("lang/zh_cn/message.yml"));
         assertTrue(exported.contains("lang/zh_cn/history.yml"));
-        assertFalse(exported.contains("town.yml"));
+        assertTrue(Files.exists(folder.resolve("town.yml")));
         assertEquals("rally:\n  enabled: false\n", Files.readString(folder.resolve("town.yml")));
+        assertFalse(Files.exists(folder.resolve("config/political/town.yml")));
     }
 
     @Test
@@ -160,7 +163,7 @@ class PluginConfigurationTest {
         Path legacy = Files.createDirectory(folder.resolve("WorldDynamicsEngine"));
         Files.writeString(legacy.resolve("messages_en.yml"), "message: legacy");
         Path current = folder.resolve("WorldDynamicsEngine-Reborn");
-        var configs = configuration(current);
+        var configs = configurationWithoutResources(current);
 
         configs.migrateLegacyDataFolderIfNeeded();
         configs.ensureResources();
@@ -177,17 +180,31 @@ class PluginConfigurationTest {
     void migratesLegacyConfigAndPreservesUnrelatedCustomSettingsOnReload() throws Exception {
         root.set("validGovernmentTypes", List.of("custom"));
         root.set("religionEnabled", false);
-        Files.writeString(folder.resolve("town.yml"), "rally:\n  cost: '42.00'\n");
-        Files.writeString(folder.resolve("ideology.yml"), """
+        writeConfig("config/political/town.yml", "rally:\n  cost: '42.00'\n");
+        writeConfig("config/culture/settings.yml", """
                 economy:
                   treasury:
                     defaultTitheType: WEALTH_PERCENTAGE
                     defaultTitheAmount: '15'
-                memes:
-                  registry:
-                    custom:
-                      moodEffects:
-                        inspiration: custom_effect
+                """);
+        writeConfig("config/culture/memes/custom.yml", """
+                id: custom
+                title: Custom
+                description: Custom meme
+                moodEffects:
+                  inspiration:
+                    - custom_effect
+                """);
+        writeConfig("config/culture/doctrines/namespace/wder/killing_innocent_animals.yml", """
+                id: "namespace:wder/killing_innocent_animals"
+                title: "Legacy custom doctrine"
+                attitudes:
+                  - neutral:
+                      title: "Legacy custom attitude"
+                """);
+        writeConfig("config/culture/doctrines/namespace/wde/killing_innocent_animals.yml", """
+                id: "namespace:wde/killing_innocent_animals"
+                lore: "Older legacy lore"
                 """);
         var configs = configuration(folder);
         configs.loadAndMigrate();
@@ -202,6 +219,25 @@ class PluginConfigurationTest {
         assertEquals("50.00", configs.getTownConfig().getString("wealth.plot-value"));
         assertEquals("1000.00", configs.getTownConfig().getString("wealth.population-value"));
         assertEquals(6000L, configs.getTownConfig().getLong("wealth.refresh-interval-ticks"));
+        assertTrue(configs.getIdeologyConfig().getBoolean("mood.defaultCulture.enabled"));
+        assertEquals("普世价值", configs.getIdeologyConfig().getString("mood.defaultCulture.name"));
+        var defaultAttitudes = configs.getIdeologyConfig()
+                .getConfigurationSection("mood.defaultCulture.doctrineAttitudes");
+        assertEquals(28, defaultAttitudes.getKeys(false).size());
+        assertEquals("abhor", defaultAttitudes.getString("cannibalism"));
+        assertEquals("", defaultAttitudes.getString("display_of_heads"));
+        assertEquals("Legacy custom doctrine", configs.getIdeologyConfig().getString(
+                "doctrines.registry.gardin233:wder/killing_innocent_animals.title"));
+        assertEquals("Older legacy lore", configs.getIdeologyConfig().getString(
+                "doctrines.registry.gardin233:wder/killing_innocent_animals.lore"));
+        assertFalse(configs.getIdeologyConfig().contains(
+                "doctrines.registry.namespace:wder/killing_innocent_animals"));
+        assertFalse(configs.getIdeologyConfig().contains(
+                "doctrines.registry.namespace:wde/killing_innocent_animals"));
+        assertTrue(Files.exists(folder.resolve(
+                "config/culture/doctrines/gardin233/wder/killing_innocent_animals.yml")));
+        assertTrue(Files.exists(folder.resolve(
+                "config/legacy/culture/doctrines/namespace/wde/killing_innocent_animals.yml")));
 
         configs.loadAndMigrate();
         assertEquals(List.of("custom_effect"), configs.getIdeologyConfig()
@@ -213,6 +249,31 @@ class PluginConfigurationTest {
     }
 
     @Test
+    void doesNotImportLegacyFlatModuleConfigs() throws Exception {
+        Files.writeString(folder.resolve("ideology.yml"), "religionEnabled: false\n");
+        Files.writeString(folder.resolve("town.yml"), "rally:\n  enabled: false\n");
+        Files.writeString(folder.resolve("events.yml"), """
+                generation:
+                  enabled: false
+                raiding:
+                  maximum-mobs-per-raid: 17
+                random-text-events:
+                  children-request:
+                    duration-seconds: 123
+                """);
+        configuration(folder);
+
+        assertTrue(Files.exists(folder.resolve("ideology.yml")));
+        assertTrue(Files.exists(folder.resolve("town.yml")));
+        assertTrue(Files.exists(folder.resolve("events.yml")));
+        assertEquals("religionEnabled: false\n", Files.readString(folder.resolve("ideology.yml")));
+        assertEquals("rally:\n  enabled: false\n", Files.readString(folder.resolve("town.yml")));
+        assertFalse(Files.exists(folder.resolve("config/culture/settings.yml")));
+        assertFalse(Files.exists(folder.resolve("config/political/town.yml")));
+        assertFalse(Files.exists(folder.resolve("config/legacy/events.yml")));
+    }
+
+    @Test
     void reducesKnownDefaultFeesAndPreservesCustomPrices() throws Exception {
         root.set("config-version", 5);
         root.set("economy.defaultCurrency", "USD");
@@ -220,15 +281,15 @@ class PluginConfigurationTest {
         root.set("economy.exchangeRates.CC", "0.01");
         root.set("economy.charges.diplomacyVisitNeutralNone.amount", "1000.00");
         root.set("economy.charges.diplomacyVisitFriendly.amount", "777.00");
-        Files.writeString(folder.resolve("town.yml"), """
+        writeConfig("config/political/town.yml", """
                 wealth:
                   population-value: "1000.00"
                   plot-value: "100.00"
                 rally:
                   cost: "100.00"
                 """);
-        Files.writeString(folder.resolve("nation.yml"), "rally:\n  cost: '250.00'\n");
-        Files.writeString(folder.resolve("organization.yml"), """
+        writeConfig("config/political/nation.yml", "rally:\n  cost: '250.00'\n");
+        writeConfig("config/political/organization.yml", """
                 economy:
                   charges:
                     orgFormation:
@@ -236,7 +297,7 @@ class PluginConfigurationTest {
                     orgMaintenance:
                       amount: "500.00"
                 """);
-        Files.writeString(folder.resolve("ideology.yml"), """
+        writeConfig("config/culture/settings.yml", """
                 rituals:
                   creationCost: "10000.00"
                 economy:
@@ -274,7 +335,7 @@ class PluginConfigurationTest {
 
     @Test
     void migratesFlatBackgroundPresetsToTheirStageFileWithoutOverwritingCustomFilter() throws Exception {
-        Files.writeString(folder.resolve("backgrounds.yml"), """
+        writeConfig("config/background/definitions.yml", """
                 enabled: true
                 forceSelectionOnFirstJoin: true
                 content-filter:
@@ -323,7 +384,7 @@ class PluginConfigurationTest {
 
     @Test
     void migratesTopLevelStagesIntoBackgroundStagesFileAndRemovesLegacyField() throws Exception {
-        Files.writeString(folder.resolve("backgrounds.yml"), """
+        writeConfig("config/background/definitions.yml", """
                 enabled: true
                 stages:
                   childhood:
@@ -349,7 +410,7 @@ class PluginConfigurationTest {
 
     @Test
     void migratesStageSectionAndPrefersItOverExistingStageFileValues() throws Exception {
-        Files.writeString(folder.resolve("backgrounds.yml"), """
+        writeConfig("config/background/definitions.yml", """
                 enabled: true
                 stages:
                   childhood:
@@ -361,7 +422,7 @@ class PluginConfigurationTest {
                         skillPoints:
                           "auraskills/mining": 5
                 """);
-        Files.writeString(folder.resolve("background-stages.yml"), """
+        writeConfig("config/background/stages.yml", """
                 childhood:
                   backgrounds:
                     farm_child:
@@ -386,7 +447,7 @@ class PluginConfigurationTest {
     @Test
     void defaultsBackgroundStageStorageToConfiguredGlobalMysqlBackend() throws Exception {
         root.set("storage.type", "mysql");
-        Files.writeString(folder.resolve("backgrounds.yml"), "enabled: true\n");
+        writeConfig("config/background/definitions.yml", "enabled: true\n");
         var configs = configuration(folder);
 
         configs.loadAndMigrate();
@@ -400,7 +461,7 @@ class PluginConfigurationTest {
     void hotReadsOnlyMoodExpectationsAndLeavesLastValuesOnInvalidYaml() throws Exception {
         var configs = configuration(folder);
         configs.loadAndMigrate();
-        var ideology = folder.resolve("ideology.yml");
+        var ideology = folder.resolve("config/culture/settings.yml");
         Files.writeString(ideology, "religionEnabled: false\nmood:\n  expectations:\n    roles:\n      townMayor: -25\n");
 
         assertTrue(configs.reloadMoodExpectationSettingsFromDisk());
@@ -415,7 +476,19 @@ class PluginConfigurationTest {
     }
 
     private PluginConfiguration configuration(Path dataFolder) {
-        return new PluginConfiguration(dataFolder::toFile, () -> root, () -> {}, (path, replace) -> {},
-                () -> Logger.getLogger("PluginConfigurationTest"));
+        var configuration = configurationWithoutResources(dataFolder);
+        configuration.ensureResources();
+        return configuration;
+    }
+
+    private PluginConfiguration configurationWithoutResources(Path dataFolder) {
+        return new PluginConfiguration(dataFolder::toFile, () -> root, () -> {},
+                (path, replace) -> {}, () -> Logger.getLogger("PluginConfigurationTest"));
+    }
+
+    private void writeConfig(String relativePath, String contents) throws IOException {
+        Path file = folder.resolve(relativePath);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, contents);
     }
 }

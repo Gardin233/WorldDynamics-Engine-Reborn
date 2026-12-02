@@ -1,0 +1,72 @@
+id: "gardin233:wder/slaughter_animals"
+title: "宰杀动物"
+color: "&6"
+lore: "对于主动宰杀动物的态度"
+meme:
+  - animal_personhood:
+      default:
+        - taboo
+      cant_use:
+        - neutral
+        - fear
+        - oppose
+        - support
+        - love
+  - nature_primacy:
+      default:
+        - taboo
+      cant_use:
+        - neutral
+        - fear
+        - oppose
+        - support
+        - love
+attitudes:
+  - neutral:
+      title: "无态度"
+      color: "&7"
+      moodWeight: 1
+      moodChange:
+        compliant: 0
+        violation: 0
+      lore: "这只是日常生存行为，没有特别道德倾向。"
+  - taboo:
+      title: "禁忌"
+      color: "&4"
+      moodWeight: 3
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "杀生本身就是禁忌，轻易动刀不可接受。"
+  - fear:
+      title: "恐惧"
+      color: "&6"
+      moodWeight: 2
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "屠宰令人本能不安，应尽可能回避。"
+  - oppose:
+      title: "反对"
+      color: "&e"
+      moodWeight: 1
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "不赞同主动宰杀，但并未上升到绝对禁令。"
+  - support:
+      title: "支持"
+      color: "&a"
+      moodWeight: 1
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "宰杀动物是正当资源获取方式，应被允许。"
+  - love:
+      title: "喜爱"
+      color: "&b"
+      moodWeight: 2
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "屠宰与分肉被当作令人满足的事务。"

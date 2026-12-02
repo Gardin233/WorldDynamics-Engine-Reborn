@@ -86,6 +86,12 @@ public final class TynanTextCompositionManager {
         return composerFor(language).generateEventQuest(eventId, language, slots, seed);
     }
 
+    /** Generates one localized weighted phrase from an event's {@code phrases} profile. */
+    public synchronized TynanGeneratedText generateRandomEventPhrase(
+            String language, String phraseId, Map<String, String> slots, long seed) {
+        return composerFor(language).generateEventPhrase(phraseId, language, slots, seed);
+    }
+
     public synchronized List<TaleOption> getTales(String language, String carrierId) {
         return composerFor(language).tales(language, carrierId);
     }
@@ -202,11 +208,25 @@ public final class TynanTextCompositionManager {
                 .map(this::loadConfiguration)
                 .toList();
         FileConfiguration wordPools = loadConfiguration(TynanTextDataLoader.wordPoolsPath(language));
-        FileConfiguration eventQuests = loadConfiguration(TynanTextDataLoader.eventQuestsPath(language));
+        String eventQuestPath = TynanTextDataLoader.eventQuestsPath(language);
+        FileConfiguration eventQuests = TynanTextDataLoader.mergeEventQuests(
+                loadConfiguration(eventQuestPath), loadBundledConfiguration(eventQuestPath));
         List<FileConfiguration> tales = TynanTextDataLoader.talePaths(plugin.getDataFolder(), language).stream()
                 .map(this::loadConfiguration)
                 .toList();
         return TynanTextDataLoader.merge(core, rulepacks, wordPools, eventQuests, calendar, tales);
+    }
+
+    private FileConfiguration loadBundledConfiguration(String resourcePath) {
+        try (InputStream resource = plugin.getResource(resourcePath)) {
+            if (resource == null) {
+                throw new IllegalStateException("Missing bundled Tynan data " + resourcePath);
+            }
+            return YamlConfiguration.loadConfiguration(
+                    new InputStreamReader(resource, StandardCharsets.UTF_8));
+        } catch (IOException exception) {
+            throw new IllegalStateException("Could not read bundled Tynan data " + resourcePath, exception);
+        }
     }
 
     private TynanTextComposer composerFor(String language) {

@@ -1,0 +1,34 @@
+id: "namespace:wde/war"
+title: "战争"
+color: "&6"
+lore: "对于国家之间战争的渴望"
+icon: IRON_SWORD
+meme:
+  - supremacist:
+      default:
+        - want
+      cant_use:
+        - neutral
+        - hate
+attitudes:
+  - neutral:
+      title: "中立"
+      color: "&7"
+      moodChange:
+        compliant: 0
+        violation: 0
+      lore: "战争作为政治上的最后手段，我们不会滥用也不会放弃"
+  - hate:
+      title: "厌恶"
+      color: "&4"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "除了毫无意义的牺牲，战争还能带来什么?"
+  - want:
+      title: "渴望"
+      color: "&c"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "只有鲜血才能实现生命的意义"

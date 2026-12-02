@@ -1,0 +1,53 @@
+id: "gardin233:wder/meat_eating"
+title: "肉食"
+color: "&c"
+lore: "对于食肉与素食倾向的态度"
+attitudes:
+  - disgust_meat:
+      title: "反感"
+      color: "&e"
+      moodWeight: 1
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "虽然并非绝对禁忌，但仍明显不喜欢肉食。"
+  - abhor_meat:
+      title: "厌恶"
+      color: "&4"
+      moodWeight: 3
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "食肉令人排斥，克制肉欲才算纯净。"
+  - fear_meat:
+      title: "畏惧"
+      color: "&6"
+      moodWeight: 2
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "肉食让人感到本能不安，应尽可能远离。"
+  - anti_vegetarian_disgust:
+      title: "反感素食"
+      color: "&e"
+      moodWeight: 1
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "排斥长期素食，认为它违背正常生活。"
+  - anti_vegetarian_hate:
+      title: "憎恶素食"
+      color: "&c"
+      moodWeight: 2
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "将素食视为严重偏差，难以容忍。"
+  - anti_vegetarian_abhor:
+      title: "厌恶素食"
+      color: "&4"
+      moodWeight: 3
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "素食被看作令人厌恶的禁欲倾向，应明确抵制。"

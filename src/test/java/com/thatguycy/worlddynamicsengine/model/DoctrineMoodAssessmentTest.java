@@ -13,8 +13,8 @@ class DoctrineMoodAssessmentTest {
     @Test
     void animalActionCountsEachApplicableCompliantAndViolatedDoctrine() {
         AnimalKillingDoctrineManager.Assessment assessment = AnimalKillingDoctrineManager.evaluate(true, Map.of(
-                "namespace:wder/slaughter_animals", "namespace:wder/slaughter_animals/love",
-                "namespace:wder/killing_innocent_animals", "namespace:wder/killing_innocent_animals/abhor"
+                "gardin233:wder/slaughter_animals", "gardin233:wder/slaughter_animals/love",
+                "gardin233:wder/killing_innocent_animals", "gardin233:wder/killing_innocent_animals/abhor"
         ));
 
         assertEquals(1, assessment.compliantCount());
@@ -26,27 +26,27 @@ class DoctrineMoodAssessmentTest {
     @Test
     void animalMoodWeightCanScaleWithDoctrineExtremity() {
         AnimalKillingDoctrineManager.Assessment assessment = AnimalKillingDoctrineManager.evaluate(true, Map.of(
-                "namespace:wder/slaughter_animals", "namespace:wder/slaughter_animals/love",
-                "namespace:wder/killing_innocent_animals", "namespace:wder/killing_innocent_animals/abhor"
+                "gardin233:wder/slaughter_animals", "gardin233:wder/slaughter_animals/love",
+                "gardin233:wder/killing_innocent_animals", "gardin233:wder/killing_innocent_animals/abhor"
         ), (doctrine, attitude) -> attitude.endsWith("/abhor") ? 3 : 2);
 
         assertEquals(2, assessment.compliantMoodWeight());
         assertEquals(3, assessment.violationMoodWeight());
         assertEquals(2, assessment.moodEntries().size());
-        assertTrue(assessment.moodEntries().contains(new DoctrineMoodEntry("namespace:wder/slaughter_animals",
-                "namespace:wder/slaughter_animals/love", true, 2)));
+        assertTrue(assessment.moodEntries().contains(new DoctrineMoodEntry("gardin233:wder/slaughter_animals",
+                "gardin233:wder/slaughter_animals/love", true, 2)));
         assertTrue(assessment.moodEntries().contains(new DoctrineMoodEntry(
-                "namespace:wder/killing_innocent_animals",
-                "namespace:wder/killing_innocent_animals/abhor", false, 3)));
+                "gardin233:wder/killing_innocent_animals",
+                "gardin233:wder/killing_innocent_animals/abhor", false, 3)));
         assertTrue(assessment.moodEntries().stream().anyMatch(entry -> entry.source().equals(
-                "doctrine|namespace:wder/slaughter_animals|namespace:wder/slaughter_animals/love|compliant")));
+                "doctrine|gardin233:wder/slaughter_animals|gardin233:wder/slaughter_animals/love|compliant")));
     }
 
     @Test
     void animalAttitudesCanUseSeparateCompliantAndViolationMoodChanges() {
         AnimalKillingDoctrineManager.Assessment assessment = AnimalKillingDoctrineManager.evaluate(true, Map.of(
-                "namespace:wder/slaughter_animals", "namespace:wder/slaughter_animals/love",
-                "namespace:wder/killing_innocent_animals", "namespace:wder/killing_innocent_animals/abhor"
+                "gardin233:wder/slaughter_animals", "gardin233:wder/slaughter_animals/love",
+                "gardin233:wder/killing_innocent_animals", "gardin233:wder/killing_innocent_animals/abhor"
         ), (doctrine, attitude) -> 2, (doctrine, attitude, compliant) -> compliant ? 3 : 5);
 
         assertEquals(6, assessment.compliantMoodChange());
@@ -58,8 +58,8 @@ class DoctrineMoodAssessmentTest {
         FoodDoctrineManager.Assessment assessment = FoodDoctrineManager.evaluate(
                 FoodDoctrineManager.FoodCategory.HUMAN_MEAT,
                 Map.of(
-                        "namespace:wder/meat_eating", "namespace:wder/meat_eating/abhor_meat",
-                        "namespace:wder/cannibalism", "namespace:wder/cannibalism/enjoy"
+                        "gardin233:wder/meat_eating", "gardin233:wder/meat_eating/abhor_meat",
+                        "gardin233:wder/cannibalism", "gardin233:wder/cannibalism/enjoy"
                 )
         );
 
@@ -68,7 +68,7 @@ class DoctrineMoodAssessmentTest {
         assertEquals(1, assessment.compliantMoodWeight());
         assertEquals(0, assessment.violationMoodWeight());
         assertEquals(1, assessment.moodEntries().size());
-        assertEquals("namespace:wder/cannibalism", assessment.moodEntries().getFirst().doctrineId());
+        assertEquals("gardin233:wder/cannibalism", assessment.moodEntries().getFirst().doctrineId());
     }
 
     @Test
@@ -76,8 +76,8 @@ class DoctrineMoodAssessmentTest {
         FoodDoctrineManager.Assessment assessment = FoodDoctrineManager.evaluate(
                 FoodDoctrineManager.FoodCategory.HUMAN_MEAT,
                 Map.of(
-                        "namespace:wder/meat_eating", "namespace:wder/meat_eating/anti_vegetarian_hate",
-                        "namespace:wder/cannibalism", "namespace:wder/cannibalism/abhor"
+                        "gardin233:wder/meat_eating", "gardin233:wder/meat_eating/anti_vegetarian_hate",
+                        "gardin233:wder/cannibalism", "gardin233:wder/cannibalism/abhor"
                 )
         );
 
@@ -86,14 +86,14 @@ class DoctrineMoodAssessmentTest {
         assertEquals(0, assessment.compliantMoodWeight());
         assertEquals(1, assessment.violationMoodWeight());
         assertEquals(1, assessment.moodEntries().size());
-        assertEquals("namespace:wder/cannibalism", assessment.moodEntries().getFirst().doctrineId());
+        assertEquals("gardin233:wder/cannibalism", assessment.moodEntries().getFirst().doctrineId());
     }
 
     @Test
     void meatEatingDoctrineStillAppliesToHumanMeatWithoutCannibalismDoctrine() {
         FoodDoctrineManager.Assessment assessment = FoodDoctrineManager.evaluate(
                 FoodDoctrineManager.FoodCategory.HUMAN_MEAT,
-                Map.of("namespace:wder/meat_eating", "namespace:wder/meat_eating/abhor_meat")
+                Map.of("gardin233:wder/meat_eating", "gardin233:wder/meat_eating/abhor_meat")
         );
 
         assertEquals(1, assessment.violationCount());
@@ -105,8 +105,8 @@ class DoctrineMoodAssessmentTest {
         FoodDoctrineManager.Assessment assessment = FoodDoctrineManager.evaluate(
                 FoodDoctrineManager.FoodCategory.HUMAN_MEAT,
                 Map.of(
-                        "namespace:wder/meat_eating", "namespace:wder/meat_eating/abhor_meat",
-                        "namespace:wder/cannibalism", "namespace:wder/cannibalism/enjoy"
+                        "gardin233:wder/meat_eating", "gardin233:wder/meat_eating/abhor_meat",
+                        "gardin233:wder/cannibalism", "gardin233:wder/cannibalism/enjoy"
                 ),
                 (doctrine, attitude) -> attitude.endsWith("/abhor_meat") ? 3 : 2
         );
@@ -120,8 +120,8 @@ class DoctrineMoodAssessmentTest {
         FoodDoctrineManager.Assessment assessment = FoodDoctrineManager.evaluate(
                 FoodDoctrineManager.FoodCategory.HUMAN_MEAT,
                 Map.of(
-                        "namespace:wder/meat_eating", "namespace:wder/meat_eating/abhor_meat",
-                        "namespace:wder/cannibalism", "namespace:wder/cannibalism/enjoy"
+                        "gardin233:wder/meat_eating", "gardin233:wder/meat_eating/abhor_meat",
+                        "gardin233:wder/cannibalism", "gardin233:wder/cannibalism/enjoy"
                 ),
                 (doctrine, attitude) -> attitude.endsWith("/enjoy") ? 2 : 3,
                 (doctrine, attitude, compliant) -> compliant ? 4 : 1
@@ -131,7 +131,7 @@ class DoctrineMoodAssessmentTest {
         assertEquals(0, assessment.violationMoodChange());
         assertEquals(1, assessment.moodEntries().size());
         assertTrue(assessment.moodEntries().stream().anyMatch(entry -> entry.source().equals(
-                "doctrine|namespace:wder/cannibalism|namespace:wder/cannibalism/enjoy|compliant")));
+                "doctrine|gardin233:wder/cannibalism|gardin233:wder/cannibalism/enjoy|compliant")));
     }
 
 

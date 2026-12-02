@@ -38,6 +38,17 @@ class StrengthFormulaEvaluatorTest {
     }
 
     @Test
+    void eventCanUseUnscaledStrengthWhenResidentsAreOffline() {
+        int unscaled = 20;
+        int onlineScaled = StrengthFormulaEvaluator.scalePointsForOnlinePopulation(unscaled, 1, 10);
+        int noResidentsOnline = StrengthFormulaEvaluator.scalePointsForOnlinePopulation(unscaled, 0, 10);
+
+        assertEquals(2, StrengthFormulaEvaluator.pointsForEvent(unscaled, onlineScaled, true));
+        assertEquals(20, StrengthFormulaEvaluator.pointsForEvent(unscaled, onlineScaled, false));
+        assertEquals(20, StrengthFormulaEvaluator.pointsForEvent(unscaled, noResidentsOnline, false));
+    }
+
+    @Test
     void appliesPositiveEventMultiplierAndRoundsUp() {
         assertEquals(3, StrengthFormulaEvaluator.applyMultiplier(2, 1.25D));
         assertEquals(2, StrengthFormulaEvaluator.applyMultiplier(2, 1.0D));

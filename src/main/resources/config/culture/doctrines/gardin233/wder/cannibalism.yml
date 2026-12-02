@@ -1,0 +1,70 @@
+id: "gardin233:wder/cannibalism"
+title: "食人"
+color: "&4"
+lore: "对于食用同类尸体的态度"
+meme:
+  - cannibal:
+      default:
+        - greedy
+      cant_use:
+        - disgust
+        - abhor
+        - fear
+        - accept
+attitudes:
+  - disgust:
+      title: "反感"
+      color: "&e"
+      moodWeight: 1
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "这种行为令人不适，即便不是绝对禁忌也不应鼓励。"
+  - abhor:
+      title: "厌恶"
+      color: "&4"
+      moodWeight: 3
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "食人是最污秽的禁忌，应被彻底排斥。"
+  - fear:
+      title: "畏惧"
+      color: "&6"
+      moodWeight: 2
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "食人的想法令人本能恐惧，最好远远避开。"
+  - accept:
+      title: "认可"
+      color: "&a"
+      moodWeight: 1
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "在特定处境下，食人可以被视为可接受的选择。"
+  - enjoy:
+      title: "喜好"
+      color: "&b"
+      moodWeight: 2
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "食用同类被当作某种独特而强烈的偏好。"
+  - crave:
+      title: "渴望"
+      color: "&d"
+      moodWeight: 3
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "对人肉有明显追求，它被看作特殊满足。"
+  - greedy:
+      title: "贪婪"
+      color: "&5"
+      moodWeight: 4
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "对血肉的占有欲永无止境，食人被视为应被放纵的欲望。"

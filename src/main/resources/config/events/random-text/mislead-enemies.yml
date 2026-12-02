@@ -1,0 +1,44 @@
+random-text-events:
+  mislead-enemies:
+    # 暂存任务会保留至接取、放弃或到期。
+    # type: "rs" 按 Minecraft 世界游戏刻计时；"real" 按服务器现实时间计时。
+    # unit 支持 "days" 和 "hours"；RS 一日为 24000 游戏刻，现实一日为 24 小时。
+    task-expiry:
+      type: "rs"
+      duration: 3
+      unit: "days"
+    # 初始弹窗按钮在此秒数后失效；任务仍可通过 /wde tasks 接取。
+    duration-seconds: 300
+    strength:
+      minimum-multiplier: 0.75
+      maximum-multiplier: 1.25
+    # Select a single reward or a three-choice reward task.
+    # "three-choice" always offers three generated choices; "random" rolls either task type.
+    reward-selection: "random"
+    # For single rewards, choose "money", "items", "mixed", or randomly choose among them.
+    single-reward-type: "random"
+    rewards:
+      money:
+        # Use "default" or a currency ID supported by the configured economy provider.
+        currency: "default"
+        minimum: 100.0
+        maximum: 500.0
+      items:
+        # Item filter mode: "blacklist" starts from all survival-obtainable vanilla items and
+        # removes filter-materials; "whitelist" restricts the pool to filter-materials only.
+        filter-mode: "blacklist"
+        # Material names or case-insensitive wildcards (e.g. *_SPAWN_EGG, NETHERITE_*).
+        filter-materials: []
+        # Extra vanilla materials always added to the pool, regardless of the filter mode.
+        additional-materials: []
+        # Custom CraftEngine item IDs are always treated as whitelist entries: they are added
+        # to the pool regardless of filter-mode and can never be filtered out.
+        craft-engine-items: []
+    messages:
+      title: "§6来自 %name% 的求助"
+      body: "§7%name% 来到 %town% 镇长面前，请求协助误导追兵。\n\n§f%story%\n\n§e接取后会立刻引来一次灾厄村民袭击（强度点数：%points%）。\n§a报酬：%reward_summary%"
+      accept: "§a接取"
+      defer: "§e稍后处理"
+      decline: "§c拒绝"
+      expired: "§7这项提议已过期。"
+

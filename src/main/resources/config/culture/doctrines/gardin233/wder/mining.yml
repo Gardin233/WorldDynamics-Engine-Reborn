@@ -1,0 +1,26 @@
+id: "gardin233:wder/mining"
+title: "采矿"
+color: "&8"
+lore: "对于深入地下采掘资源的态度"
+attitudes:
+  - disgust:
+      title: "反感"
+      color: "&e"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "采矿并不受欢迎，最好只在不得已时进行。"
+  - taboo:
+      title: "禁忌"
+      color: "&4"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "挖掘地下会惊扰不该触碰的东西，因此必须禁绝。"
+  - fear:
+      title: "畏惧"
+      color: "&6"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "矿洞深处令人恐惧，不应轻率涉足。"

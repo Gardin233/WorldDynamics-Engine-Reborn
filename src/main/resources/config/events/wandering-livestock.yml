@@ -1,0 +1,40 @@
+wandering-livestock:
+  minimum-count: 3
+  maximum-count: 5
+  animal-weights:
+    CAMEL: 0.5
+    CHICKEN: 1.0
+    COW: 2.0
+    DONKEY: 0.5
+    GOAT: 1.0
+    HORSE: 1.0
+    LLAMA: 0.5
+    MOOSHROOM: 0.5
+    MULE: 0.5
+    PANDA: 0.25
+    PIG: 2.0
+    RABBIT: 0.5
+    SHEEP: 2.0
+  animal-names:
+    CAMEL: 骆驼
+    CHICKEN: 鸡
+    COW: 牛
+    DONKEY: 驴
+    GOAT: 山羊
+    HORSE: 马
+    LLAMA: 羊驼
+    MOOSHROOM: 哞菇
+    MULE: 骡
+    PANDA: 熊猫
+    PIG: 猪
+    RABBIT: 兔子
+    SHEEP: 羊
+  spawn:
+    # Search adjacent unclaimed Towny plots along the town's claimed border.
+    center-attempts: 40
+    group-radius: 5
+    attempts-per-animal: 20
+  messages:
+    arrived: "§e一群流浪的%animal%来到了 %town% 附近（%count% 只）。"
+
+# These animals retain their vanilla models but actively pursue nearby players.

@@ -1,0 +1,41 @@
+id: "gardin233:wder/proselytizing"
+title: "传教"
+color: "&6"
+lore: "对于对外传播信条的积极程度"
+meme:
+  - proselytizer:
+      default:
+        - frequent
+      cant_use:
+        - neutral
+        - occasional
+        - sometimes
+attitudes:
+  - neutral:
+      title: "无感"
+      color: "&7"
+      moodChange:
+        compliant: 0
+        violation: 0
+      lore: "是否传教都无所谓，不是核心任务。"
+  - occasional:
+      title: "偶尔"
+      color: "&a"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "有机会时可以传播，但不必过度强求。"
+  - sometimes:
+      title: "有时"
+      color: "&b"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "在合适场合主动传教是可以接受的常规行为。"
+  - frequent:
+      title: "频繁"
+      color: "&d"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "持续而高频地扩张信仰，是应被鼓励的职责。"

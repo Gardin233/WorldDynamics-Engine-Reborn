@@ -63,8 +63,8 @@ public final class FoodDoctrineManager {
     }
 
     public void reload() {
-        File file = new File(plugin.getDataFolder(), "foods.yml");
-        if (!file.exists()) plugin.saveResource("foods.yml", false);
+        File file = new File(plugin.getDataFolder(), "config/culture/foods.yml");
+        if (!file.exists()) plugin.saveResource("config/culture/foods.yml", false);
         YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
         boolean changed = false;
         if (config.contains("effects")) {
@@ -137,7 +137,7 @@ public final class FoodDoctrineManager {
     }
 
     private boolean addMissingQualityDefaults(YamlConfiguration config) {
-        try (InputStream input = plugin.getResource("foods.yml")) {
+        try (InputStream input = plugin.getResource("config/culture/foods.yml")) {
             if (input == null) {
                 return false;
             }
@@ -206,27 +206,23 @@ public final class FoodDoctrineManager {
             return;
         }
         var resident = plugin.getResidentManager().getResident(player.getUniqueId());
-        WDEreligion religion = resident == null ? null
-                : plugin.getReligionManager().getReligion(resident.getReligionName());
         Assessment assessment = new Assessment(false, 0, 0, 0, 0, 0, List.of());
-        if (religion != null) {
-            Map<String, String> attitudes = plugin.getReligionManager().getConfiguredDoctrineAttitudes(religion);
-            String instantAction = category == FoodCategory.HUMAN_MEAT ? "humanMeat" : null;
-            assessment = evaluate(category, attitudes, plugin.getReligionManager()::getDoctrineMoodWeight,
-                    (doctrine, attitude, compliant) -> plugin.getReligionManager()
-                            .getDoctrineMoodChangePerWeight(doctrine, attitude, compliant, instantAction));
-            if (assessment.applicable()) {
-                for (DoctrineMoodEntry entry : assessment.moodEntries()) {
-                    plugin.getMoodManager().applyDoctrineMoodChanges(player,
-                            entry.compliant() ? entry.moodChange() : 0,
-                            entry.compliant() ? 0 : entry.moodChange(),
-                            entry.source());
-                }
+        Map<String, String> attitudes = plugin.getReligionManager().getMoodDoctrineAttitudes(resident);
+        String instantAction = category == FoodCategory.HUMAN_MEAT ? "humanMeat" : null;
+        assessment = evaluate(category, attitudes, plugin.getReligionManager()::getDoctrineMoodWeight,
+                (doctrine, attitude, compliant) -> plugin.getReligionManager()
+                        .getDoctrineMoodChangePerWeight(doctrine, attitude, compliant, instantAction));
+        if (assessment.applicable()) {
+            for (DoctrineMoodEntry entry : assessment.moodEntries()) {
+                plugin.getMoodManager().applyDoctrineMoodChanges(player,
+                        entry.compliant() ? entry.moodChange() : 0,
+                        entry.compliant() ? 0 : entry.moodChange(),
+                        entry.source());
             }
-            for (String doctrine : assessment.violations()) {
-                if (plugin.getPlayerMenuManager() != null) {
-                    plugin.getPlayerMenuManager().sendDoctrineViolation(player, doctrine);
-                }
+        }
+        for (String doctrine : assessment.violations()) {
+            if (plugin.getPlayerMenuManager() != null) {
+                plugin.getPlayerMenuManager().sendDoctrineViolation(player, doctrine);
             }
         }
         if (qualityEnabled && tier != null && qualityDurationMillis > 0

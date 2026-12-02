@@ -1,0 +1,12 @@
+id: "gardin233:wder/indoors"
+title: "室内"
+color: "&a"
+lore: "对于居住在室内空间的态度"
+attitudes:
+  - love:
+      title: "喜爱"
+      color: "&b"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "有墙、有顶和封闭空间带来真正的安全与安宁。"

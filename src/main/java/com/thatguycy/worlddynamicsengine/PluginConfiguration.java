@@ -426,14 +426,14 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
     }
 
     private void loadModuleConfigs() {
-        nationConfigFile = files.resolve("nation.yml");
-        townConfigFile = files.resolve("town.yml");
-        organizationConfigFile = files.resolve("organization.yml");
-        warConfigFile = files.resolve("war.yml");
-        ideologyConfigFile = files.resolve("ideology.yml");
-        backgroundConfigFile = files.resolve("backgrounds.yml");
-        backgroundStagesConfigFile = files.resolve("background-stages.yml");
-        dropsConfigFile = files.resolve("drops.yml");
+        nationConfigFile = files.resolve("config/political/nation.yml");
+        townConfigFile = files.resolve("config/political/town.yml");
+        organizationConfigFile = files.resolve("config/political/organization.yml");
+        warConfigFile = files.resolve("config/political/war.yml");
+        ideologyConfigFile = files.resolve("config/culture/settings.yml");
+        backgroundConfigFile = files.resolve("config/background/definitions.yml");
+        backgroundStagesConfigFile = files.resolve("config/background/stages.yml");
+        dropsConfigFile = files.resolve("config/gameplay/drops.yml");
         nationConfig = files.load(nationConfigFile);
         townConfig = files.load(townConfigFile);
         ensureRallyDefaults(nationConfig, nationConfigFile, "250.00", "62.50");
@@ -442,7 +442,7 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
         ensureTownWealthDefaults();
         organizationConfig = files.load(organizationConfigFile);
         warConfig = files.load(warConfigFile);
-        ideologyConfig = files.load(ideologyConfigFile);
+        ideologyConfig = files.loadCultureConfig(ideologyConfigFile);
         backgroundConfig = files.load(backgroundConfigFile);
         backgroundStagesConfig = files.load(backgroundStagesConfigFile);
         dropsConfig = files.load(dropsConfigFile);
@@ -453,7 +453,7 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
         files.save(townConfig, townConfigFile);
         files.save(organizationConfig, organizationConfigFile);
         files.save(warConfig, warConfigFile);
-        files.save(ideologyConfig, ideologyConfigFile);
+        files.saveCultureConfig(ideologyConfig, ideologyConfigFile);
         files.save(backgroundConfig, backgroundConfigFile);
         files.save(backgroundStagesConfig, backgroundStagesConfigFile);
         files.save(dropsConfig, dropsConfigFile);
@@ -592,7 +592,7 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
                 "economy.charges.religionForcedTownConversion.amount",
                 "economy.charges.religionForcedTownConversion.currency", "500.00", "2000.00", "20000.00");
         if (ideologyChanged) {
-            files.save(ideologyConfig, ideologyConfigFile);
+            files.saveCultureConfig(ideologyConfig, ideologyConfigFile);
         }
     }
 
@@ -838,7 +838,7 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
 
     private void ensureIdeologyDefaults() {
         var repair = new CultureConfigRepair(ideologyConfig, getConfig().getString("economy.defaultCurrency", "default"));
-        if (repair.apply()) files.save(ideologyConfig, ideologyConfigFile);
+        if (repair.apply()) files.saveCultureConfig(ideologyConfig, ideologyConfigFile);
     }
 
     private void ensureBackgroundDefaults() {
@@ -1153,7 +1153,7 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
         try {
             diskConfig = files.loadStrict(ideologyConfigFile);
         } catch (Exception exception) {
-            getLogger().warning("Could not hot-reload mood expectations from ideology.yml: "
+            getLogger().warning("Could not hot-reload mood expectations from config/culture/settings.yml: "
                     + exception.getMessage());
             return false;
         }
@@ -1190,7 +1190,7 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
             backgroundConfig.save(backgroundConfigFile);
             return true;
         } catch (Exception exception) {
-            getLogger().warning("Could not save backgrounds.yml: " + exception.getMessage());
+            getLogger().warning("Could not save config/background/definitions.yml: " + exception.getMessage());
             return false;
         }
     }
@@ -1203,7 +1203,7 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
             backgroundStagesConfig.save(backgroundStagesConfigFile);
             return true;
         } catch (Exception exception) {
-            getLogger().warning("Could not save background-stages.yml: " + exception.getMessage());
+            getLogger().warning("Could not save config/background/stages.yml: " + exception.getMessage());
             return false;
         }
     }

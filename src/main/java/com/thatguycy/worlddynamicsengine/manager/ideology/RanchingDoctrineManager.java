@@ -1,7 +1,6 @@
 package com.thatguycy.worlddynamicsengine.manager.ideology;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
-import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -10,7 +9,7 @@ import org.bukkit.event.entity.EntityBreedEvent;
 
 /** Applies the ranching doctrine when a player successfully breeds an animal. */
 public final class RanchingDoctrineManager implements Listener {
-    private static final String DOCTRINE_ID = "namespace:wder/ranching";
+    private static final String DOCTRINE_ID = "gardin233:wder/ranching";
     private static final String CONFIG_PATH = "mood.doctrineActions.ranching.enabled";
 
     private final WorldDynamicsEngine plugin;
@@ -36,11 +35,9 @@ public final class RanchingDoctrineManager implements Listener {
         if (config != null && !config.getBoolean(CONFIG_PATH, true)) return;
 
         var resident = plugin.getResidentManager().getResident(player.getUniqueId());
-        WDEreligion religion = resident == null
-                ? null : plugin.getReligionManager().getReligion(resident.getReligionName());
-        if (religion == null || plugin.getReligionManager().getDoctrine(DOCTRINE_ID) == null) return;
+        if (resident == null || plugin.getReligionManager().getDoctrine(DOCTRINE_ID) == null) return;
 
-        String attitude = religion.getDoctrineAttitude(DOCTRINE_ID);
+        String attitude = plugin.getReligionManager().getMoodDoctrineAttitude(resident, DOCTRINE_ID);
         Boolean compliant = RanchingDoctrineCalculator.assess(attitude);
         if (attitude == null || compliant == null) return;
 

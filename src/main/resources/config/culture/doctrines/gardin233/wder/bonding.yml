@@ -1,0 +1,19 @@
+id: "gardin233:wder/bonding"
+title: "牵绊"
+color: "&9"
+lore: "对于深层情感连结与羁绊的态度"
+attitudes:
+  - none:
+      title: "无"
+      color: "&7"
+      moodChange:
+        compliant: 0
+        violation: 0
+      lore: "是否建立羁绊都只是个人选择。"
+  - disgust:
+      title: "反感"
+      color: "&e"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "过深牵绊会削弱意志，应避免沉溺其中。"

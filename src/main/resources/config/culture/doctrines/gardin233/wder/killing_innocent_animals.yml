@@ -1,0 +1,51 @@
+id: "gardin233:wder/killing_innocent_animals"
+title: "杀戮无辜动物"
+color: "&e"
+lore: "对于伤害无害动物的态度"
+meme:
+  - human_primacy:
+      default:
+        - disgust
+      cant_use:
+        - abhor
+        - fear
+  - animal_personhood:
+      default:
+        - abhor
+      cant_use:
+        - neutral
+        - fear
+        - disgust
+attitudes:
+  - neutral:
+      title: "无态度"
+      color: "&7"
+      moodWeight: 1
+      moodChange:
+        compliant: 0
+        violation: 0
+      lore: "这不被视为特殊道德议题。"
+  - abhor:
+      title: "厌恶"
+      color: "&4"
+      moodWeight: 3
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "无辜动物不该被屠害，这种行为令人厌恶。"
+  - fear:
+      title: "畏惧"
+      color: "&6"
+      moodWeight: 2
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "这种伤害会引起本能恐惧，最好彻底避开。"
+  - disgust:
+      title: "反感"
+      color: "&e"
+      moodWeight: 1
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "并不认同这种行为，哪怕并非绝对禁令。"

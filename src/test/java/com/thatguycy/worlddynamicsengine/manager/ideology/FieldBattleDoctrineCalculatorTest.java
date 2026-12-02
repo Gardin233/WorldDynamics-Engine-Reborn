@@ -16,7 +16,7 @@ class FieldBattleDoctrineCalculatorTest {
     @Test
     void acceptsNamespacedAttitudeIds() {
         assertTrue(FieldBattleDoctrineCalculator.earnsWildernessBonus(
-                "namespace:wder/field_battle/enjoy", true));
+                "gardin233:wder/field_battle/enjoy", true));
     }
 
     @Test

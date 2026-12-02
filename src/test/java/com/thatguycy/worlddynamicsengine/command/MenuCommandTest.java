@@ -11,6 +11,8 @@ class MenuCommandTest {
     @Test
     void opensHomeByDefaultAndParsesTargetedWarPages() {
         assertEquals(new MenuCommand.Request(null, MenuPage.HOME, List.of()), parse("menu"));
+        assertEquals(new MenuCommand.Request(null, MenuPage.CARAVAN_TRADES, List.of()),
+                parse("menu", "caravan-trades"));
         assertEquals(new MenuCommand.Request(null, MenuPage.WAR, List.of("North")), parse("menu", "WAR", "North"));
         assertEquals(new MenuCommand.Request("Alice", MenuPage.WAR, List.of("North")), parse("menu", "Alice", "war", "North"));
     }

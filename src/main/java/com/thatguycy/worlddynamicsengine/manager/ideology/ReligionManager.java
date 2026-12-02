@@ -37,7 +37,7 @@ import org.bukkit.scheduler.BukkitRunnable;
 public class ReligionManager {
     private static final String STORAGE_CATEGORY = "religions";
     private static final long DAY_MILLIS = TimeUnit.DAYS.toMillis(1);
-    private static final String PROSELYTIZING_DOCTRINE = "namespace:wder/proselytizing";
+    private static final String PROSELYTIZING_DOCTRINE = "gardin233:wder/proselytizing";
     private static final Map<String, String> LEGACY_MEME_NAMES = createLegacyMemeNames();
 
     private final JavaPlugin plugin;
@@ -713,6 +713,34 @@ public class ReligionManager {
         return Collections.unmodifiableMap(configured);
     }
 
+    /** Returns culture attitudes for mood processing, or the neutral virtual profile when no culture exists. */
+    public Map<String, String> getMoodDoctrineAttitudes(WDEresident resident) {
+        if (resident == null) return Collections.emptyMap();
+        WDEreligion religion = getReligion(resident.getReligionName());
+        if (religion != null) return getConfiguredDoctrineAttitudes(religion);
+        FileConfiguration config = ((WorldDynamicsEngine) plugin).getIdeologyConfig();
+        return DefaultMoodCultureProfile.doctrineAttitudes(config, registeredDoctrines.values());
+    }
+
+    public boolean hasMoodCulture(WDEresident resident) {
+        return resident != null && (getReligion(resident.getReligionName()) != null
+                || DefaultMoodCultureProfile.isEnabled(
+                        ((WorldDynamicsEngine) plugin).getIdeologyConfig()));
+    }
+
+    /** Returns real culture memes; the doctrine-only default culture never supplies memes. */
+    public List<String> getMoodMemes(WDEresident resident) {
+        if (resident == null) return List.of();
+        WDEreligion religion = getReligion(resident.getReligionName());
+        if (religion != null) return getConfiguredMemes(religion.getMemes());
+        return List.of();
+    }
+
+    public String getMoodDoctrineAttitude(WDEresident resident, String doctrineId) {
+        if (doctrineId == null) return null;
+        return getMoodDoctrineAttitudes(resident).get(IdeologyDoctrineDefinition.normalizeId(doctrineId));
+    }
+
     /** Filters dormant saved meme selections without deleting their persisted IDs. */
     public List<String> getConfiguredMemes(Collection<String> memeIds) {
         if (memeIds == null || memeIds.isEmpty()) {
@@ -877,6 +905,23 @@ public class ReligionManager {
         return reconcileDoctrineAttitudes(religion);
     }
 
+    static boolean migrateDoctrineAttitudeNamespace(WDEreligion religion,
+                                                    String oldDoctrineId,
+                                                    String currentDoctrineId) {
+        if (religion == null || oldDoctrineId == null || currentDoctrineId == null) return false;
+        String oldAttitudeId = religion.getDoctrineAttitude(oldDoctrineId);
+        if (oldAttitudeId == null) return false;
+        if (religion.getDoctrineAttitude(currentDoctrineId) == null) {
+            String oldAttitudePrefix = oldDoctrineId + "/";
+            String migratedAttitudeId = oldAttitudeId.startsWith(oldAttitudePrefix)
+                    ? currentDoctrineId + oldAttitudeId.substring(oldDoctrineId.length())
+                    : currentDoctrineId + "/" + oldAttitudeId;
+            religion.setDoctrineAttitude(currentDoctrineId, migratedAttitudeId);
+        }
+        religion.removeDoctrineAttitude(oldDoctrineId);
+        return true;
+    }
+
     public boolean reconcileDoctrineAttitudes(WDEreligion religion) {
         if (religion == null) {
             return false;
@@ -885,25 +930,14 @@ public class ReligionManager {
         boolean changed = false;
         for (IdeologyDoctrineDefinition doctrine : registeredDoctrines.values()) {
             String doctrineId = doctrine.getId();
-            if (!doctrineId.startsWith("namespace:wder/")) {
-                continue;
-            }
+            String newNamespace = "gardin233:wder/";
+            if (!doctrineId.startsWith(newNamespace)) continue;
 
-            String legacyDoctrineId = "namespace:wde/" + doctrineId.substring("namespace:wder/".length());
-            String legacyAttitudeId = religion.getDoctrineAttitude(legacyDoctrineId);
-            if (legacyAttitudeId == null) {
-                continue;
+            String doctrinePath = doctrineId.substring(newNamespace.length());
+            for (String oldNamespace : List.of("namespace:wder/", "namespace:wde/")) {
+                String oldDoctrineId = oldNamespace + doctrinePath;
+                changed |= migrateDoctrineAttitudeNamespace(religion, oldDoctrineId, doctrineId);
             }
-
-            if (religion.getDoctrineAttitude(doctrineId) == null) {
-                String prefix = legacyDoctrineId + "/";
-                String migratedAttitudeId = legacyAttitudeId.startsWith(prefix)
-                        ? doctrineId + legacyAttitudeId.substring(legacyDoctrineId.length())
-                        : doctrineId + "/" + legacyAttitudeId;
-                religion.setDoctrineAttitude(doctrineId, migratedAttitudeId);
-            }
-            religion.removeDoctrineAttitude(legacyDoctrineId);
-            changed = true;
         }
 
         for (IdeologyDoctrineDefinition doctrine : registeredDoctrines.values()) {

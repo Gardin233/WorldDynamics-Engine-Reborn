@@ -12,7 +12,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class DoctrineAttitudePolicyTest {
-    private static final String ID = "namespace:wder/test";
+    private static final String ID = "gardin233:wder/test";
 
     @Test
     void normalizesLocalAndFullIdsWithoutChangingLegacyNamespace() {
@@ -31,7 +31,7 @@ class DoctrineAttitudePolicyTest {
         assertFalse(DoctrineAttitudePolicy.canUse(null, "neutral", null));
         assertFalse(DoctrineAttitudePolicy.canUse(doctrine, "missing", null));
         assertFalse(DoctrineAttitudePolicy.canUse(doctrine, null, List.of()));
-        assertFalse(DoctrineAttitudePolicy.canUse(doctrine, "namespace:wder/other/neutral", List.of()));
+        assertFalse(DoctrineAttitudePolicy.canUse(doctrine, "gardin233:wder/other/neutral", List.of()));
         assertTrue(DoctrineAttitudePolicy.canUse(doctrine, "neutral", null));
     }
 
@@ -49,7 +49,7 @@ class DoctrineAttitudePolicyTest {
 
     @Test
     void distinguishesDefinitionQueriesFromCulturesWithoutMemes() {
-        var doctrine = definition("namespace:wder/nonhumanization", List.of());
+        var doctrine = definition("gardin233:wder/nonhumanization", List.of());
         assertTrue(DoctrineAttitudePolicy.canUse(doctrine, "required", null));
         assertFalse(DoctrineAttitudePolicy.canUse(doctrine, "required", List.of()));
         assertFalse(DoctrineAttitudePolicy.canUse(doctrine, "required", List.of("individualist")));
@@ -59,7 +59,7 @@ class DoctrineAttitudePolicyTest {
 
     @Test
     void nonhumanizationMemeDoesNotBypassOrdinaryBlocks() {
-        String id = "namespace:wder/nonhumanization";
+        String id = "gardin233:wder/nonhumanization";
         var doctrine = definition(id, List.of(new IdeologyDoctrineMemeConstraint(
                 "nonhuman_alienation", List.of(), List.of(id + "/required"))));
         assertFalse(DoctrineAttitudePolicy.canUse(doctrine, "required", List.of("nonhuman_alienation")));

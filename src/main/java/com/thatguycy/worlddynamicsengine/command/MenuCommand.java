@@ -61,7 +61,9 @@ final class MenuCommand implements CommandExecutor {
         }
         if (viewer == null) {
             menus.sendPlayerOnly(sender);
-        } else if (!CommandPermissions.root(viewer, "menu")) {
+        } else if (!CommandPermissions.root(viewer, "menu")
+                && !(request.page() == MenuPage.CARAVAN_TRADES
+                && viewer.hasPermission("wde.admin.event"))) {
             sender.sendMessage(plugin.getLocaleMessage("command_no_permission"));
         } else {
             menus.openPage(viewer, request.page(), request.parameters());

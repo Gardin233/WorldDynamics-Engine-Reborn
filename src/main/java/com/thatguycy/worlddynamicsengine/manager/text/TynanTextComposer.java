@@ -110,6 +110,42 @@ final class TynanTextComposer {
                 String.join("\n\n", paragraphs), seed, lang, eventId, "event_quest", "quest", false);
     }
 
+    TynanGeneratedText generateEventPhrase(String phraseId, String language,
+                                            Map<String, String> slots, long seed) {
+        String lang = normalizeLanguage(language);
+        Map<String, Object> profile = map(map(data.get("eventQuests")).get(phraseId));
+        List<WeightedText> choices = new ArrayList<>();
+        for (Map<String, Object> choice : maps(profile.get("phrases"))) {
+            String text = localized(choice, lang,
+                    string(choice.get("en")).isBlank()
+                            ? string(choice.get("zh")) : string(choice.get("en")));
+            if (!text.isBlank()) {
+                choices.add(new WeightedText(text, decimal(choice.get("weight"), 1.0D)));
+            }
+        }
+        if (choices.isEmpty()) {
+            throw new IllegalArgumentException("Unknown Tynan event phrase: " + phraseId);
+        }
+
+        Map<String, String> context = new LinkedHashMap<>();
+        if (slots != null) {
+            slots.forEach((key, value) -> {
+                if (key != null && value != null) {
+                    context.put(key, value);
+                }
+            });
+        }
+        context.putIfAbsent("DATE", calendar.date(lang, seed));
+        Random random = new Random(seed);
+        String text = resolveTemplate(pick(choices, random), lang, context,
+                Map.of(), random, 0, new HashMap<>(), "");
+        text = finishSentence(normalizeSpaces(text, lang), lang);
+        if (text.isBlank()) {
+            throw new IllegalStateException("Tynan event phrase generated empty text: " + phraseId);
+        }
+        return new TynanGeneratedText(text, seed, lang, phraseId, "event_phrase", "phrase", false);
+    }
+
     List<TynanTextCompositionManager.TaleOption> tales(String language, String carrierId) {
         String lang = normalizeLanguage(language);
         List<TynanTextCompositionManager.TaleOption> result = new ArrayList<>();

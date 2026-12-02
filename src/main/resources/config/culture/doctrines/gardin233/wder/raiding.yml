@@ -1,0 +1,33 @@
+id: "gardin233:wder/raiding"
+title: "掠袭"
+color: "&c"
+lore: "对于掠夺式袭击的态度"
+meme:
+  - raider:
+      default:
+        - required
+      cant_use:
+        - neutral
+        - valued
+attitudes:
+  - neutral:
+      title: "无态度"
+      color: "&7"
+      moodChange:
+        compliant: 0
+        violation: 0
+      lore: "是否掠袭取决于现实局势，并非信条核心。"
+  - valued:
+      title: "重视"
+      color: "&b"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "掠袭是展示力量与获取财富的重要方式。"
+  - required:
+      title: "必要"
+      color: "&d"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "若想生存和扩张，掠袭几乎不可避免。"

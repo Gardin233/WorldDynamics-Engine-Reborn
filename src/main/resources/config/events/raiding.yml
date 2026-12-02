@@ -1,0 +1,38 @@
+raiding:
+  minimum-town-wealth: 1200.0
+  # If the raid is not resolved sooner, it succeeds after this many minutes.
+  duration-minutes: 60
+  strength:
+    # Point cost for spawning one mob of each type.
+    mob-costs:
+      PILLAGER: 1
+      VINDICATOR: 2
+      WITCH: 4
+      EVOKER: 8
+      ILLUSIONER: 8
+      RAVAGER: 10
+  maximum-mobs-per-raid: 40
+  folding:
+    # Each threshold's worth of strength permits one same-quality pair to merge.
+    strength-threshold: 20
+    maximum-folds: 2
+    # Applied once for each merge in the resulting mob's fold history.
+    damage-multiplier: 1.2
+  defense:
+    # Kills are rounded down, with at least one kill required.
+    success-kill-percentage: 75
+    # Each interval of elapsed raid time lowers the defense threshold by one percentage point.
+    success-kill-percentage-decay-interval-minutes: 10
+  spawn:
+    # Pick one safe center on the town border, then cluster raiders around it.
+    center-attempts: 40
+    group-radius: 5
+    attempts-per-mob: 20
+  messages:
+    started: "§c城镇 %town% 遭到劫掠！外围出现了 %count% 名灾厄村民（强度点数：%points%）。全体参战玩家都至少死亡过一次，或未死亡过的参战玩家退出后，劫掠成功；最多持续一小时，到时也按成功结算。"
+    ended: "§c劫掠成功结算，原目标及其他当前在线镇民各损失个人余额的 %percent%%。"
+    cancelled: "§7劫掠结束，劫掠者未能达成目标。"
+    defended: "§a城镇 %town% 已击退 %killed%/%count% 名劫掠者，防卫成功！"
+    money-lost: "§c劫掠成功，你损失了 %amount%（个人余额的 %percent%%）。"
+
+# A night-only siege that uses zombies with strength-scaled equipment.

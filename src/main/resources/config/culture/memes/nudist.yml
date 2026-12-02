@@ -1,0 +1,7 @@
+id: "nudist"
+title: "裸体主义"
+color: "&e"
+description: "护甲束缚、控制着我们，这让我们感到窒息。我们应当自由地一丝不挂。"
+moodEffects:
+  inspiration:
+    - action_incentive

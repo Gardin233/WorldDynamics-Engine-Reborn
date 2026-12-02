@@ -22,7 +22,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 
 /** Applies a count-based mood state from different personal ideologies in each Towny town. */
 public final class MulticulturalismDoctrineManager implements Listener {
-    private static final String DOCTRINE_ID = "namespace:wder/multiculturalism";
+    private static final String DOCTRINE_ID = "gardin233:wder/multiculturalism";
     private static final String PERSISTENT_PREFIX = "doctrine|" + DOCTRINE_ID + "|";
 
     private record FaithfulResident(UUID uuid, WDEreligion religion, String faithKey) {}

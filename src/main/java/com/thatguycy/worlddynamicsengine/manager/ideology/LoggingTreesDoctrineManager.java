@@ -1,7 +1,6 @@
 package com.thatguycy.worlddynamicsengine.manager.ideology;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
-import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
@@ -20,8 +19,8 @@ import org.bukkit.inventory.ItemStack;
 
 /** Applies temporary mood changes when configured trees are cut or planted. */
 public final class LoggingTreesDoctrineManager implements Listener {
-    private static final String LOGGING_DOCTRINE_ID = "namespace:wder/logging";
-    private static final String TREES_DOCTRINE_ID = "namespace:wder/trees";
+    private static final String LOGGING_DOCTRINE_ID = "gardin233:wder/logging";
+    private static final String TREES_DOCTRINE_ID = "gardin233:wder/trees";
     private static final String CONFIG_PATH = "mood.doctrineActions.";
 
     private final WorldDynamicsEngine plugin;
@@ -97,10 +96,8 @@ public final class LoggingTreesDoctrineManager implements Listener {
 
     private String getAttitude(Player player, String doctrineId) {
         var resident = plugin.getResidentManager().getResident(player.getUniqueId());
-        WDEreligion religion = resident == null
-                ? null : plugin.getReligionManager().getReligion(resident.getReligionName());
-        if (religion == null || plugin.getReligionManager().getDoctrine(doctrineId) == null) return null;
-        return religion.getDoctrineAttitude(doctrineId);
+        if (resident == null || plugin.getReligionManager().getDoctrine(doctrineId) == null) return null;
+        return plugin.getReligionManager().getMoodDoctrineAttitude(resident, doctrineId);
     }
 
     private void applyDoctrineOutcome(Player player, String doctrineId, String attitude, Boolean compliant) {

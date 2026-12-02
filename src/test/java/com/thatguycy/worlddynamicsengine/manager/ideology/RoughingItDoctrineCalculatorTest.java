@@ -9,7 +9,7 @@ class RoughingItDoctrineCalculatorTest {
     @Test
     void acceptingAttitudeCompliesWhenSleepingOutdoors() {
         assertTrue(RoughingItDoctrineCalculator.assessOutdoorSleep(
-                "namespace:wder/roughing_it/accept", true));
+                "gardin233:wder/roughing_it/accept", true));
     }
 
     @Test

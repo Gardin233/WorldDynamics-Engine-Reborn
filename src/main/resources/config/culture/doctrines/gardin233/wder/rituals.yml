@@ -1,0 +1,33 @@
+id: "gardin233:wder/rituals"
+title: "仪式"
+color: "&d"
+lore: "对于仪式与典礼行为的态度"
+meme:
+  - ritualist:
+      default:
+        - promote
+      cant_use:
+        - disgust
+        - abhor
+attitudes:
+  - disgust:
+      title: "反感"
+      color: "&e"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "繁复仪式令人厌烦，没有必要过度重视。"
+  - promote:
+      title: "推崇"
+      color: "&d"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "仪式能塑造秩序、神圣感与共同体认同。"
+  - abhor:
+      title: "厌恶"
+      color: "&4"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "仪式被视为虚饰与负担，应尽量摒弃。"

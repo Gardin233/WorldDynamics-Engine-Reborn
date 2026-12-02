@@ -50,18 +50,9 @@ final class ConfigurationFiles {
         }
 
         saveDefaultResource("config.yml");
-        saveDefaultResource("nation.yml");
-        saveDefaultResource("town.yml");
-        saveDefaultResource("organization.yml");
-        saveDefaultResource("war.yml");
-        saveDefaultResource("ideology.yml");
-        saveDefaultResource("backgrounds.yml");
-        saveDefaultResource("background-stages.yml");
-        saveDefaultResource("drops.yml");
-        saveDefaultResource("foods.yml");
-        saveDefaultResource("relics.yml");
-        saveDefaultResource("inn.yml");
-        saveDefaultResource("events.yml");
+        for (String resource : moduleConfigResources()) {
+            saveDefaultResource(resource);
+        }
         migrateLegacyHistoryTemplate();
         migrateLegacyMenuMessages();
         migrateLegacyLocales();
@@ -77,6 +68,176 @@ final class ConfigurationFiles {
         saveDefaultResource("lang/zh_cn/messages.yml");
         saveDefaultResource("lang/zh_cn/message.yml");
         saveDefaultResource("lang/zh_cn/history.yml");
+    }
+
+    private List<String> moduleConfigResources() {
+        List<String> resources = new ArrayList<>(List.of(
+                "config/political/nation.yml",
+                "config/political/town.yml",
+                "config/political/organization.yml",
+                "config/political/war.yml",
+                "config/culture/settings.yml",
+                "config/culture/foods.yml",
+                "config/culture/relics.yml",
+                "config/background/definitions.yml",
+                "config/background/stages.yml",
+                "config/gameplay/drops.yml",
+                "config/gameplay/inn.yml",
+                "config/events/generation.yml"));
+        for (String event : List.of("raiding", "zombie-siege", "refugees", "nether-invasion",
+                "caravan", "lightning-storm", "wandering-livestock", "maddened-animals",
+                "phantom-migration")) {
+            resources.add("config/events/" + event + ".yml");
+        }
+        for (String event : List.of("children-request", "mislead-enemies", "weird-villager")) {
+            resources.add("config/events/random-text/" + event + ".yml");
+        }
+
+        for (String meme : List.of("original_sin", "nature_primacy", "proselytizer", "loyalty",
+                "supremacist", "collectivist", "ritualist", "darkness", "tunneler", "cannibal",
+                "bloodfeeder", "pain_is_virtue", "nudist", "nonhuman_alienation", "raider",
+                "individualist", "animal_personhood", "human_primacy")) {
+            resources.add("config/culture/memes/" + meme + ".yml");
+        }
+        resources.add("config/culture/doctrines/namespace/wde/war.yml");
+        for (String doctrine : List.of("armor_wearing", "cannibalism", "blood_feeding",
+                "multiculturalism", "display_of_heads", "slaughter_animals", "betrayal",
+                "kindness", "potions", "killing_innocent_animals", "lighting", "field_battle",
+                "meat_eating", "mining", "raiding", "logging", "trees", "nonhumanization",
+                "rituals", "animal_resonance", "bonding", "comfort", "pain", "proselytizing",
+                "ranching", "roughing_it", "indoors")) {
+            resources.add("config/culture/doctrines/gardin233/wder/" + doctrine + ".yml");
+        }
+        return resources;
+    }
+
+    FileConfiguration loadCultureConfig(File settingsFile) {
+        FileConfiguration aggregate = load(settingsFile);
+        loadRegistryDirectory(aggregate, "memes", resolve("config/culture/memes"));
+        loadRegistryDirectory(aggregate, "doctrines", resolve("config/culture/doctrines"));
+        return aggregate;
+    }
+
+    private void loadRegistryDirectory(FileConfiguration aggregate, String type, File directory) {
+        if (!directory.isDirectory()) return;
+        try (var paths = Files.walk(directory.toPath())) {
+            paths.filter(Files::isRegularFile)
+                    .filter(path -> path.toString().endsWith(".yml"))
+                    .sorted()
+                    .forEach(path -> {
+                        FileConfiguration entry = load(path.toFile());
+                        String id = entry.getString("id");
+                        if (id == null || id.isBlank()) {
+                            String relative = directory.toPath().relativize(path).toString()
+                                    .replace(File.separatorChar, '/').replaceAll("\\.yml$", "");
+                            String[] parts = relative.split("/");
+                            id = parts.length > 2
+                                    ? parts[0] + ":" + String.join("/", java.util.Arrays.copyOfRange(parts, 1, parts.length))
+                                    : relative;
+                        }
+                        Map<String, Object> values = new LinkedHashMap<>(
+                                (Map<String, Object>) copyYamlValue(entry.getValues(false)));
+                        values.remove("id");
+                        setConfigurationValues(aggregate, type + ".registry." + id, values);
+                    });
+        } catch (IOException exception) {
+            logger.get().warning("Could not read " + type + " config folder: " + exception.getMessage());
+        }
+    }
+
+    private void setConfigurationValues(FileConfiguration configuration, String path,
+                                         Map<String, Object> values) {
+        values.forEach((key, value) -> {
+            if (value instanceof Map<?, ?> nested) {
+                Map<String, Object> nestedValues = new LinkedHashMap<>();
+                nested.forEach((nestedKey, nestedValue) ->
+                        nestedValues.put(String.valueOf(nestedKey), copyYamlValue(nestedValue)));
+                setConfigurationValues(configuration, path + "." + key, nestedValues);
+            } else {
+                configuration.set(path + "." + key, value);
+            }
+        });
+    }
+
+    void saveCultureConfig(FileConfiguration aggregate, File settingsFile) {
+        if (aggregate == null || settingsFile == null) return;
+        FileConfiguration settings = new YamlConfiguration();
+        for (String key : aggregate.getKeys(false)) {
+            if (!"memes".equals(key) && !"doctrines".equals(key)) {
+                settings.set(key, copyYamlValue(aggregate.get(key)));
+            }
+        }
+        save(settings, settingsFile);
+        saveRegistryDirectory(aggregate, "memes");
+        saveRegistryDirectory(aggregate, "doctrines");
+        archiveMigratedDoctrineAliases(aggregate);
+    }
+
+    private void archiveMigratedDoctrineAliases(FileConfiguration aggregate) {
+        File directory = resolve("config/culture/doctrines");
+        if (!directory.isDirectory()) return;
+        try (var paths = Files.walk(directory.toPath())) {
+            for (var path : paths.filter(Files::isRegularFile)
+                    .filter(file -> file.toString().endsWith(".yml")).toList()) {
+                FileConfiguration entry = load(path.toFile());
+                String id = entry.getString("id", "");
+                String oldPrefix = id.startsWith("namespace:wder/") ? "namespace:wder/"
+                        : id.startsWith("namespace:wde/") ? "namespace:wde/" : null;
+                if (oldPrefix == null) continue;
+                String newId = "gardin233:wder/" + id.substring(oldPrefix.length());
+                if (aggregate.contains("doctrines.registry." + id)
+                        || !aggregate.contains("doctrines.registry." + newId)) {
+                    continue;
+                }
+
+                var relative = directory.toPath().relativize(path);
+                File archive = resolve("config/legacy/culture/doctrines/"
+                        + relative.toString());
+                Files.createDirectories(archive.toPath().getParent());
+                if (archive.exists()) {
+                    archive = resolve("config/legacy/culture/doctrines/"
+                            + System.currentTimeMillis() + "-" + path.getFileName());
+                }
+                Files.move(path, archive.toPath());
+            }
+        } catch (IOException exception) {
+            logger.get().warning("Could not archive migrated doctrine definitions: "
+                    + exception.getMessage());
+        }
+    }
+
+    private void saveRegistryDirectory(FileConfiguration aggregate, String type) {
+        ConfigurationSection registry = aggregate.getConfigurationSection(type + ".registry");
+        if (registry == null) return;
+        for (String id : registry.getKeys(false)) {
+            ConfigurationSection entry = registry.getConfigurationSection(id);
+            if (entry == null) continue;
+            Map<String, Object> values = new LinkedHashMap<>(
+                    (Map<String, Object>) copyYamlValue(entry.getValues(false)));
+            File existingFile = resolve(registryFilePath("config/culture/" + type, id));
+            if (existingFile.isFile()) {
+                FileConfiguration existing = load(existingFile);
+                Map<String, Object> existingValues = new LinkedHashMap<>(
+                        (Map<String, Object>) copyYamlValue(existing.getValues(false)));
+                existingValues.remove("id");
+                if (values.equals(existingValues)) continue;
+            }
+            FileConfiguration output = new YamlConfiguration();
+            output.set("id", id);
+            values.forEach(output::set);
+            save(output, existingFile);
+        }
+    }
+
+    private static String registryFilePath(String directory, String id) {
+        String[] namespace = id.split(":", 2);
+        if (namespace.length == 2 && namespace[1].matches("[a-z0-9_.-]+/[a-z0-9_.-]+")) {
+            return directory + "/" + namespace[0] + "/"
+                    + namespace[1].replace('/', File.separatorChar) + ".yml";
+        }
+        if (id.matches("[a-z0-9_.-]+")) return directory + "/" + id + ".yml";
+        return directory + "/" + java.net.URLEncoder.encode(id,
+                java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20") + ".yml";
     }
 
     private void exportTynanLanguageDefaults(String language) {
@@ -611,6 +772,10 @@ final class ConfigurationFiles {
         }
 
         try {
+            File parent = file.getParentFile();
+            if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                throw new IOException("Could not create " + parent.getAbsolutePath());
+            }
             configuration.save(file);
         } catch (Exception e) {
             logger.get().warning("Failed to save configuration " + file.getName() + ": " + e.getMessage());

@@ -51,13 +51,15 @@ public final class PlayerDropManager {
             int amount = Math.max(1, Math.min(MAX_AMOUNT_PER_ENTRY, getInt(rawEntry, "amount", 1)));
             double chance = Math.max(0D, Math.min(1D, getDouble(rawEntry, "dropChance", 1D)));
             if ((!type.equals("vanilla") && !type.equals("craftengine")) || itemId.isBlank()) {
-                plugin.getLogger().warning("Ignored invalid player drop pool entry #" + index + " in drops.yml.");
+                plugin.getLogger().warning("Ignored invalid player drop pool entry #" + index
+                        + " in config/gameplay/drops.yml.");
                 continue;
             }
             if ("vanilla".equals(type)) {
                 Material material = Material.matchMaterial(itemId);
                 if (material == null || !material.isItem()) {
-                    plugin.getLogger().warning("Ignored invalid vanilla item in drops.yml pool entry #" + index + ": " + itemId);
+                    plugin.getLogger().warning("Ignored invalid vanilla item in config/gameplay/drops.yml pool entry #"
+                            + index + ": " + itemId);
                     continue;
                 }
             } else {

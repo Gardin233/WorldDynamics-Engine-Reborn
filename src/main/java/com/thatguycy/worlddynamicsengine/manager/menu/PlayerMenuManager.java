@@ -55,13 +55,14 @@ import org.bukkit.Sound;
  * 构建玩家管理菜单并维护分页、输入和确认状态；菜单操作仍通过业务规则检查资格。
  */
 public class PlayerMenuManager implements Listener, MenuPageContext {
-    private static final String ARMOR_DOCTRINE_ID = "namespace:wder/armor_wearing";
+    private static final String ARMOR_DOCTRINE_ID = "gardin233:wder/armor_wearing";
     private final WorldDynamicsEngine plugin;
     private final BackgroundManager backgrounds;
     private final ReligionManager religions;
     private final ReligionCommand religionCommand;
     private final MenuActionExecutor actions;
     private final BackgroundMenu backgroundMenu;
+    private final CaravanTradeMenu caravanTradeMenu;
     private final Map<UUID, Long> nameInputs = new ConcurrentHashMap<>();
     private final Map<UUID, ManagementInput> managementInputs = new ConcurrentHashMap<>();
     private final Map<UUID, Map<String, Long>> violationNotices = new HashMap<>();
@@ -78,6 +79,8 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
                 plugin.getIdeologyChurchManager(), plugin.getIdeologyRitualManager());
         actions = new MenuActionExecutor(plugin);
         backgroundMenu = new BackgroundMenu(this);
+        caravanTradeMenu = new CaravanTradeMenu(plugin);
+        plugin.getServer().getPluginManager().registerEvents(caravanTradeMenu, plugin);
         reload();
     }
 
@@ -112,6 +115,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
             }
         }
         resetting = false;
+        caravanTradeMenu.closeViews();
     }
 
     @Override
@@ -241,11 +245,21 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
 
     /** Opens a fresh page; transient drafts and confirmations are still created by their owning page. */
     public void openPage(Player player, MenuPage page, List<String> args) {
-        if (!page.accepts(args.size()) || !player.hasPermission("wde.player")) return;
+        boolean hasPageAccess = player.hasPermission("wde.player")
+                || page == MenuPage.CARAVAN_TRADES && player.hasPermission("wde.admin.event");
+        if (!page.accepts(args.size()) || !hasPageAccess) return;
         String first = args.isEmpty() ? null : args.getFirst();
         String second = args.size() < 2 ? null : args.get(1);
         switch (page) {
             case HOME -> openHome(player);
+            case CARAVAN_TRADES -> {
+                if (player.hasPermission("wde.admin.event")) {
+                    caravanTradeMenu.openList(player, 0);
+                } else {
+                    player.sendMessage(plugin.getLocaleMessage(
+                            player.getLocale(), "command_no_permission"));
+                }
+            }
             case WAR -> {
                 if (first == null) openWarMenu(player);
                 else openWarAgainst(player, first);

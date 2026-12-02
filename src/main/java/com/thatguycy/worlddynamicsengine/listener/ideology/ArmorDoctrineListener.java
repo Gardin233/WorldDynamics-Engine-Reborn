@@ -22,7 +22,7 @@ import org.bukkit.inventory.PlayerInventory;
 
 /** Tracks armor-doctrine compliance changes without repeatedly rewarding unchanged equipment. */
 public final class ArmorDoctrineListener implements Listener {
-    private static final String DOCTRINE_ID = "namespace:wder/armor_wearing";
+    private static final String DOCTRINE_ID = "gardin233:wder/armor_wearing";
     private final WorldDynamicsEngine plugin;
     private final ResidentManager residents;
     private final ReligionManager religions;

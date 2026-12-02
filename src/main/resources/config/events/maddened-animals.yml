@@ -1,0 +1,43 @@
+maddened-animals:
+  minimum-town-wealth: 1200.0
+  maximum-initial-animals: 20
+  duration-minutes: 15
+  animal-weights:
+    CHICKEN: 2.0
+    COW: 2.0
+    GOAT: 1.0
+    HORSE: 0.5
+    MOOSHROOM: 0.5
+    MULE: 0.5
+    PANDA: 1.0
+    PIG: 2.0
+    RABBIT: 0.5
+    SHEEP: 2.0
+  animal-names:
+    CHICKEN: 鸡
+    COW: 牛
+    GOAT: 山羊
+    HORSE: 马
+    MOOSHROOM: 哞菇
+    MULE: 骡
+    PANDA: 熊猫
+    PIG: 猪
+    RABBIT: 兔子
+    SHEEP: 羊
+  spawn:
+    # Search adjacent unclaimed Towny plots along the town's claimed border.
+    center-attempts: 40
+    group-radius: 5
+    attempts-per-animal: 20
+  attack:
+    target-range: 96.0
+    range: 1.8
+    path-speed: 1.1
+    damage: 2.0
+    update-interval-ticks: 10
+    cooldown-ticks: 20
+  messages:
+    arrived: "§c一群发狂的%animal%来到 %town% 附近（%count% 只），它们会在 %minutes% 分钟后消失！"
+    expired: "§a%town% 附近的发狂动物已持续 %minutes% 分钟，现在平息并死亡了。"
+
+# Phantoms migrate over claimed town plots where the sky is unobstructed.

@@ -40,7 +40,7 @@ class LoggingTreesDoctrineCalculatorTest {
 
     @Test
     void loggingAndPlantingUseTheirExistingDoctrineAttitudes() {
-        assertFalse(LoggingTreesDoctrineCalculator.assessLogging("namespace:wder/logging/taboo"));
+        assertFalse(LoggingTreesDoctrineCalculator.assessLogging("gardin233:wder/logging/taboo"));
         assertTrue(LoggingTreesDoctrineCalculator.assessLogging("neutral"));
         assertNull(LoggingTreesDoctrineCalculator.assessLogging("support"));
         assertTrue(LoggingTreesDoctrineCalculator.assessPlanting("crave"));

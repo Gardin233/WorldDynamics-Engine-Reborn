@@ -1,6 +1,43 @@
 ---
 # Quest-style event narration is kept separate from the art-tale corpus.
 eventQuests:
+  children_request:
+    opening:
+      - weight: 1.0
+        en: "[DATE]: A group of children follows [PERSON] into [TOWN], their muddy boots lining up at the doorway."
+      - weight: 1.0
+        en: "[DATE]: [PERSON] arrives in [TOWN] with several children, quietly deciding who should speak first."
+      - weight: 1.0
+        en: "[DATE]: Several children trail behind [PERSON] into [TOWN], tired but trying to stand tall."
+    problem:
+      - weight: 1.0
+        en: "They have run short of supplies, and some of the younger children have gone hungry for too long."
+      - weight: 1.0
+        en: "The journey and a run of bad luck have used up their provisions, making it difficult to travel farther."
+      - weight: 1.0
+        en: "The shelter they relied on can no longer take them all in, and they need help to get through the day."
+    proposal:
+      - weight: 1.0
+        en: "[PERSON] asks the mayor on the children's behalf for a small amount of urgently needed supplies."
+      - weight: 1.0
+        en: "The children gather their courage and ask for aid, promising to make good use of anything they receive."
+      - weight: 1.0
+        en: "[PERSON] is not asking the town to take them in permanently, only to provide what they need right now."
+    risk:
+      - weight: 1.0
+        en: "The aid must come from the mayor's own stores, and handing it over will reduce their reserves."
+      - weight: 1.0
+        en: "There is a cost to helping: the mayor will need to pay from their inventory or wallet."
+      - weight: 1.0
+        en: "The children can only wait for an answer; whether to help them is the town's choice."
+    terms:
+      - weight: 1.0
+        en: "The children wait quietly for an answer, knowing that a gift is never something owed."
+      - weight: 1.0
+        en: "[PERSON] thanks the mayor sincerely and leaves the final decision to [TOWN]."
+      - weight: 1.0
+        en: "The request is now before the mayor, who may provide the supplies or turn them away."
+
   mislead_enemies:
     opening:
       - weight: 1.0
@@ -37,3 +74,45 @@ eventQuests:
         en: "If you agree, [PERSON] will hand over [REWARD] before the decoy plan begins."
       - weight: 1.0
         en: "[PERSON] asks for no trust, only an immediate answer; the offered payment is [REWARD]."
+
+  weird_villager:
+    opening:
+      - weight: 1.0
+        en: "[DATE]: [PERSON] arrives alone at the edge of [TOWN], neatly dressed but strangely distant."
+      - weight: 1.0
+        en: "[DATE]: A villager calling himself [PERSON] appears near [TOWN], as if he has been waiting for some time."
+    problem:
+      - weight: 1.0
+        en: "[PERSON] cannot explain why he came here and keeps watching the residents."
+      - weight: 1.0
+        en: "His account of the journey contradicts itself, though he insists he means no harm."
+    proposal:
+      - weight: 1.0
+        en: "[PERSON] asks for a chance to stay and leaves the decision to the town."
+      - weight: 1.0
+        en: "The villager makes no clear demand, only asking whether [TOWN] will take him in."
+    risk:
+      - weight: 1.0
+        en: "Nothing he says sounds openly threatening, but it does little to put anyone at ease."
+      - weight: 1.0
+        en: "No one can confirm his true intentions; the mayor's answer will decide what follows."
+    terms:
+      - weight: 1.0
+        en: "[PERSON] waits quietly and offers no further explanation of his past."
+      - weight: 1.0
+        en: "The brief meeting comes down to one simple question: will the town accept this villager?"
+
+  weird_villager_farewell:
+    phrases:
+      - weight: 1.0
+        en: "[PERSON] thanks you for looking after him, but all things must pass, and now he has to leave."
+      - weight: 1.0
+        en: "[PERSON] is grateful for [TOWN]'s kindness. There is no staying forever, and it is time for him to move on."
+      - weight: 1.0
+        en: "After thanking the residents for their care, [PERSON] says that every journey has its parting."
+      - weight: 1.0
+        en: "[PERSON] remembers the warmth of [TOWN], but all good things come to an end. He must be on his way."
+      - weight: 1.0
+        en: "[PERSON] packs his things and offers one last thanks. The road is calling him elsewhere."
+      - weight: 1.0
+        en: "[PERSON] says he will always remember your kindness, but the time has come for him to leave."

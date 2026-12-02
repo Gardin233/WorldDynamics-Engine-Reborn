@@ -11,9 +11,9 @@ class AnimalResonanceDoctrineCalculatorTest {
     @Test
     void powerfulAttitudeRewardsFeedingAndPenalizesKilling() {
         assertTrue(AnimalResonanceDoctrineCalculator.assessFeeding(
-                "namespace:wder/animal_resonance/powerful"));
+                "gardin233:wder/animal_resonance/powerful"));
         assertFalse(AnimalResonanceDoctrineCalculator.assessKilling(
-                "namespace:wder/animal_resonance/powerful"));
+                "gardin233:wder/animal_resonance/powerful"));
     }
 
     @Test

@@ -35,6 +35,10 @@ public final class StrengthFormulaEvaluator {
         return (int) Math.floor((double) strengthPoints * countedOnline / population);
     }
 
+    static int pointsForEvent(int unscaledPoints, int onlineScaledPoints, boolean scaleForOnlinePopulation) {
+        return Math.max(0, scaleForOnlinePopulation ? onlineScaledPoints : unscaledPoints);
+    }
+
     public static int applyMultiplier(int strengthPoints, double multiplier) {
         if (strengthPoints <= 0 || !Double.isFinite(multiplier) || multiplier <= 0.0D) {
             return 0;

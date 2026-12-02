@@ -129,6 +129,9 @@ final class CultureConfigRepair {
                 Map.entry("mood.changes.compliant", 1),
                 Map.entry("mood.changes.violation", 1),
                 Map.entry("mood.decayMinutes", 30),
+                Map.entry("mood.defaultCulture.enabled", true),
+                Map.entry("mood.defaultCulture.name", "普世价值"),
+                Map.entry("mood.defaultCulture.doctrineAttitudes", Map.of()),
                 Map.entry("mood.events.deathRebirthBonus", 10),
                 Map.entry("mood.events.townDeathPenalty", -4),
                 Map.entry("mood.events.betrayalPenalty", -4),
@@ -261,6 +264,42 @@ final class CultureConfigRepair {
             String path = entry.getKey();
             if (!ideologyConfig.contains(path)) {
                 ideologyConfig.set(entry.getKey(), entry.getValue());
+                changed = true;
+            }
+        }
+        Map<String, String> defaultCultureDoctrineAttitudes = Map.ofEntries(
+                Map.entry("war", "neutral"),
+                Map.entry("armor_wearing", "unrestricted"),
+                Map.entry("cannibalism", "abhor"),
+                Map.entry("blood_feeding", ""),
+                Map.entry("multiculturalism", "neutral"),
+                Map.entry("display_of_heads", ""),
+                Map.entry("slaughter_animals", "neutral"),
+                Map.entry("betrayal", "neutral"),
+                Map.entry("kindness", "neutral"),
+                Map.entry("potions", ""),
+                Map.entry("killing_innocent_animals", "neutral"),
+                Map.entry("lighting", "neutral"),
+                Map.entry("field_battle", "neutral"),
+                Map.entry("meat_eating", ""),
+                Map.entry("mining", ""),
+                Map.entry("raiding", "neutral"),
+                Map.entry("logging", "neutral"),
+                Map.entry("trees", "neutral"),
+                Map.entry("nonhumanization", "neutral"),
+                Map.entry("rituals", ""),
+                Map.entry("animal_resonance", "none"),
+                Map.entry("bonding", "none"),
+                Map.entry("comfort", "none"),
+                Map.entry("pain", "none"),
+                Map.entry("proselytizing", "neutral"),
+                Map.entry("ranching", "none"),
+                Map.entry("roughing_it", "neutral"),
+                Map.entry("indoors", ""));
+        for (var entry : defaultCultureDoctrineAttitudes.entrySet()) {
+            String path = "mood.defaultCulture.doctrineAttitudes." + entry.getKey();
+            if (!ideologyConfig.contains(path)) {
+                ideologyConfig.set(path, entry.getValue());
                 changed = true;
             }
         }
@@ -454,13 +493,13 @@ final class CultureConfigRepair {
                 createDoctrineAttitudeEntry("hate", "厌恶", "除了毫无意义的牺牲，战争还能带来什么?"),
                 createDoctrineAttitudeEntry("want", "渴望", "只有鲜血才能实现生命的意义")
         ), warMemeRules);
-        changed |= ensureDoctrineDefinition("namespace:wder/armor_wearing", "穿着护甲", "对于身体遮蔽与护甲穿着的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/armor_wearing", "穿着护甲", "对于身体遮蔽与护甲穿着的态度", List.of(
                 createDoctrineAttitudeEntry("naked", "全裸", "身体不该被护甲束缚，赤裸才是最自然的状态。"),
                 createDoctrineAttitudeEntry("pants_only", "仅裤子", "最低限度的遮蔽已经足够，其余护甲都显得多余。"),
                 createDoctrineAttitudeEntry("unrestricted", "无规则", "穿不穿护甲都只是个人选择，无需上升为信条。"),
                 createDoctrineAttitudeEntry("fully_covered", "完全遮蔽", "身体应被严密遮蔽，完整护甲象征体面与秩序。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/cannibalism", "食人", "对于食用同类尸体的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/cannibalism", "食人", "对于食用同类尸体的态度", List.of(
                 createDoctrineAttitudeEntry("abhor", "厌恶", "食人是最污秽的禁忌，应被彻底排斥。"),
                 createDoctrineAttitudeEntry("fear", "畏惧", "食人的想法令人本能恐惧，最好远远避开。"),
                 createDoctrineAttitudeEntry("disgust", "反感", "这种行为令人不适，即便不是绝对禁忌也不应鼓励。"),
@@ -469,7 +508,7 @@ final class CultureConfigRepair {
                 createDoctrineAttitudeEntry("crave", "渴望", "对人肉有明显追求，它被看作特殊满足。"),
                 createDoctrineAttitudeEntry("greedy", "贪婪", "对血肉的占有欲永无止境，食人被视为应被放纵的欲望。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/blood_feeding", "血食", "对于饮用或食用血液的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/blood_feeding", "血食", "对于饮用或食用血液的态度", List.of(
                 createDoctrineAttitudeEntry("abhor", "厌恶", "饮血是不可接受的禁忌。"),
                 createDoctrineAttitudeEntry("fear", "畏惧", "血食令人不安，应当回避。"),
                 createDoctrineAttitudeEntry("disgust", "反感", "排斥食用血液。"),
@@ -478,7 +517,7 @@ final class CultureConfigRepair {
                 createDoctrineAttitudeEntry("crave", "渴望", "渴望饮血或食用血液。"),
                 createDoctrineAttitudeEntry("greedy", "贪婪", "对血食有强烈而持续的需求。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/multiculturalism", "多元文化", "对于外来文化与异质群体的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/multiculturalism", "多元文化", "对于外来文化与异质群体的态度", List.of(
                 createDoctrineAttitudeEntry("strong_prejudice", "强烈的偏见", "异文化被视为威胁，必须保持明确隔阂。"),
                 createDoctrineAttitudeEntry("measured_prejudice", "适当的偏见", "可以接触外来者，但必须始终保留戒备与优先级差异。"),
                 createDoctrineAttitudeEntry("mild_prejudice", "温和的偏见", "对外来文化不完全信任，但也不必彻底拒绝。"),
@@ -487,11 +526,11 @@ final class CultureConfigRepair {
                 createDoctrineAttitudeEntry("highly_approve", "高度认可", "文化交融会让共同体更强大，应积极欢迎。"),
                 createDoctrineAttitudeEntry("noble", "高尚", "尊重多元并保护差异，本身就是一种高贵德性。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/display_of_heads", "枭示", "对于公开枭首示众的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/display_of_heads", "枭示", "对于公开枭首示众的态度", List.of(
                 createDoctrineAttitudeEntry("disgust", "反感", "以头颅示众过于残忍低劣，不应成为常态。"),
                 createDoctrineAttitudeEntry("crave", "渴望", "枭示能传递威慑与荣耀，值得主动追求。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/slaughter_animals", "宰杀动物", "对于主动宰杀动物的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/slaughter_animals", "宰杀动物", "对于主动宰杀动物的态度", List.of(
                 createDoctrineAttitudeEntry("taboo", "禁忌", "杀生本身就是禁忌，轻易动刀不可接受。"),
                 createDoctrineAttitudeEntry("fear", "恐惧", "屠宰令人本能不安，应尽可能回避。"),
                 createDoctrineAttitudeEntry("oppose", "反对", "不赞同主动宰杀，但并未上升到绝对禁令。"),
@@ -499,19 +538,19 @@ final class CultureConfigRepair {
                 createDoctrineAttitudeEntry("support", "支持", "宰杀动物是正当资源获取方式，应被允许。"),
                 createDoctrineAttitudeEntry("love", "喜爱", "屠宰与分肉被当作令人满足的事务。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/betrayal", "变节", "对于背叛、倒戈与失节的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/betrayal", "变节", "对于背叛、倒戈与失节的态度", List.of(
                 createDoctrineAttitudeEntry("hostile", "敌视", "背叛者必须被视为永远的敌人。"),
                 createDoctrineAttitudeEntry("abhor", "厌恶", "变节令人深恶痛绝，几乎不可原谅。"),
                 createDoctrineAttitudeEntry("disgust", "反感", "虽不至于绝对敌对，但仍应受到明显贬斥。"),
                 createDoctrineAttitudeEntry("neutral", "无态度", "立场转换只是现实选择，并不天然带有道德污点。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/kindness", "仁善", "对于仁慈、宽和与善行的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/kindness", "仁善", "对于仁慈、宽和与善行的态度", List.of(
                 createDoctrineAttitudeEntry("required", "必须", "善良不是可选美德，而是每个人必须遵守的准则。"),
                 createDoctrineAttitudeEntry("important", "重点", "仁善值得被重点强调，是理想共同体的重要基础。"),
                 createDoctrineAttitudeEntry("joy", "愉悦", "施与善意能带来积极满足，应被鼓励。"),
                 createDoctrineAttitudeEntry("neutral", "无感", "仁善并非核心价值，有没有都不是重点。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/potions", "药水", "对于药水使用目的与频率的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/potions", "药水", "对于药水使用目的与频率的态度", List.of(
                 createDoctrineAttitudeEntry("forbidden", "禁止", "药水会破坏纯粹与秩序，应被严格禁用。"),
                 createDoctrineAttitudeEntry("medical_only", "仅医疗", "药水只应用于治疗与救命，不应用于其他用途。"),
                 createDoctrineAttitudeEntry("medical_or_social", "医疗或社交",
@@ -519,22 +558,22 @@ final class CultureConfigRepair {
                 createDoctrineAttitudeEntry("required", "必须",
                         "药水是文明生活的重要组成部分，应被主动使用；饮用负面效果药水会额外获得醉生梦死。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/killing_innocent_animals", "杀戮无辜动物", "对于伤害无害动物的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/killing_innocent_animals", "杀戮无辜动物", "对于伤害无害动物的态度", List.of(
                 createDoctrineAttitudeEntry("abhor", "厌恶", "无辜动物不该被屠害，这种行为令人厌恶。"),
                 createDoctrineAttitudeEntry("fear", "畏惧", "这种伤害会引起本能恐惧，最好彻底避开。"),
                 createDoctrineAttitudeEntry("disgust", "反感", "并不认同这种行为，哪怕并非绝对禁令。"),
                 createDoctrineAttitudeEntry("neutral", "无态度", "这不被视为特殊道德议题。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/lighting", "照明", "对于光照环境的偏好", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/lighting", "照明", "对于光照环境的偏好", List.of(
                 createDoctrineAttitudeEntry("neutral", "无态度", "亮与暗都只是环境条件，没有特殊偏好。"),
                 createDoctrineAttitudeEntry("dim", "微光", "只喜爱低于7的光照；夜晚忽略天空光，只按方块光计算。"),
                 createLightingCraveAttitudeEntry()
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/field_battle", "野战", "对于开阔地正面作战的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/field_battle", "野战", "对于开阔地正面作战的态度", List.of(
                 createDoctrineAttitudeEntry("enjoy", "喜好", "在旷野正面交锋才能体现勇武与决断。"),
                 createDoctrineAttitudeEntry("neutral", "无态度", "野战只是一种战斗方式，本身并无价值倾向。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/meat_eating", "肉食", "对于食肉与素食倾向的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/meat_eating", "肉食", "对于食肉与素食倾向的态度", List.of(
                 createDoctrineAttitudeEntry("abhor_meat", "厌恶", "食肉令人排斥，克制肉欲才算纯净。"),
                 createDoctrineAttitudeEntry("fear_meat", "畏惧", "肉食让人感到本能不安，应尽可能远离。"),
                 createDoctrineAttitudeEntry("disgust_meat", "反感", "虽然并非绝对禁忌，但仍明显不喜欢肉食。"),
@@ -542,91 +581,91 @@ final class CultureConfigRepair {
                 createDoctrineAttitudeEntry("anti_vegetarian_hate", "憎恶素食", "将素食视为严重偏差，难以容忍。"),
                 createDoctrineAttitudeEntry("anti_vegetarian_abhor", "厌恶素食", "素食被看作令人厌恶的禁欲倾向，应明确抵制。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/mining", "采矿", "对于深入地下采掘资源的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/mining", "采矿", "对于深入地下采掘资源的态度", List.of(
                 createDoctrineAttitudeEntry("taboo", "禁忌", "挖掘地下会惊扰不该触碰的东西，因此必须禁绝。"),
                 createDoctrineAttitudeEntry("fear", "畏惧", "矿洞深处令人恐惧，不应轻率涉足。"),
                 createDoctrineAttitudeEntry("disgust", "反感", "采矿并不受欢迎，最好只在不得已时进行。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/raiding", "掠袭", "对于掠夺式袭击的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/raiding", "掠袭", "对于掠夺式袭击的态度", List.of(
                 createDoctrineAttitudeEntry("valued", "重视", "掠袭是展示力量与获取财富的重要方式。"),
                 createDoctrineAttitudeEntry("required", "必要", "若想生存和扩张，掠袭几乎不可避免。"),
                 createDoctrineAttitudeEntry("neutral", "无态度", "是否掠袭取决于现实局势，并非信条核心。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/logging", "伐木", "对于砍伐树木的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/logging", "伐木", "对于砍伐树木的态度", List.of(
                 createDoctrineAttitudeEntry("taboo", "禁忌", "伤害树木就是触犯禁忌，不能轻易进行。"),
                 createDoctrineAttitudeEntry("fear", "畏惧", "砍树会带来不安和后果，应尽量避免。"),
                 createDoctrineAttitudeEntry("disgust", "反感", "虽然并非绝对禁止，但仍不赞同滥伐。"),
                 createDoctrineAttitudeEntry("neutral", "无态度", "树木只是资源之一，取用与否无关信仰。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/trees", "树", "对于树木与林地本身的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/trees", "树", "对于树木与林地本身的态度", List.of(
                 createDoctrineAttitudeEntry("crave", "渴望", "树木、林冠与绿意本身就是值得主动追求的存在。"),
                 createDoctrineAttitudeEntry("neutral", "无态度", "树只是环境的一部分，没有特别倾向。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/nonhumanization", "非人化", "对于摆脱传统人类身份的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/nonhumanization", "非人化", "对于摆脱传统人类身份的态度", List.of(
                 createDoctrineAttitudeEntry("required", "必需", "超越人类本身是进步与信条要求。"),
                 createDoctrineAttitudeEntry("neutral", "无态度", "是否改变自身并不是价值核心。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/rituals", "仪式", "对于仪式与典礼行为的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/rituals", "仪式", "对于仪式与典礼行为的态度", List.of(
                 createDoctrineAttitudeEntry("promote", "推崇", "仪式能塑造秩序、神圣感与共同体认同。"),
                 createDoctrineAttitudeEntry("disgust", "反感", "繁复仪式令人厌烦，没有必要过度重视。"),
                 createDoctrineAttitudeEntry("abhor", "厌恶", "仪式被视为虚饰与负担，应尽量摒弃。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/animal_resonance", "动物共鸣", "对于与动物建立精神共鸣的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/animal_resonance", "动物共鸣", "对于与动物建立精神共鸣的态度", List.of(
                 createDoctrineAttitudeEntry("powerful", "强力", "与动物的共鸣被视为强大而珍贵的能力。"),
                 createDoctrineAttitudeEntry("none", "无", "并不重视这种联系，也不赋予特殊意义。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/bonding", "牵绊", "对于深层情感连结与羁绊的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/bonding", "牵绊", "对于深层情感连结与羁绊的态度", List.of(
                 createDoctrineAttitudeEntry("disgust", "反感", "过深牵绊会削弱意志，应避免沉溺其中。"),
                 createDoctrineAttitudeEntry("none", "无", "是否建立羁绊都只是个人选择。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/comfort", "舒适", "对于安逸、享受与舒适环境的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/comfort", "舒适", "对于安逸、享受与舒适环境的态度", List.of(
                 createDoctrineAttitudeEntry("indifferent", "漠视", "舒适并不重要，过度追求只会腐化心志。"),
                 createDoctrineAttitudeEntry("none", "无", "舒适与否都不是信条关注的重点。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/pain", "痛苦", "对于痛苦与受难的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/pain", "痛苦", "对于痛苦与受难的态度", List.of(
                 createDoctrineAttitudeEntry("ideal", "理想", "痛苦能提炼人格与意义，因此值得追求。"),
                 createDoctrineAttitudeEntry("none", "无", "痛苦只是处境之一，并不带有特殊价值。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/proselytizing", "传教", "对于对外传播信条的积极程度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/proselytizing", "传教", "对于对外传播信条的积极程度", List.of(
                 createDoctrineAttitudeEntry("occasional", "偶尔", "有机会时可以传播，但不必过度强求。"),
                 createDoctrineAttitudeEntry("sometimes", "有时", "在合适场合主动传教是可以接受的常规行为。"),
                 createDoctrineAttitudeEntry("frequent", "频繁", "持续而高频地扩张信仰，是应被鼓励的职责。"),
                 createDoctrineAttitudeEntry("neutral", "无感", "是否传教都无所谓，不是核心任务。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/ranching", "畜牧", "对于驯养与规模化饲养动物的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/ranching", "畜牧", "对于驯养与规模化饲养动物的态度", List.of(
                 createDoctrineAttitudeEntry("primary", "主要", "畜牧应成为生产与生活的主要支柱。"),
                 createDoctrineAttitudeEntry("none", "无", "不特别强调畜牧，它只是众多手段之一。"),
                 createDoctrineAttitudeEntry("oppose", "反对", "主动繁殖与扩大畜群违背信条，应当避免。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/roughing_it", "餐风露宿", "对于露天生存与艰苦环境的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/roughing_it", "餐风露宿", "对于露天生存与艰苦环境的态度", List.of(
                 createDoctrineAttitudeEntry("accept", "接纳", "风餐露宿是生活的一部分，应坦然接受。"),
                 createDoctrineAttitudeEntry("neutral", "无感", "露宿并无特殊意义，只是环境条件。")
         ));
-        changed |= ensureDoctrineDefinition("namespace:wder/indoors", "室内", "对于居住在室内空间的态度", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/indoors", "室内", "对于居住在室内空间的态度", List.of(
                 createDoctrineAttitudeEntry("love", "喜爱", "有墙、有顶和封闭空间带来真正的安全与安宁。")
         ));
         return changed;
     }
 
     private boolean migrateDoctrineNamespace(String doctrinePath) {
-        String oldBasePath = "doctrines.registry.namespace:wde/" + doctrinePath;
-        ConfigurationSection oldSection = ideologyConfig.getConfigurationSection(oldBasePath);
-        if (oldSection == null) {
-            return false;
-        }
+        String newBasePath = "doctrines.registry.gardin233:wder/" + doctrinePath;
+        boolean changed = false;
+        for (String oldNamespace : List.of("namespace:wder/", "namespace:wde/")) {
+            String oldBasePath = "doctrines.registry." + oldNamespace + doctrinePath;
+            ConfigurationSection oldSection = ideologyConfig.getConfigurationSection(oldBasePath);
+            if (oldSection == null) continue;
 
-        String newBasePath = "doctrines.registry.namespace:wder/" + doctrinePath;
-        for (String relativePath : oldSection.getKeys(true)) {
-            if (oldSection.isConfigurationSection(relativePath)) {
-                continue;
+            for (String relativePath : oldSection.getKeys(true)) {
+                if (oldSection.isConfigurationSection(relativePath)) continue;
+                String newPath = newBasePath + "." + relativePath;
+                if (!ideologyConfig.contains(newPath)) {
+                    ideologyConfig.set(newPath, oldSection.get(relativePath));
+                }
             }
-            String newPath = newBasePath + "." + relativePath;
-            if (!ideologyConfig.contains(newPath)) {
-                ideologyConfig.set(newPath, oldSection.get(relativePath));
-            }
+            ideologyConfig.set(oldBasePath, null);
+            changed = true;
         }
-        ideologyConfig.set(oldBasePath, null);
-        return true;
+        return changed;
     }
 
     /** Migrates only definitions that the administrator kept in the configuration. */
@@ -670,9 +709,10 @@ final class CultureConfigRepair {
 
     /** Removes the retired spiritual-vision doctrine from existing configuration files. */
     private boolean removeSpiritualVisionDoctrineMigration() {
-        String migrationPath = "internalMigrations.spiritualVisionDoctrineRemovedV1";
+        String migrationPath = "internalMigrations.spiritualVisionDoctrineRemovedV2";
         if (ideologyConfig.getBoolean(migrationPath, false)) return false;
         ideologyConfig.set("doctrines.registry.namespace:wder/spiritual_vision", null);
+        ideologyConfig.set("doctrines.registry.gardin233:wder/spiritual_vision", null);
         ideologyConfig.set(migrationPath, true);
         return true;
     }
@@ -744,7 +784,7 @@ final class CultureConfigRepair {
         String migrationPath = "internalMigrations.lightingCraveAttitudeV1";
         if (ideologyConfig.getBoolean(migrationPath, false)) return false;
 
-        String attitudesPath = "doctrines.registry.namespace:wder/lighting.attitudes";
+        String attitudesPath = "doctrines.registry.gardin233:wder/lighting.attitudes";
         Object configuredAttitudes = ideologyConfig.get(attitudesPath);
         if (configuredAttitudes instanceof List<?> entries) {
             boolean alreadyPresent = entries.stream().anyMatch(entry -> hasAttitudeId(entry, "crave"));
@@ -798,7 +838,7 @@ final class CultureConfigRepair {
         String migrationPath = "internalMigrations.ranchingOpposeAttitudeV1";
         if (ideologyConfig.getBoolean(migrationPath, false)) return false;
 
-        String attitudesPath = "doctrines.registry.namespace:wder/ranching.attitudes";
+        String attitudesPath = "doctrines.registry.gardin233:wder/ranching.attitudes";
         Object configuredAttitudes = ideologyConfig.get(attitudesPath);
         if (configuredAttitudes instanceof List<?> entries) {
             boolean alreadyPresent = entries.stream().anyMatch(entry -> hasAttitudeId(entry, "oppose"));

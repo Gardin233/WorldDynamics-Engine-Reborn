@@ -319,10 +319,10 @@ public final class AdminCommand implements CommandExecutor {
             String key;
             switch (a[3].toLowerCase(Locale.ROOT)) {
                 case "gov", "org", "army" -> { file = "config.yml"; key = a[3].toLowerCase(Locale.ROOT) + "Enabled"; }
-                case "ideology" -> { file = "ideology.yml"; key = "religionEnabled"; }
-                case "background" -> { file = "backgrounds.yml"; key = "enabled"; }
-                case "drops" -> { file = "drops.yml"; key = "playerDrops.enabled"; }
-                case "inn" -> { file = "inn.yml"; key = "enabled"; }
+                case "ideology" -> { file = "config/culture/settings.yml"; key = "religionEnabled"; }
+                case "background" -> { file = "config/background/definitions.yml"; key = "enabled"; }
+                case "drops" -> { file = "config/gameplay/drops.yml"; key = "playerDrops.enabled"; }
+                case "inn" -> { file = "config/gameplay/inn.yml"; key = "enabled"; }
                 default -> throw new AdminFailure("admin_invalid_argument");
             }
             if (file.equals("config.yml")) {

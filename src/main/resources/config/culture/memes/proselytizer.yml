@@ -1,0 +1,8 @@
+id: "proselytizer"
+title: "传教热忱"
+color: "&6"
+description: "我们的使命是传播信仰。"
+icon: BELL
+moodEffects:
+  inspiration:
+    - consolation

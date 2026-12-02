@@ -80,11 +80,11 @@ class WDEresidentMoodTest {
     void persistentMoodChangesSurviveSerializationAndReplaceWithoutExpiring() {
         WDEresident resident = new WDEresident(UUID.randomUUID(), "Player");
         long now = System.currentTimeMillis();
-        String prefix = "doctrine|namespace:wder/armor_wearing|";
-        String compliant = prefix + "namespace:wder/armor_wearing/naked|compliant";
-        String violation = prefix + "namespace:wder/armor_wearing/naked|violation";
+        String prefix = "doctrine|gardin233:wder/armor_wearing|";
+        String compliant = prefix + "gardin233:wder/armor_wearing/naked|compliant";
+        String violation = prefix + "gardin233:wder/armor_wearing/naked|violation";
         resident.addMoodChange(
-                "doctrine:namespace:wder/armor_wearing:namespace:wder/armor_wearing/naked:violation",
+                "doctrine:gardin233:wder/armor_wearing:gardin233:wder/armor_wearing/naked:violation",
                 -7, now + 30L * 60L * 1000L);
         assertEquals(43, resident.getMoodAt(now));
 
@@ -104,6 +104,33 @@ class WDEresidentMoodTest {
         assertEquals(44, restored.getMoodAt(now));
         assertTrue(restored.replacePersistentMoodChanges(prefix, null, 0));
         assertEquals(50, restored.getMoodAt(now));
+    }
+
+    @Test
+    void migratesOldDoctrineNamespaceInPersistedMoodSources() {
+        long now = System.currentTimeMillis();
+        String oldTemporarySource =
+                "doctrine|namespace:wder/killing_innocent_animals|"
+                        + "namespace:wder/killing_innocent_animals/abhor|violation";
+        String oldPersistentSource =
+                "doctrine|namespace:wder/armor_wearing|"
+                        + "namespace:wder/armor_wearing/naked|compliant";
+        WDEresident resident = WDEresident.deserialize(Map.of(
+                "userUUID", UUID.randomUUID().toString(),
+                "username", "Player",
+                "moodChanges", List.of(Map.of(
+                        "source", oldTemporarySource,
+                        "delta", -3,
+                        "expiresAt", now + 60_000L)),
+                "persistentMoodChanges", Map.of(oldPersistentSource, 5)));
+
+        List<WDEresident.MoodChangeEntry> entries = resident.getActiveMoodChanges(now);
+
+        assertEquals(2, entries.size());
+        assertTrue(entries.stream().anyMatch(entry -> entry.source().equals(
+                oldTemporarySource.replace("namespace:wder/", "gardin233:wder/"))));
+        assertTrue(entries.stream().anyMatch(entry -> entry.source().equals(
+                oldPersistentSource.replace("namespace:wder/", "gardin233:wder/"))));
     }
 
     @Test

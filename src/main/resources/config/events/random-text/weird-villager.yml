@@ -1,0 +1,43 @@
+random-text-events:
+  weird-villager:
+    task-expiry:
+      type: "rs"
+      duration: 3
+      unit: "days"
+    duration-seconds: 300
+    strength:
+      minimum-multiplier: 1.0
+      maximum-multiplier: 1.0
+    reward-selection: "single"
+    single-reward-type: "items"
+    rewards:
+      money:
+        currency: "default"
+        minimum: 0.0
+        maximum: 0.0
+      items:
+        filter-mode: "whitelist"
+        filter-materials: []
+    spawn:
+      location-attempts: 40
+    transformation-delay-seconds: 300
+    iron-to-gold:
+      iron-per-gold: 1
+      lifetime-minecraft-days: 5
+    outcomes:
+      decline:
+        leave: 1.0
+        vindicator: 1.0
+        vindicator-and-raid: 1.0
+      accept:
+        stay: 1.0
+        iron-to-gold: 1.0
+        delayed-vindicator: 1.0
+        delayed-zombie-siege: 1.0
+    messages:
+      title: "§5古怪村民 %name%"
+      body: "§7一名名叫 %name% 的村民出现在 %town% 附近。\n\n§f%story%\n\n§e他的来意难以捉摸，正在等待你的答复。"
+      accept: "§a接受"
+      defer: "§e稍后处理"
+      decline: "§c拒绝"
+      expired: "§7这名古怪村民已离开。"

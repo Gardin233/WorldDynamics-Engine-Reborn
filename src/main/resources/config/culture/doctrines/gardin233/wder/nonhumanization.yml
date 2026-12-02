@@ -1,0 +1,26 @@
+id: "gardin233:wder/nonhumanization"
+# “必需”态度仅在文化选择 nonhuman_alienation 模因时可用。
+title: "非人化"
+color: "&5"
+lore: "对于摆脱传统人类身份的态度"
+meme:
+  - nonhuman_alienation:
+      default:
+        - required
+      cant_use:
+        - neutral
+attitudes:
+  - neutral:
+      title: "无态度"
+      color: "&7"
+      moodChange:
+        compliant: 0
+        violation: 0
+      lore: "是否改变自身并不是价值核心。"
+  - required:
+      title: "必需"
+      color: "&d"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "超越人类本身是进步与信条要求。"

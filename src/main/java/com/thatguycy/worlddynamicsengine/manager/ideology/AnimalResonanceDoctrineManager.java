@@ -1,7 +1,6 @@
 package com.thatguycy.worlddynamicsengine.manager.ideology;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
-import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -17,7 +16,7 @@ import org.bukkit.inventory.ItemStack;
 
 /** Applies animal-resonance mood changes for player kills and successful feeding. */
 public final class AnimalResonanceDoctrineManager implements Listener {
-    private static final String DOCTRINE_ID = "namespace:wder/animal_resonance";
+    private static final String DOCTRINE_ID = "gardin233:wder/animal_resonance";
     private static final String CONFIG_PATH = "mood.doctrineActions.animalResonance.enabled";
 
     private final WorldDynamicsEngine plugin;
@@ -70,11 +69,8 @@ public final class AnimalResonanceDoctrineManager implements Listener {
         }
 
         var resident = plugin.getResidentManager().getResident(player.getUniqueId());
-        WDEreligion religion = resident == null
-                ? null : plugin.getReligionManager().getReligion(resident.getReligionName());
-        if (religion == null || plugin.getReligionManager().getDoctrine(DOCTRINE_ID) == null) return;
-
-        String attitude = religion.getDoctrineAttitude(DOCTRINE_ID);
+        if (resident == null || plugin.getReligionManager().getDoctrine(DOCTRINE_ID) == null) return;
+        String attitude = plugin.getReligionManager().getMoodDoctrineAttitude(resident, DOCTRINE_ID);
         Boolean compliant = feeding
                 ? AnimalResonanceDoctrineCalculator.assessFeeding(attitude)
                 : AnimalResonanceDoctrineCalculator.assessKilling(attitude);

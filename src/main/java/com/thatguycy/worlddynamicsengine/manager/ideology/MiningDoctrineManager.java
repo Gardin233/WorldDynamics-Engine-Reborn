@@ -1,7 +1,6 @@
 package com.thatguycy.worlddynamicsengine.manager.ideology;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
-import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
@@ -18,7 +17,7 @@ import org.bukkit.event.block.BlockBreakEvent;
 
 /** Applies the mining doctrine to player-mined blocks configured as ores. */
 public final class MiningDoctrineManager implements Listener {
-    private static final String DOCTRINE_ID = "namespace:wder/mining";
+    private static final String DOCTRINE_ID = "gardin233:wder/mining";
     private static final String CONFIG_PATH = "mood.doctrineActions.mining.";
 
     private final WorldDynamicsEngine plugin;
@@ -79,13 +78,11 @@ public final class MiningDoctrineManager implements Listener {
         }
 
         var resident = plugin.getResidentManager().getResident(player.getUniqueId());
-        WDEreligion religion = resident == null
-                ? null : plugin.getReligionManager().getReligion(resident.getReligionName());
-        if (religion == null || plugin.getReligionManager().getDoctrine(DOCTRINE_ID) == null) {
+        if (resident == null || plugin.getReligionManager().getDoctrine(DOCTRINE_ID) == null) {
             return;
         }
 
-        String attitude = religion.getDoctrineAttitude(DOCTRINE_ID);
+        String attitude = plugin.getReligionManager().getMoodDoctrineAttitude(resident, DOCTRINE_ID);
         Boolean compliant = MiningDoctrineCalculator.assess(attitude);
         if (compliant == null) return;
 

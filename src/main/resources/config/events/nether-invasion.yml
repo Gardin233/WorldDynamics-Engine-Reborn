@@ -1,0 +1,35 @@
+nether-invasion:
+  minimum-town-wealth: 1200.0
+  duration-minutes: 60
+  protection-radius: 5
+  maximum-initial-mobs: 12
+  # Set a weight to 0 to disable a mob type.
+  mob-weights:
+    BLAZE: 3.0
+    GHAST: 1.0
+    HOGLIN: 2.0
+    MAGMA_CUBE: 3.0
+    PIGLIN_BRUTE: 2.0
+    WITHER_SKELETON: 3.0
+    ZOGLIN: 1.0
+  spawn:
+    site-attempts: 40
+    minimum-mob-radius: 4
+    maximum-mob-radius: 10
+    mob-attempts: 20
+  reinforcement:
+    # Stronger invasions move from the maximum interval toward the minimum interval.
+    minimum-interval-minutes: 2
+    maximum-interval-minutes: 5
+    strength-reference-points: 100
+    # 0 means unlimited; otherwise additional spawns pause at this living-mob count.
+    maximum-active-mobs: 30
+  messages:
+    started: "§4%town% 城镇外围出现了下界入侵！%count% 只敌对生物已从传送门涌出（强度：%points%）。传送门生成位置：%world%（%x%，%y%，%z%）。破坏任意一块黑曜石门框即可结束入侵。"
+    destroyed: "§a%town% 外围的地狱门框架已被破坏，下界入侵结束。"
+    building-blocked: "§c下界入侵期间，不能在地狱门周围放置方块。"
+    portal-activation-blocked: "§c你所处的位置靠近一个被入侵的城镇，你无法在此激活地狱门。"
+    raid-success: "§4%town% 的下界入侵已成功结束，原目标及其他当前在线镇民各损失个人余额的 %percent%%。"
+    expired: "§7%town% 外围的下界入侵持续时间已到，地狱门与入侵生物消失。"
+
+# A one-shot arrival event: these animals remain as normal passive mobs.

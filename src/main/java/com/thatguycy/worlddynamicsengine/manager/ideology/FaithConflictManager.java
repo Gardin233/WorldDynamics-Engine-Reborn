@@ -19,7 +19,7 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 
 /** Handles town bereavement and configured reactions to a player's change of faith. */
 public final class FaithConflictManager implements Listener {
-    private static final String BETRAYAL_DOCTRINE = "namespace:wder/betrayal";
+    private static final String BETRAYAL_DOCTRINE = "gardin233:wder/betrayal";
     private static final Set<String> SEVERE_BETRAYAL_ATTITUDES = Set.of("disgust", "abhor", "hostile");
     private static final String DEATH_REBIRTH_SOURCE = "rebirth";
     private static final String TOWN_DEATH_SOURCE = "townDeath";

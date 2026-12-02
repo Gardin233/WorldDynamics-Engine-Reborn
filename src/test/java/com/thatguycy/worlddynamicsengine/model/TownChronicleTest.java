@@ -49,4 +49,19 @@ class TownChronicleTest {
         assertEquals(snapshot, restored.snapshot);
         assertEquals(event, restored.events.getFirst());
     }
+
+    @Test
+    void serializationPreservesRandomEventLifecycleEntries() {
+        TownChronicle original = new TownChronicle(UUID.randomUUID().toString(), "River Town", 1L);
+        original.events.add(Map.of(
+                "type", "TOWN_RANDOM_EVENT_STARTED",
+                "values", Map.of("event", "raiding")));
+        original.events.add(Map.of(
+                "type", "TOWN_RANDOM_EVENT_FINISHED",
+                "values", Map.of("event", "raiding", "result", "SUCCESS")));
+
+        TownChronicle restored = TownChronicle.deserialize(original.serialize());
+
+        assertEquals(original.events, restored.events);
+    }
 }

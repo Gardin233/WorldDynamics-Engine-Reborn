@@ -5,7 +5,6 @@ import com.thatguycy.worlddynamicsengine.event.PlayerMoodEvent;
 import com.thatguycy.worlddynamicsengine.model.IdeologyMemeDefinition;
 import com.thatguycy.worlddynamicsengine.model.IdeologyMemeMoodEffect;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
-import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import com.palmergames.bukkit.towny.TownyAPI;
 import com.palmergames.bukkit.towny.object.Resident;
 import java.io.File;
@@ -44,7 +43,7 @@ public final class MoodManager {
 
     public void start() {
         Bukkit.getScheduler().runTaskTimer(plugin, this::evaluateOnlinePlayers, 20L * 60, 20L * 60);
-        File ideologyFile = new File(plugin.getDataFolder(), "ideology.yml");
+        File ideologyFile = new File(plugin.getDataFolder(), "config/culture/settings.yml");
         lastExpectationConfigModified = ideologyFile.lastModified();
         lastExpectationConfigLength = ideologyFile.length();
         Bukkit.getScheduler().runTaskTimer(plugin, this::watchExpectationConfig, 20L, 20L);
@@ -55,7 +54,7 @@ public final class MoodManager {
     }
 
     private void watchExpectationConfig() {
-        File ideologyFile = new File(plugin.getDataFolder(), "ideology.yml");
+        File ideologyFile = new File(plugin.getDataFolder(), "config/culture/settings.yml");
         if (!ideologyFile.isFile()) return;
 
         long modified = ideologyFile.lastModified();
@@ -418,9 +417,7 @@ public final class MoodManager {
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (isMoodExempt(player)) continue;
             WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
-            WDEreligion religion = resident == null
-                    ? null : plugin.getReligionManager().getReligion(resident.getReligionName());
-            if (religion == null) continue;
+            if (!plugin.getReligionManager().hasMoodCulture(resident)) continue;
 
             long now = System.currentTimeMillis();
             if (resident.refreshMood(now)) {
@@ -429,7 +426,7 @@ public final class MoodManager {
             int mood = getMood(player);
             List<IdeologyMemeDefinition> memes = new ArrayList<>();
             Set<String> moodEffects = new LinkedHashSet<>();
-            for (String memeId : plugin.getReligionManager().getConfiguredMemes(religion.getMemes())) {
+            for (String memeId : plugin.getReligionManager().getMoodMemes(resident)) {
                 IdeologyMemeDefinition meme = plugin.getReligionManager().getMeme(memeId);
                 if (meme == null) continue;
                 memes.add(meme);

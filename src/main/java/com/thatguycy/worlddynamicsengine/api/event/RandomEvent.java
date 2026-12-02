@@ -8,7 +8,7 @@ public interface RandomEvent {
      */
     String id();
 
-    /** Weight used when no explicit weight exists in events.yml. */
+    /** Weight used when no explicit weight exists in config/events/generation.yml. */
     default double defaultWeight() {
         return 1.0D;
     }

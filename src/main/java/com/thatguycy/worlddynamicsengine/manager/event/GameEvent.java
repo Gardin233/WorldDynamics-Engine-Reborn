@@ -45,6 +45,9 @@ interface EventOccurrence extends RandomEventOccurrence {
     default void onEntityDeath(EntityDeathEvent event) {
     }
 
+    default void onPlayerQuit(UUID playerId) {
+    }
+
     default boolean onBlockBreak(BlockBreakEvent event) {
         return false;
     }

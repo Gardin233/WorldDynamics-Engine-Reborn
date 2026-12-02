@@ -82,6 +82,7 @@ final class RaidingEvent implements AttackGameEvent {
         int spawnedCount = 0;
         UUID raidId = context.eventId();
         UUID ownerId = owner.getUniqueId();
+        TrackedMobRegistry mobRegistry = new TrackedMobRegistry();
         var ownerKey = plugin.getEventManager().getRaidOwnerKey();
         double damageMultiplier = getDouble(folding, "damage-multiplier", 1.2D);
 
@@ -103,18 +104,20 @@ final class RaidingEvent implements AttackGameEvent {
             mob.getPersistentDataContainer().set(
                     ownerKey, PersistentDataType.STRING, raidId.toString());
             mob.setTarget(owner);
+            mobRegistry.register(mob.getUniqueId());
             spawnedCount++;
         }
 
         if (spawnedCount == 0) {
             return null;
         }
+        ConfigurationSection defense = config.getConfigurationSection("raiding.defense");
         ActiveRaid occurrence = new ActiveRaid(
                 plugin, raidId, ownerId, context.town().getName(), context.townPlayers(),
-                spawnedCount,
-                Math.max(1, Math.min(100, getInt(
-                        config.getConfigurationSection("raiding.defense"),
-                        "success-kill-percentage", 75))),
+                mobRegistry,
+                Math.max(1, Math.min(100, getInt(defense, "success-kill-percentage", 75))),
+                Math.max(1, Math.min(1440,
+                        getInt(defense, "success-kill-percentage-decay-interval-minutes", 10))),
                 Math.max(1L, Math.min(3650L * 24L * 60L,
                         config.getLong("raiding.duration-minutes", 60L))));
         owner.sendMessage(plugin.getEventManager().message("started")
@@ -156,12 +159,12 @@ final class RaidingEvent implements AttackGameEvent {
             try {
                 type = EntityType.valueOf(key.toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException exception) {
-                plugin.getLogger().warning("Ignoring unknown raid mob type in events.yml: " + key);
+                plugin.getLogger().warning("Ignoring unknown raid mob type in config/events/raiding.yml: " + key);
                 continue;
             }
             int cost = section.getInt(key, 0);
             if (!RaidComposition.isRaidType(type) || cost <= 0) {
-                plugin.getLogger().warning("Ignoring invalid raid mob cost in events.yml: " + key);
+                plugin.getLogger().warning("Ignoring invalid raid mob cost in config/events/raiding.yml: " + key);
                 continue;
             }
             costs.put(type, cost);
@@ -188,20 +191,29 @@ final class RaidingEvent implements AttackGameEvent {
         private final String townName;
         private final RaidSuccessTracker successTracker = new RaidSuccessTracker();
         private final RaidDefenseTracker defenseTracker;
+        private final TrackedMobRegistry mobRegistry;
+        private final int baseSuccessPercentage;
+        private final long decayIntervalTicks;
         private final Map<UUID, String> participantWorlds = new HashMap<>();
         private final Random random = new Random();
         private final BukkitTask timeoutTask;
         private final RaidProgressBar progressBar;
         private boolean defenseSucceeded;
+        private boolean townEmpty;
+        private long elapsedTicks;
 
         private ActiveRaid(WorldDynamicsEngine plugin, UUID raidId, UUID ownerId, String townName,
-                           List<Player> townPlayers, int spawnedMobs, int defenseSuccessPercentage,
-                           long durationMinutes) {
+                           List<Player> townPlayers, TrackedMobRegistry mobRegistry,
+                           int defenseSuccessPercentage, int decayIntervalMinutes, long durationMinutes) {
             this.plugin = plugin;
             this.raidId = raidId;
             this.ownerId = ownerId;
             this.townName = townName;
-            defenseTracker = new RaidDefenseTracker(spawnedMobs, defenseSuccessPercentage);
+            this.mobRegistry = mobRegistry;
+            this.baseSuccessPercentage = defenseSuccessPercentage;
+            this.decayIntervalTicks = decayIntervalMinutes * 1200L;
+            townEmpty = townPlayers.isEmpty();
+            defenseTracker = new RaidDefenseTracker(mobRegistry.livingCount(), defenseSuccessPercentage);
             townPlayers.forEach(this::addParticipant);
             if (townPlayers.stream().noneMatch(player -> player.getUniqueId().equals(ownerId))) {
                 successTracker.addParticipant(ownerId);
@@ -210,7 +222,8 @@ final class RaidingEvent implements AttackGameEvent {
             timeoutTask = Bukkit.getScheduler().runTaskLater(plugin,
                     () -> plugin.getEventManager().finishEvent(raidId, true), timeoutTicks);
             progressBar = new RaidProgressBar(
-                    plugin, townName, "劫掠", durationMinutes, this::countRemainingMobs, townPlayers);
+                    plugin, townName, "劫掠", durationMinutes, this::countRemainingMobs, townPlayers,
+                    player -> "", this::onProgressTick);
         }
 
         @Override
@@ -244,12 +257,21 @@ final class RaidingEvent implements AttackGameEvent {
         }
 
         @Override
+        public void onPlayerQuit(UUID playerId) {
+            successTracker.recordQuit(playerId);
+        }
+
+        @Override
         public void onEntityDeath(EntityDeathEvent event) {
             Entity entity = event.getEntity();
             String taggedOwner = entity.getPersistentDataContainer().get(
                     plugin.getEventManager().getRaidOwnerKey(), PersistentDataType.STRING);
             if (!raidId.toString().equals(taggedOwner)
-                    || !defenseTracker.recordDeath(entity.getUniqueId())) {
+                    || !mobRegistry.recordDeath(entity.getUniqueId())) {
+                return;
+            }
+            defenseTracker.recordDeath(entity.getUniqueId(), currentSuccessPercentage());
+            if (!defenseTracker.isDefenseSuccessful(currentSuccessPercentage())) {
                 return;
             }
             defenseSucceeded = true;
@@ -258,6 +280,7 @@ final class RaidingEvent implements AttackGameEvent {
 
         @Override
         public void updateTownPlayers(List<Player> onlinePlayers) {
+            townEmpty = onlinePlayers.isEmpty();
             onlinePlayers.forEach(this::addParticipant);
             progressBar.updatePlayers(onlinePlayers);
             List<Player> livingPlayers = onlinePlayers.stream()
@@ -270,7 +293,7 @@ final class RaidingEvent implements AttackGameEvent {
 
         @Override
         public boolean wasSuccessful() {
-            return successTracker.wasSuccessful();
+            return successTracker.wasSuccessfulOrTownEmpty(townEmpty);
         }
 
         @Override
@@ -280,7 +303,7 @@ final class RaidingEvent implements AttackGameEvent {
 
         @Override
         public boolean endsWhenTownEmpty() {
-            return false;
+            return true;
         }
 
         @Override
@@ -314,6 +337,7 @@ final class RaidingEvent implements AttackGameEvent {
         private void addParticipant(Player player) {
             UUID playerId = player.getUniqueId();
             successTracker.addParticipant(playerId);
+            successTracker.recordOnline(playerId);
             participantWorlds.putIfAbsent(playerId, player.getWorld().getName());
         }
 
@@ -331,24 +355,20 @@ final class RaidingEvent implements AttackGameEvent {
         }
 
         private int countRemainingMobs() {
-            return countRemainingMobs(null);
+            return mobRegistry.livingCount();
         }
 
-        private int countRemainingMobs(Entity excludedEntity) {
-            int count = 0;
-            for (World world : plugin.getServer().getWorlds()) {
-                for (Entity entity : world.getEntities()) {
-                    if (entity == excludedEntity) {
-                        continue;
-                    }
-                    String taggedOwner = entity.getPersistentDataContainer().get(
-                            plugin.getEventManager().getRaidOwnerKey(), PersistentDataType.STRING);
-                    if (raidId.toString().equals(taggedOwner) && entity.isValid() && !entity.isDead()) {
-                        count++;
-                    }
-                }
+        private void onProgressTick() {
+            elapsedTicks = Math.min(Long.MAX_VALUE - 20L, elapsedTicks) + 20L;
+            if (!defenseSucceeded && defenseTracker.isDefenseSuccessful(currentSuccessPercentage())) {
+                defenseSucceeded = true;
+                plugin.getEventManager().finishEvent(raidId, false);
             }
-            return count;
+        }
+
+        private int currentSuccessPercentage() {
+            return RaidDefenseTracker.decayedSuccessPercentage(
+                    baseSuccessPercentage, elapsedTicks, decayIntervalTicks);
         }
 
         private void removeMobs() {

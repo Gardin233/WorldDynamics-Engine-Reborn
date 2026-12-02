@@ -134,6 +134,76 @@ class TynanTextComposerTest {
         assertFalse(chinese.usedTale());
     }
 
+    @Test
+    void childrenRequestNarrativeExistsInBothSupportedLanguages() throws Exception {
+        Map<String, String> chineseSlots = Map.of("PERSON", "林岚", "TOWN", "石桥镇");
+        Map<String, String> englishSlots = Map.of("PERSON", "Ada Vale", "TOWN", "Stonebridge");
+
+        TynanGeneratedText chinese = loadComposer("zh")
+                .generateEventQuest("children_request", "zh", chineseSlots, 321L);
+        TynanGeneratedText english = loadComposer("en")
+                .generateEventQuest("children_request", "en", englishSlots, 321L);
+
+        assertEquals(5, chinese.text().split("\\R\\R").length);
+        assertEquals(5, english.text().split("\\R\\R").length);
+        assertTrue(chinese.text().contains("林岚"));
+        assertTrue(chinese.text().contains("石桥镇"));
+        assertTrue(chinese.text().contains("孩子"));
+        assertTrue(english.text().contains("Ada Vale"));
+        assertTrue(english.text().contains("Stonebridge"));
+        assertTrue(english.text().contains("children"));
+        assertEquals("quest", chinese.mode());
+        assertEquals("quest", english.mode());
+    }
+
+    @Test
+    void weirdVillagerNarrativeWorksAndNewDefaultsFillOlderQuestFiles() throws Exception {
+        Map<String, String> chineseSlots = Map.of("PERSON", "林岚", "TOWN", "石桥镇");
+        Map<String, String> englishSlots = Map.of("PERSON", "Ada Vale", "TOWN", "Stonebridge");
+        FileConfiguration oldCustomFile = new YamlConfiguration();
+        oldCustomFile.set("eventQuests.children_request.opening",
+                List.of(Map.of("weight", 1.0, "zh", "custom opening")));
+
+        FileConfiguration merged = TynanTextDataLoader.mergeEventQuests(
+                oldCustomFile, loadYaml(TynanTextDataLoader.eventQuestsPath("zh")));
+        TynanGeneratedText chinese = loadComposer("zh")
+                .generateEventQuest("weird_villager", "zh", chineseSlots, 918L);
+        TynanGeneratedText english = loadComposer("en")
+                .generateEventQuest("weird_villager", "en", englishSlots, 918L);
+
+        assertEquals("custom opening",
+                merged.getMapList("eventQuests.children_request.opening").getFirst().get("zh"));
+        assertTrue(merged.isConfigurationSection("eventQuests.weird_villager"));
+        assertEquals(5, chinese.text().split("\\R\\R").length);
+        assertEquals(5, english.text().split("\\R\\R").length);
+        assertTrue(chinese.text().contains("林岚"));
+        assertTrue(english.text().contains("Ada Vale"));
+    }
+
+    @Test
+    void weirdVillagerFarewellPhrasesAreLocalizedAndRandomized() throws Exception {
+        Map<String, String> chineseSlots = Map.of("PERSON", "林岚", "TOWN", "石桥镇");
+        Map<String, String> englishSlots = Map.of("PERSON", "Ada Vale", "TOWN", "Stonebridge");
+        TynanTextComposer chineseComposer = loadComposer("zh");
+        TynanGeneratedText chinese = chineseComposer.generateEventPhrase(
+                "weird_villager_farewell", "zh", chineseSlots, 42L);
+        TynanGeneratedText chineseRepeat = chineseComposer.generateEventPhrase(
+                "weird_villager_farewell", "zh", chineseSlots, 42L);
+        TynanGeneratedText english = loadComposer("en").generateEventPhrase(
+                "weird_villager_farewell", "en", englishSlots, 42L);
+        Set<String> variations = new java.util.HashSet<>();
+        for (long seed = 0; seed < 30; seed++) {
+            variations.add(chineseComposer.generateEventPhrase(
+                    "weird_villager_farewell", "zh", chineseSlots,
+                    seed * 0x9E3779B97F4A7C15L).text());
+        }
+
+        assertEquals(chinese.text(), chineseRepeat.text());
+        assertTrue(chinese.text().contains("林岚"));
+        assertTrue(english.text().contains("Ada Vale"));
+        assertTrue(variations.size() > 1);
+    }
+
     private TynanTextComposer loadComposer(String language) throws Exception {
         return new TynanTextComposer(loadMergedData(language));
     }

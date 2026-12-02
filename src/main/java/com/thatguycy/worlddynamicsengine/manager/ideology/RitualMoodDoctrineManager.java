@@ -12,7 +12,7 @@ import org.bukkit.entity.Player;
 
 /** Tracks ritual participation rewards and per-resident long-absence mood penalties. */
 public final class RitualMoodDoctrineManager {
-    private static final String DOCTRINE_ID = "namespace:wder/rituals";
+    private static final String DOCTRINE_ID = "gardin233:wder/rituals";
     private static final String CONFIG_PATH = "mood.doctrineActions.rituals.";
     private static final String ABSENCE_MOOD_PREFIX = "ritual_absence|";
     private static final long DAY_MILLIS = 24L * 60L * 60L * 1000L;
@@ -45,10 +45,9 @@ public final class RitualMoodDoctrineManager {
                 clearAbsencePenalty(resident.getUserUUID());
 
                 if (!isEnabled() || !plugin.religionEnabled) continue;
-                WDEreligion religion = plugin.getReligionManager().getReligion(resident.getReligionName());
-                if (religion == null || plugin.getReligionManager().getDoctrine(DOCTRINE_ID) == null) continue;
+                if (plugin.getReligionManager().getDoctrine(DOCTRINE_ID) == null) continue;
 
-                String attitude = religion.getDoctrineAttitude(DOCTRINE_ID);
+                String attitude = plugin.getReligionManager().getMoodDoctrineAttitude(resident, DOCTRINE_ID);
                 Boolean compliant = RitualsDoctrineCalculator.assessParticipation(attitude);
                 if (compliant == null) continue;
 
@@ -82,9 +81,9 @@ public final class RitualMoodDoctrineManager {
         for (WDEresident resident : plugin.getResidentManager().getAllResidents()) {
             try {
                 WDEreligion religion = plugin.getReligionManager().getReligion(resident.getReligionName());
-                String attitude = religion == null ? null : religion.getDoctrineAttitude(DOCTRINE_ID);
+                String attitude = plugin.getReligionManager().getMoodDoctrineAttitude(resident, DOCTRINE_ID);
                 Boolean compliant = RitualsDoctrineCalculator.assessLongAbsence(attitude);
-                if (religion == null || compliant == null
+                if (compliant == null
                         || now - resident.getLastRitualParticipationAt() < absenceThreshold) {
                     clearAbsencePenalty(resident.getUserUUID());
                     continue;
@@ -95,7 +94,8 @@ public final class RitualMoodDoctrineManager {
                     clearAbsencePenalty(resident.getUserUUID());
                     continue;
                 }
-                String source = ABSENCE_MOOD_PREFIX + religion.getIdeologyUuid();
+                String source = ABSENCE_MOOD_PREFIX
+                        + (religion == null ? "default" : religion.getIdeologyUuid());
                 boolean newlyPenalized = !residentsWithAbsencePenalty.contains(resident.getUserUUID());
                 plugin.getMoodManager().replacePersistentMoodModifier(
                         resident.getUserUUID(), ABSENCE_MOOD_PREFIX, source, -magnitude);

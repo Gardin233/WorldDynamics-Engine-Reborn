@@ -14,7 +14,7 @@ com.thatguycy.worlddynamicsengine.api.event
 <dependency>
     <groupId>com.thatguycy</groupId>
     <artifactId>WorldDynamicsEngine-Reborn</artifactId>
-    <version>0.3.0</version>
+    <version>0.4.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -113,7 +113,7 @@ public final class ExampleEventsPlugin extends JavaPlugin {
 - `requiresStrengthPoints()`：是否需要按 WDE 的财富公式计算强度点数，默认 `false`。
 - `isEligible(context)`：抽中该事件后进行的额外资格判定，默认允许。
 
-可在 `events.yml` 覆盖第三方事件权重：
+可在 `config/events/generation.yml` 覆盖第三方事件权重：
 
 ```yaml
 generation:

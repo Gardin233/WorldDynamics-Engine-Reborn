@@ -142,6 +142,23 @@ public final class TownHistoryManager {
         }
     }
 
+    /** Appends a structured event to the active town chronicle. */
+    public boolean recordEvent(String townName, String type, Map<String, Object> values) {
+        if (!enabled || townName == null || townName.isBlank() || type == null || type.isBlank()) {
+            return false;
+        }
+        TownChronicle book = activeByName(townName);
+        if (book == null) {
+            WDEtown record = plugin.getTownManager().getTown(townName);
+            if (record != null) observe(record);
+            book = activeByName(townName);
+        }
+        if (book == null || book.archived) return false;
+        book.events.add(event(type, book, values == null ? Map.of() : values));
+        persist(book);
+        return true;
+    }
+
     private TownChronicle open(Town town, long foundedAt, String eventType) {
         TownChronicle book = new TownChronicle(town.getUUID().toString(), town.getName(), foundedAt);
         book.snapshot.putAll(snapshot(plugin.getTownManager().getTown(town.getName()), town));

@@ -177,7 +177,7 @@ public class WDEresident implements ConfigurationSerializable {
                 Object rawDelta = change.get("delta");
                 Object rawExpiresAt = change.get("expiresAt");
                 if (!(rawDelta instanceof Number delta) || !(rawExpiresAt instanceof Number expiresAt)) continue;
-                String source = normalizeStringValue(change.get("source"));
+                String source = normalizeMoodSource(change.get("source"));
                 if (delta.intValue() != 0) {
                     moodChanges.add(new MoodChange(source.isBlank() ? "temporary" : source,
                             delta.intValue(), expiresAt.longValue()));
@@ -190,7 +190,7 @@ public class WDEresident implements ConfigurationSerializable {
         Object rawPersistentMoodChanges = map.get("persistentMoodChanges");
         if (rawPersistentMoodChanges instanceof Map<?, ?> changes) {
             for (Map.Entry<?, ?> entry : changes.entrySet()) {
-                String source = normalizeStringValue(entry.getKey());
+                String source = normalizeMoodSource(entry.getKey());
                 if (!(entry.getValue() instanceof Number delta) || source.isBlank()) {
                     continue;
                 }
@@ -907,6 +907,10 @@ public class WDEresident implements ConfigurationSerializable {
 
     private String normalizeStringValue(Object rawValue) {
         return rawValue == null ? "" : String.valueOf(rawValue).trim();
+    }
+
+    private String normalizeMoodSource(Object rawValue) {
+        return normalizeStringValue(rawValue).replace("namespace:wder/", "gardin233:wder/");
     }
 
     private static int clampMood(int mood) {

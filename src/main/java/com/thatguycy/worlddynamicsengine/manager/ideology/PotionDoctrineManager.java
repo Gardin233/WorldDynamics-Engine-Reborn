@@ -28,7 +28,7 @@ import org.bukkit.scheduler.BukkitTask;
 
 /** Handles potion-triggered alchemical dependence and doctrine mood changes. */
 public final class PotionDoctrineManager implements Listener {
-    private static final String DOCTRINE_ID = "namespace:wder/potions";
+    private static final String DOCTRINE_ID = "gardin233:wder/potions";
     private static final String CONFIG_PATH = "mood.doctrineActions.potions.";
     private static final String INEBRIATION_SOURCE = "potion:inebriation";
     static final String ALCHEMY_SOURCE_PREFIX = "potion:alchemy_dependency|";

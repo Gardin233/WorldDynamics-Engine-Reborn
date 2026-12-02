@@ -2,7 +2,6 @@ package com.thatguycy.worlddynamicsengine.manager.ideology;
 
 import com.palmergames.bukkit.towny.TownyAPI;
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
-import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
 import java.util.HashMap;
 import java.util.Map;
@@ -23,7 +22,7 @@ import org.bukkit.scheduler.BukkitTask;
 
 /** Awards the field-battle doctrine once per combat session fought in Towny wilderness. */
 public final class FieldBattleDoctrineManager implements Listener {
-    private static final String DOCTRINE_ID = "namespace:wder/field_battle";
+    private static final String DOCTRINE_ID = "gardin233:wder/field_battle";
     private static final String CONFIG_PATH = "mood.doctrineActions.fieldBattle.";
 
     private static final class CombatSession {
@@ -79,11 +78,9 @@ public final class FieldBattleDoctrineManager implements Listener {
 
     private void awardWildernessBonus(Player player, CombatSession session) {
         WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
-        WDEreligion religion = resident == null
-                ? null : plugin.getReligionManager().getReligion(resident.getReligionName());
-        if (religion == null || plugin.getReligionManager().getDoctrine(DOCTRINE_ID) == null) return;
+        if (resident == null || plugin.getReligionManager().getDoctrine(DOCTRINE_ID) == null) return;
 
-        String attitude = religion.getDoctrineAttitude(DOCTRINE_ID);
+        String attitude = plugin.getReligionManager().getMoodDoctrineAttitude(resident, DOCTRINE_ID);
         if (!FieldBattleDoctrineCalculator.earnsWildernessBonus(attitude, true)) return;
 
         plugin.getMoodManager().applyDoctrineOutcome(player, DOCTRINE_ID, attitude, true);

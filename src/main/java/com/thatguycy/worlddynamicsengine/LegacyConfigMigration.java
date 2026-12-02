@@ -63,7 +63,7 @@ final class LegacyConfigMigration {
             root.set("nationOrgLimit", null);
             root.set("moduleConfigMigrated", true);
 
-            logger.info("Migrated legacy config.yml entries into nation.yml, town.yml and organization.yml.");
+            logger.info("Migrated legacy config.yml entries into categorized political configs.");
         }
 
         if (ideologyConfig != null && hasLegacyIdeologyKeys) {
@@ -96,7 +96,7 @@ final class LegacyConfigMigration {
             root.set("economy.charges.religionForcedPlayerConversion", null);
             root.set("economy.charges.religionForcedTownConversion", null);
 
-            logger.info("Migrated ideology settings from config.yml into ideology.yml.");
+            logger.info("Migrated ideology settings from config.yml into config/culture/settings.yml.");
         }
 
         if (root.getInt("config-version", 0) < 5 || hasLegacyEconomyCostKeys || !root.isConfigurationSection("economy")) {

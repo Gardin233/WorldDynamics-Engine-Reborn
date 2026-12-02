@@ -34,11 +34,25 @@ abstract class RandomTextEvent implements GameEvent {
     protected final WorldDynamicsEngine plugin;
     private final String eventId;
     private final String configPath;
+    private final boolean requiresStrengthPoints;
+    private final boolean scaleStrengthWithOnlinePopulation;
 
     RandomTextEvent(WorldDynamicsEngine plugin, String eventId, String configPath) {
+        this(plugin, eventId, configPath, true);
+    }
+
+    RandomTextEvent(WorldDynamicsEngine plugin, String eventId, String configPath,
+                    boolean requiresStrengthPoints) {
+        this(plugin, eventId, configPath, requiresStrengthPoints, true);
+    }
+
+    RandomTextEvent(WorldDynamicsEngine plugin, String eventId, String configPath,
+                    boolean requiresStrengthPoints, boolean scaleStrengthWithOnlinePopulation) {
         this.plugin = plugin;
         this.eventId = eventId;
         this.configPath = configPath;
+        this.requiresStrengthPoints = requiresStrengthPoints;
+        this.scaleStrengthWithOnlinePopulation = scaleStrengthWithOnlinePopulation;
     }
 
     @Override
@@ -48,7 +62,11 @@ abstract class RandomTextEvent implements GameEvent {
 
     @Override
     public final boolean requiresStrengthPoints() {
-        return true;
+        return requiresStrengthPoints;
+    }
+
+    final boolean scalesStrengthForOnlinePopulation() {
+        return scaleStrengthWithOnlinePopulation;
     }
 
     @Override
@@ -73,6 +91,11 @@ abstract class RandomTextEvent implements GameEvent {
         return true;
     }
 
+    /** Prepares event-specific entities before presenting the offer to its target. */
+    protected boolean prepareOffer(RandomEventContext context, String personName) {
+        return true;
+    }
+
     @Override
     public final EventOccurrence execute(RandomEventContext context) {
         String townKey = context.townName().toLowerCase(java.util.Locale.ROOT);
@@ -86,6 +109,11 @@ abstract class RandomTextEvent implements GameEvent {
             long seed = new Random().nextLong();
             String personName = plugin.getTynanTextCompositionManager()
                     .generateRandomPersonName(language, seed);
+            if (!prepareOffer(context, personName)) {
+                PENDING_TOWNS.remove(townKey);
+                onFinished(context, false);
+                return null;
+            }
             var eventConfig = plugin.getEventManager().getConfig().getConfigurationSection(configPath);
             var rewardConfig = eventConfig == null ? null : eventConfig.getConfigurationSection("rewards");
             String rewardSelection = eventConfig == null
@@ -159,6 +187,7 @@ abstract class RandomTextEvent implements GameEvent {
         } catch (RuntimeException exception) {
             plugin.getEventManager().getRandomTextTaskManager().remove(context.eventId());
             PENDING_TOWNS.remove(townKey);
+            onFinished(context, false);
             plugin.getLogger().warning("Could not create random text event '" + eventId
                     + "': " + exception.getMessage());
             return null;
@@ -173,6 +202,26 @@ abstract class RandomTextEvent implements GameEvent {
 
     /** Starts the event-specific action; returning false keeps the reward unclaimed. */
     protected abstract boolean onAccepted(RandomEventContext context);
+
+    protected boolean onAccepted(RandomEventContext context, Player actor) {
+        return onAccepted(context);
+    }
+
+    /** Applies event-specific consequences when the offer is explicitly declined. */
+    protected void onDeclined(RandomEventContext context) {
+    }
+
+    protected void onFinished(RandomEventContext context, boolean successful) {
+    }
+
+    protected void onAcceptanceFailed(Player actor) {
+        actor.sendMessage(plugin.formatLocaleMessage(
+                actor.getLocale(), "random_text_event_start_failed"));
+    }
+
+    protected void onAcceptanceFailed(RandomEventContext context, Player actor) {
+        onAcceptanceFailed(actor);
+    }
 
     private void present(Player mayor, String title, String body, TextOffer offer) {
         DialogBase base = DialogBase.builder(component(title))
@@ -228,15 +277,16 @@ abstract class RandomTextEvent implements GameEvent {
         if (reward != null) {
             RandomEventContext currentContext = plugin.getEventManager()
                     .refreshTownContext(offer.context);
-            if (currentContext == null || !onAccepted(currentContext)) {
-                mayor.sendMessage(plugin.formatLocaleMessage(mayor.getLocale(),
-                        "random_text_event_start_failed"));
+            if (currentContext == null || !onAccepted(currentContext, mayor)) {
+                onAcceptanceFailed(offer.context, mayor);
                 plugin.getEventManager().finishEvent(offer.context.eventId(), false);
                 return;
             }
             grantReward(mayor, reward, offer.currency);
+        } else {
+            onDeclined(offer.context);
         }
-        plugin.getEventManager().finishEvent(offer.context.eventId(), false);
+        plugin.getEventManager().finishEvent(offer.context.eventId(), reward != null);
     }
 
     private String choiceLabel(RandomTextRewardPool.Choice choice, Player mayor,
@@ -388,6 +438,7 @@ abstract class RandomTextEvent implements GameEvent {
             closed = true;
             PENDING_TOWNS.remove(townKey);
             plugin.getEventManager().getRandomTextTaskManager().remove(eventId());
+            onFinished(context, successful);
         }
     }
 

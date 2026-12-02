@@ -2,7 +2,6 @@ package com.thatguycy.worlddynamicsengine.manager.ideology;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
-import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -32,7 +31,7 @@ public final class BondingPainDoctrineManager implements Listener {
     private static final String BONDING_PREFIX = "bonding:";
     private static final String BONDING_PETS_SOURCE = "bonding:pets";
     private static final String PAIN_PREFIX = "pain:";
-    private static final String PAIN_DOCTRINE = "namespace:wder/pain";
+    private static final String PAIN_DOCTRINE = "gardin233:wder/pain";
     private static final String PET_DEATH_SOURCE = "bondingPetDeath";
     private static final List<Double> DEFAULT_HEALTH_THRESHOLDS = List.of(0.75, 0.50, 0.25, 0.10);
     private static final List<Integer> DEFAULT_MOOD_STEPS = List.of(2, 4, 6, 10);
@@ -233,9 +232,7 @@ public final class BondingPainDoctrineManager implements Listener {
     }
 
     private String getPainAttitude(WDEresident resident) {
-        WDEreligion religion = plugin.getReligionManager().getReligion(resident.getReligionName());
-        if (religion == null) return "none";
-        String attitude = religion.getDoctrineAttitude(PAIN_DOCTRINE);
+        String attitude = plugin.getReligionManager().getMoodDoctrineAttitude(resident, PAIN_DOCTRINE);
         if (attitude == null || attitude.isBlank()) return "none";
         return attitude.substring(attitude.lastIndexOf('/') + 1);
     }

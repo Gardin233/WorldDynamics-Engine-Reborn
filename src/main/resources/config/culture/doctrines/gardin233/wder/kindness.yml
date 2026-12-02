@@ -1,0 +1,47 @@
+id: "gardin233:wder/kindness"
+title: "仁善"
+color: "&a"
+lore: "对于仁慈、宽和与善行的态度"
+meme:
+  - collectivist:
+      default:
+        - required
+      cant_use:
+        - neutral
+        - important
+        - joy
+  - individualist:
+      default:
+        - joy
+      cant_use:
+        - required
+        - important
+attitudes:
+  - neutral:
+      title: "无感"
+      color: "&7"
+      moodChange:
+        compliant: 0
+        violation: 0
+      lore: "仁善并非核心价值，有没有都不是重点。"
+  - required:
+      title: "必须"
+      color: "&d"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "善良不是可选美德，而是每个人必须遵守的准则。"
+  - important:
+      title: "重点"
+      color: "&b"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "仁善值得被重点强调，是理想共同体的重要基础。"
+  - joy:
+      title: "愉悦"
+      color: "&a"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "施与善意能带来积极满足，应被鼓励。"

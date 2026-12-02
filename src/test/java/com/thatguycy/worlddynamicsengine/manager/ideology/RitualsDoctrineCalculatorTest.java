@@ -10,9 +10,9 @@ class RitualsDoctrineCalculatorTest {
     @Test
     void promoteAttitudeIsRewardedForParticipationAndPenalizedForAbsence() {
         assertTrue(RitualsDoctrineCalculator.assessParticipation(
-                "namespace:wder/rituals/promote"));
+                "gardin233:wder/rituals/promote"));
         assertFalse(RitualsDoctrineCalculator.assessLongAbsence(
-                "namespace:wder/rituals/promote"));
+                "gardin233:wder/rituals/promote"));
     }
 
     @Test

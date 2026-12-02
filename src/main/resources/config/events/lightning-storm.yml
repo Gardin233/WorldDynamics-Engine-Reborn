@@ -1,0 +1,8 @@
+lightning-storm:
+  minimum-strikes-per-plot: 10
+  maximum-strikes-per-plot: 15
+  minimum-interval-seconds: 1
+  maximum-interval-seconds: 3
+  messages:
+    started: "§c闪电风暴席卷了 %town%！%plots% 个城镇地块将遭受雷击，预计共降下 %strikes% 道闪电。"
+

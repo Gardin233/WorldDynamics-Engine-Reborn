@@ -5,13 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.thatguycy.worlddynamicsengine.ConfigTestFixtures;
 import com.thatguycy.worlddynamicsengine.model.IdeologyDoctrineDefinition;
 import com.thatguycy.worlddynamicsengine.model.IdeologyMemeDefinition;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -21,6 +20,9 @@ class IdeologyRegistryParserTest {
     @Test
     void parsesBundledDefinitionsAndPreservesBuiltInAttitudeWeights() throws Exception {
         YamlConfiguration config = loadIdeologyConfig();
+        assertEquals(List.of("animal_taming"),
+                config.getStringList("memes.registry.nature_primacy.moodEffects.inspiration"),
+                String.valueOf(config.get("memes.registry.nature_primacy")));
         Map<String, IdeologyMemeDefinition> memes = new LinkedHashMap<>();
         Map<String, IdeologyDoctrineDefinition> doctrines = new LinkedHashMap<>();
         var warnings = new ArrayList<String>();
@@ -32,14 +34,14 @@ class IdeologyRegistryParserTest {
         assertTrue(memes.size() >= 18);
         assertTrue(doctrines.size() >= 28);
         assertTrue(warnings.isEmpty(), warnings.toString());
-        assertEquals(3, doctrines.get("namespace:wder/slaughter_animals")
-                .getAttitude("namespace:wder/slaughter_animals/taboo").getMoodWeight());
-        assertEquals(4, doctrines.get("namespace:wder/cannibalism")
-                .getAttitude("namespace:wder/cannibalism/greedy").getMoodWeight());
-        assertFalse(doctrines.get("namespace:wder/armor_wearing")
-                .getMemeConstraint("nudist").blocks("namespace:wder/armor_wearing/naked"));
-        assertTrue(doctrines.get("namespace:wder/armor_wearing")
-                .getMemeConstraint("nudist").blocks("namespace:wder/armor_wearing/fully_covered"));
+        assertEquals(3, doctrines.get("gardin233:wder/slaughter_animals")
+                .getAttitude("gardin233:wder/slaughter_animals/taboo").getMoodWeight());
+        assertEquals(4, doctrines.get("gardin233:wder/cannibalism")
+                .getAttitude("gardin233:wder/cannibalism/greedy").getMoodWeight());
+        assertFalse(doctrines.get("gardin233:wder/armor_wearing")
+                .getMemeConstraint("nudist").blocks("gardin233:wder/armor_wearing/naked"));
+        assertTrue(doctrines.get("gardin233:wder/armor_wearing")
+                .getMemeConstraint("nudist").blocks("gardin233:wder/armor_wearing/fully_covered"));
         assertTrue(memes.get("nature_primacy").getOutcomeEffects("inspiration").contains("animal_taming"));
         assertTrue(memes.get("ritualist").getOutcomeEffects("collapse").contains("dark_vision"));
     }
@@ -68,10 +70,9 @@ class IdeologyRegistryParserTest {
     }
 
     private static YamlConfiguration loadIdeologyConfig() throws Exception {
-        try (InputStream input = IdeologyRegistryParserTest.class.getResourceAsStream("/ideology.yml")) {
-            assertNotNull(input);
-            return YamlConfiguration.loadConfiguration(new InputStreamReader(input, StandardCharsets.UTF_8));
-        }
+        YamlConfiguration config = ConfigTestFixtures.loadCulture();
+        assertNotNull(config.getConfigurationSection("doctrines.registry"));
+        return config;
     }
 
     private static String normalizeMeme(String raw, Map<String, IdeologyMemeDefinition> memes) {

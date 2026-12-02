@@ -1,0 +1,30 @@
+id: "gardin233:wder/animal_resonance"
+title: "动物共鸣"
+color: "&b"
+lore: "对于与动物建立精神共鸣的态度"
+meme:
+  - animal_personhood:
+      default:
+        - powerful
+      cant_use:
+        - none
+  - nature_primacy:
+      default:
+        - powerful
+      cant_use:
+        - none
+attitudes:
+  - none:
+      title: "无"
+      color: "&7"
+      moodChange:
+        compliant: 0
+        violation: 0
+      lore: "并不重视这种联系，也不赋予特殊意义。"
+  - powerful:
+      title: "强力"
+      color: "&d"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "与动物的共鸣被视为强大而珍贵的能力。"

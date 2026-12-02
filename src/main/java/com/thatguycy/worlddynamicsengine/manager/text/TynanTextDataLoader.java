@@ -106,6 +106,17 @@ final class TynanTextDataLoader {
         return combined;
     }
 
+    static FileConfiguration mergeEventQuests(FileConfiguration custom, FileConfiguration defaults) {
+        YamlConfiguration merged = new YamlConfiguration();
+        if (defaults != null) {
+            copySection(defaults, merged, "");
+        }
+        if (custom != null) {
+            copySection(custom, merged, "");
+        }
+        return merged;
+    }
+
     private static void removeScienceFictionContent(ConfigurationSection section) {
         for (String key : new ArrayList<>(section.getKeys(false))) {
             Object filtered = removeScienceFictionValue(section.get(key));

@@ -33,4 +33,50 @@ class RaidSuccessTrackerTest {
 
         assertFalse(tracker.wasSuccessful());
     }
+
+    @Test
+    void succeedsWhenTheTownHasNoOnlineResidents() {
+        RaidSuccessTracker tracker = new RaidSuccessTracker();
+        tracker.addParticipant(UUID.randomUUID());
+
+        assertFalse(tracker.wasSuccessfulOrTownEmpty(false));
+        assertTrue(tracker.wasSuccessfulOrTownEmpty(true));
+    }
+
+    @Test
+    void succeedsWhenTheOnlyParticipantWhoHasNotDiedQuits() {
+        RaidSuccessTracker tracker = new RaidSuccessTracker();
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        UUID third = UUID.randomUUID();
+        tracker.addParticipant(first);
+        tracker.addParticipant(second);
+        tracker.addParticipant(third);
+
+        tracker.recordDeath(first);
+        tracker.recordDeath(second);
+        assertFalse(tracker.wasSuccessful());
+
+        tracker.recordQuit(third);
+
+        assertTrue(tracker.wasSuccessful());
+    }
+
+    @Test
+    void quittingOneUnresolvedParticipantDoesNotResolveOthers() {
+        RaidSuccessTracker tracker = new RaidSuccessTracker();
+        UUID deadParticipant = UUID.randomUUID();
+        UUID firstUnresolved = UUID.randomUUID();
+        UUID secondUnresolved = UUID.randomUUID();
+        tracker.addParticipant(deadParticipant);
+        tracker.addParticipant(firstUnresolved);
+        tracker.addParticipant(secondUnresolved);
+
+        tracker.recordDeath(deadParticipant);
+        tracker.recordQuit(firstUnresolved);
+
+        assertFalse(tracker.wasSuccessful());
+        tracker.recordQuit(secondUnresolved);
+        assertTrue(tracker.wasSuccessful());
+    }
 }

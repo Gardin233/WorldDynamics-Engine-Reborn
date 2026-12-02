@@ -2,7 +2,6 @@ package com.thatguycy.worlddynamicsengine.manager.ideology;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
-import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -18,7 +17,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 
 /** Maintains a persistent mood modifier from the player's current indoor state. */
 public final class IndoorsDoctrineManager implements Listener {
-    private static final String DOCTRINE_ID = "namespace:wder/indoors";
+    private static final String DOCTRINE_ID = "gardin233:wder/indoors";
 
     private final WorldDynamicsEngine plugin;
     private final Map<UUID, String> notifiedViolations = new HashMap<>();
@@ -60,14 +59,12 @@ public final class IndoorsDoctrineManager implements Listener {
         }
 
         WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
-        WDEreligion religion = resident == null
-                ? null : plugin.getReligionManager().getReligion(resident.getReligionName());
-        if (religion == null || plugin.getReligionManager().getDoctrine(DOCTRINE_ID) == null) {
+        if (resident == null || plugin.getReligionManager().getDoctrine(DOCTRINE_ID) == null) {
             clearPlayer(player);
             return;
         }
 
-        String attitude = religion.getDoctrineAttitude(DOCTRINE_ID);
+        String attitude = plugin.getReligionManager().getMoodDoctrineAttitude(resident, DOCTRINE_ID);
         Boolean compliant = IndoorsDoctrineCalculator.assess(
                 player.getLocation().getBlock().getLightFromSky(), attitude);
         if (compliant == null) {

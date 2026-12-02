@@ -1,0 +1,8 @@
+id: "nature_primacy"
+title: "自然至上"
+color: "&2"
+description: "人类是完美大自然中的污点。"
+icon: OAK_SAPLING
+moodEffects:
+  inspiration:
+    - animal_taming

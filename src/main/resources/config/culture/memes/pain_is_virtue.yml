@@ -1,0 +1,9 @@
+id: "pain_is_virtue"
+title: "苦痛美德"
+color: "&5"
+description: "美德是通过自己和他人的痛苦表现出来的。"
+moodEffects:
+  collapse:
+    - self_harm
+  inspiration:
+    - stretch

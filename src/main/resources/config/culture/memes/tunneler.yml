@@ -1,0 +1,7 @@
+id: "tunneler"
+title: "地底之心"
+color: "&2"
+description: "人类应该生活在地下，享受地下深处甜美多汁的果实。"
+moodEffects:
+  inspiration:
+    - mining_incentive

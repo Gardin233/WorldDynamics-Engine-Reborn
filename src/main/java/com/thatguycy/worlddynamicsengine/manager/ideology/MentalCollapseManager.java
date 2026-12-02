@@ -3,7 +3,6 @@ package com.thatguycy.worlddynamicsengine.manager.ideology;
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import com.thatguycy.worlddynamicsengine.event.PlayerMoodEvent;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
-import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -67,7 +66,7 @@ import org.bukkit.util.Vector;
 /** Applies and resumes severity-based, timed mental-collapse effects. */
 public final class MentalCollapseManager implements Listener {
     private static final String MANUAL_COLLAPSE_FLAG = "wde:manual_collapse";
-    private static final String NONHUMANIZATION_DOCTRINE_ID = "namespace:wder/nonhumanization";
+    private static final String NONHUMANIZATION_DOCTRINE_ID = "gardin233:wder/nonhumanization";
     private static final Set<Material> HAZARDOUS_WANDER_BLOCKS = Set.of(
             Material.CACTUS, Material.CAMPFIRE, Material.SOUL_CAMPFIRE, Material.FIRE,
             Material.SOUL_FIRE, Material.MAGMA_BLOCK, Material.SWEET_BERRY_BUSH,
@@ -402,10 +401,8 @@ public final class MentalCollapseManager implements Listener {
     private boolean hasRequiredNonhumanizationAttitude(Player player) {
         if (player == null) return false;
         WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
-        WDEreligion religion = resident == null
-                ? null : plugin.getReligionManager().getReligion(resident.getReligionName());
-        if (religion == null) return false;
-        String attitude = plugin.getReligionManager().getConfiguredDoctrineAttitudes(religion)
+        if (resident == null) return false;
+        String attitude = plugin.getReligionManager().getMoodDoctrineAttitudes(resident)
                 .get(NONHUMANIZATION_DOCTRINE_ID);
         return isRequiredNonhumanizationAttitude(NONHUMANIZATION_DOCTRINE_ID, attitude);
     }

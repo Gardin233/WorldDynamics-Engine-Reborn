@@ -33,7 +33,7 @@ class MiningDoctrineCalculatorTest {
 
     @Test
     void miningAttitudesClassifyAsViolationNeutralOrUnmapped() {
-        assertFalse(MiningDoctrineCalculator.assess("namespace:wder/mining/taboo"));
+        assertFalse(MiningDoctrineCalculator.assess("gardin233:wder/mining/taboo"));
         assertFalse(MiningDoctrineCalculator.assess("fear"));
         assertTrue(MiningDoctrineCalculator.assess("neutral"));
         assertNull(MiningDoctrineCalculator.assess("support"));

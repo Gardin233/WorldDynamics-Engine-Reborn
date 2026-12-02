@@ -1,0 +1,34 @@
+refugees:
+  maximum-level: 5
+  # Set a weight to 0 to disable that profession.
+  profession-weights:
+    ARMORER: 1.0
+    BUTCHER: 1.0
+    CARTOGRAPHER: 1.0
+    CLERIC: 1.0
+    FARMER: 1.0
+    FISHERMAN: 1.0
+    FLETCHER: 1.0
+    LEATHERWORKER: 1.0
+    LIBRARIAN: 1.0
+    MASON: 1.0
+    SHEPHERD: 1.0
+    TOOLSMITH: 1.0
+    WEAPONSMITH: 1.0
+  # Levels above maximum-level are ignored. Set a weight to 0 to disable that level.
+  level-weights:
+    1: 1.0
+    2: 1.0
+    3: 1.0
+    4: 1.0
+    5: 1.0
+  spawn:
+    minimum-radius: 32
+    maximum-radius: 64
+    location-attempts: 40
+    attempts-per-villager: 20
+    group-radius: 4
+  messages:
+    arrived: "§e一群可怜的村民来到了 %town% 附近（%count% 人），他们正在城镇外围等待安置。"
+
+# The invasion ends when any obsidian block in the portal frame is broken.

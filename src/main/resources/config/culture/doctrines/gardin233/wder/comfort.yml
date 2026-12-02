@@ -1,0 +1,19 @@
+id: "gardin233:wder/comfort"
+title: "舒适"
+color: "&b"
+lore: "对于安逸、享受与舒适环境的态度"
+attitudes:
+  - none:
+      title: "无"
+      color: "&7"
+      moodChange:
+        compliant: 0
+        violation: 0
+      lore: "舒适与否都不是信条关注的重点。"
+  - indifferent:
+      title: "漠视"
+      color: "&6"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "舒适并不重要，过度追求只会腐化心志。"

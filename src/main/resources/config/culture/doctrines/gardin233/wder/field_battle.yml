@@ -1,0 +1,25 @@
+id: "gardin233:wder/field_battle"
+title: "野战"
+color: "&6"
+lore: "对于开阔地正面作战的态度"
+meme:
+  - tunneler:
+      default:
+        - neutral
+      cant_use:
+        - enjoy
+attitudes:
+  - neutral:
+      title: "无态度"
+      color: "&7"
+      moodChange:
+        compliant: 0
+        violation: 0
+      lore: "野战只是一种战斗方式，本身并无价值倾向。"
+  - enjoy:
+      title: "喜好"
+      color: "&b"
+      moodChange:
+        compliant: 1
+        violation: 1
+      lore: "在旷野正面交锋才能体现勇武与决断。"

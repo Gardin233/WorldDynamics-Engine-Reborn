@@ -1,0 +1,33 @@
+# Global scheduling belongs to EventManager; event sections only configure selected event behavior.
+generation:
+  enabled: true
+  # Event checks run every five minutes (20 ticks per second).
+  check-interval-ticks: 6000
+  chance-per-town-check: 0.05
+  # Applied after chance-per-town-check succeeds; every draw is independent.
+  no-event-chance: 0.25
+  # Available variable: wealth (town wealth). Supports arithmetic, parentheses, min/max/floor/ceil/abs.
+  # Strength events share this formula and online-population scaling.
+  # Each event applies its private multiplier, rounded up, before spawning.
+  strength-formula: "max(1, floor(wealth / 10000))"
+  maximum-strength-points: 100
+  # Successful raids and successful nether invasions deduct this percent from balances.
+  # Set to 0 to disable the penalty; values are clamped to 0..100.
+  successful-raid-loss-percent: 1.0
+  # Weights are centrally selected by EventManager; zero disables that event type.
+  event-weights:
+    raiding: 1.0
+    zombie_siege: 1.0
+    caravan: 1.0
+    lightning_storm: 1.0
+    refugees: 1.0
+    nether_invasion: 1.0
+    wandering_livestock: 1.0
+    maddened_animals: 1.0
+    phantom_migration: 1.0
+    children_request: 1.0
+    mislead_enemies: 1.0
+    weird_villager: 1.0
+
+# Attack events require a town wealth of at least one resident value plus four plots:
+# 1000 + (4 * 50) = 1200, using the defaults in town.yml.

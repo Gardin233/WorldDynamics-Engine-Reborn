@@ -1,7 +1,6 @@
 package com.thatguycy.worlddynamicsengine.manager.ideology;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
-import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
 import com.thatguycy.worlddynamicsengine.util.TextColors;
 import java.time.Duration;
@@ -350,10 +349,8 @@ public final class InspirationManager implements Listener {
             return false;
         }
         WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
-        WDEreligion religion = resident == null
-                ? null : plugin.getReligionManager().getReligion(resident.getReligionName());
-        if (religion == null) return false;
-        for (String memeId : plugin.getReligionManager().getConfiguredMemes(religion.getMemes())) {
+        if (resident == null) return false;
+        for (String memeId : plugin.getReligionManager().getMoodMemes(resident)) {
             var meme = plugin.getReligionManager().getMeme(memeId);
             if (meme != null && meme.getOutcomeEffects("inspiration").stream()
                     .anyMatch(configured -> effectId.equalsIgnoreCase(configured))) {

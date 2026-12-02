@@ -1,7 +1,6 @@
 package com.thatguycy.worlddynamicsengine.manager.ideology;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
-import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
 import org.bukkit.Bukkit;
 import org.bukkit.Statistic;
@@ -14,7 +13,7 @@ import org.bukkit.event.player.PlayerStatisticIncrementEvent;
 
 /** Tracks sleep-related comfort doctrine mood for players with the indifferent attitude. */
 public final class ComfortDoctrineManager implements Listener {
-    private static final String DOCTRINE_ID = "namespace:wder/comfort";
+    private static final String DOCTRINE_ID = "gardin233:wder/comfort";
     private static final String CONFIG_PATH = "mood.doctrineActions.comfort.";
     private static final String NO_SLEEP_MOOD_PREFIX = "doctrine|" + DOCTRINE_ID + "|";
     private static final long TICKS_PER_MINECRAFT_DAY = 24_000L;
@@ -114,9 +113,8 @@ public final class ComfortDoctrineManager implements Listener {
     }
 
     private String getAttitude(WDEresident resident) {
-        WDEreligion religion = plugin.getReligionManager().getReligion(resident.getReligionName());
-        if (religion == null || plugin.getReligionManager().getDoctrine(DOCTRINE_ID) == null) return null;
-        String attitude = religion.getDoctrineAttitude(DOCTRINE_ID);
+        if (plugin.getReligionManager().getDoctrine(DOCTRINE_ID) == null) return null;
+        String attitude = plugin.getReligionManager().getMoodDoctrineAttitude(resident, DOCTRINE_ID);
         if (attitude == null || attitude.isBlank()) return null;
         int separator = attitude.lastIndexOf('/');
         return (separator < 0 ? attitude : attitude.substring(separator + 1))

@@ -17,7 +17,7 @@ import org.bukkit.entity.Player;
 public final class PlayerGiftManager {
     private static final String STORAGE_CATEGORY = "player_gifts";
     private static final String STORAGE_KEY = "ledger";
-    private static final String KINDNESS_DOCTRINE = "namespace:wder/kindness";
+    private static final String KINDNESS_DOCTRINE = "gardin233:wder/kindness";
     private static final long MINUTE_MILLIS = 60_000L;
     private static final long HOUR_MILLIS = 60L * MINUTE_MILLIS;
 
