@@ -1,7 +1,7 @@
 package com.thatguycy.worlddynamicsengine.command;
 
 import com.palmergames.bukkit.towny.TownyUniverse;
-import com.thatguycy.worlddynamicsengine.manager.background.BackgroundManager;
+import com.thatguycy.worlddynamicsengine.api.background.BackgroundSystem;
 import com.thatguycy.worlddynamicsengine.manager.ideology.religion.ReligionManager;
 import com.thatguycy.worlddynamicsengine.manager.organization.OrgManager;
 import com.thatguycy.worlddynamicsengine.model.background.RoleBackgroundStage;
@@ -245,7 +245,7 @@ public class MyTabCompleter implements TabCompleter {
                 completions.addAll(Arrays.asList("childhood", "adulthood", "儿童时期", "成年时期"));
             } else if (rootArg.equals("background") && args.length == 4
                     && (args[1].equalsIgnoreCase("info") || args[1].equalsIgnoreCase("choose"))) {
-                BackgroundManager backgroundManager = WorldDynamicsEngine.getInstance().getBackgroundManager();
+                BackgroundSystem backgroundManager = WorldDynamicsEngine.getInstance().getBackgroundSystem();
                 RoleBackgroundStage stage = RoleBackgroundStage.fromString(args[2]);
                 if (backgroundManager != null && stage != null) {
                     completions.addAll(backgroundManager.getBackgroundIds(stage));
@@ -432,13 +432,14 @@ public class MyTabCompleter implements TabCompleter {
                 TownyUniverse.getInstance().getNations().forEach(nation -> completions.add(nation.getName()));
             } else if (args[0].equalsIgnoreCase("nation") && args.length == 3) {
                 completions.addAll(Arrays.asList("menu", "setgovtype", "setgovleader", "startelection", "addgovmember", "kickgovmember",
+                        "appointposition", "dismissposition", "withdraw", "historyadd", "historyedit",
                         "appointarmycommander", "votearmycommander", "enlistarmymember", "dischargearmymember", "tpconscript", "tpchaircommander", "settowntax", "voteleader",
                         "adddiplomat", "removediplomat"));
             } else if (args[0].equalsIgnoreCase("nation") && args.length == 4) {
                 switch (args[2].toLowerCase()) {
                     case "setgovtype":
                         completions.addAll(WorldDynamicsEngine.getInstance().getValidGovernmentTypes());
-                        completions.addAll(Arrays.asList("独裁", "民主", "贵族议会"));
+                        completions.addAll(Arrays.asList("独裁", "民主", "贵族议会", "君主议会制"));
                         break;
                     case "voteleader":
                         com.thatguycy.worlddynamicsengine.model.WDEnation voteNation = WorldDynamicsEngine.getInstance().getNationManager().getNation(args[1]);
@@ -467,12 +468,39 @@ public class MyTabCompleter implements TabCompleter {
                     case "removediplomat":
                         completions.addAll(onlinePlayerNames);
                         break;
+                    case "appointposition":
+                        var registry = WorldDynamicsEngine.getInstance().getGovernmentPositionRegistry();
+                        if (registry != null) {
+                            registry.getPositions().forEach(position -> {
+                                completions.add(position.id());
+                                completions.add(position.displayName());
+                            });
+                        }
+                        break;
+                    case "dismissposition":
+                        var positionRegistry = WorldDynamicsEngine.getInstance().getGovernmentPositionRegistry();
+                        if (positionRegistry != null) {
+                            positionRegistry.getPositions().forEach(position -> {
+                                if (!positionRegistry.getMembers(args[1], position.id()).isEmpty()) {
+                                    completions.add(position.id());
+                                }
+                            });
+                        }
+                        break;
                     case "settowntax":
                         TownyUniverse.getInstance().getTowns().forEach(town -> completions.add(town.getName()));
                         break;
                 }
-            } else if (args[0].equalsIgnoreCase("nation") && args.length == 5 && args[2].equalsIgnoreCase("settowntax")) {
-                completions.addAll(Arrays.asList("fixed", "定额"));
+            } else if (args[0].equalsIgnoreCase("nation") && args.length == 5
+                    && (args[2].equalsIgnoreCase("settowntax")
+                            || args[2].equalsIgnoreCase("appointposition")
+                            || args[2].equalsIgnoreCase("dismissposition"))) {
+                if (args[2].equalsIgnoreCase("settowntax")) completions.addAll(Arrays.asList("fixed", "定额"));
+                else if (args[2].equalsIgnoreCase("appointposition")) completions.addAll(onlinePlayerNames);
+                else {
+                    var registry = WorldDynamicsEngine.getInstance().getGovernmentPositionRegistry();
+                    if (registry != null) completions.addAll(registry.getMembers(args[1], args[3]));
+                }
             } else if (args[0].equalsIgnoreCase("diplomacy") && args.length == 2) {
                 completions.addAll(Arrays.asList("help", "setrelation", "trading", "viewtrading", "relations", "visit", "letter", "letters", "readletter"));
             } else if (args[0].equalsIgnoreCase("diplomacy") && args.length == 3) {

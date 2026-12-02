@@ -1,6 +1,6 @@
 package com.thatguycy.worlddynamicsengine.listener.background;
 
-import com.thatguycy.worlddynamicsengine.manager.background.BackgroundManager;
+import com.thatguycy.worlddynamicsengine.api.background.BackgroundSystem;
 import com.thatguycy.worlddynamicsengine.manager.governance.ResidentManager;
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import org.bukkit.event.EventHandler;
@@ -14,12 +14,11 @@ import org.bukkit.event.player.PlayerMoveEvent;
  */
 public class PlayerBackgroundListener implements Listener {
     private final WorldDynamicsEngine plugin;
-    private final BackgroundManager backgroundManager;
     private final ResidentManager residentManager;
 
-    public PlayerBackgroundListener(WorldDynamicsEngine plugin, BackgroundManager backgroundManager, ResidentManager residentManager) {
+    public PlayerBackgroundListener(WorldDynamicsEngine plugin, BackgroundSystem ignored,
+                                   ResidentManager residentManager) {
         this.plugin = plugin;
-        this.backgroundManager = backgroundManager;
         this.residentManager = residentManager;
     }
 
@@ -27,14 +26,15 @@ public class PlayerBackgroundListener implements Listener {
     public void onPlayerJoin(PlayerJoinEvent event) {
         residentManager.getOrCreateResident(event.getPlayer().getUniqueId(), event.getPlayer().getName());
         plugin.getServer().getScheduler().runTask(plugin, () -> {
-            backgroundManager.applyPendingBonuses(event.getPlayer());
-            backgroundManager.promptSelectionIfNeeded(event.getPlayer());
+            BackgroundSystem backgrounds = plugin.getBackgroundSystem();
+            backgrounds.applyPendingBonuses(event.getPlayer());
+            backgrounds.promptSelectionIfNeeded(event.getPlayer());
         });
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onPlayerMove(PlayerMoveEvent event) {
-        if (!backgroundManager.shouldLockMovement(event.getPlayer()) || event.getTo() == null) {
+        if (!plugin.getBackgroundSystem().shouldLockMovement(event.getPlayer()) || event.getTo() == null) {
             return;
         }
 

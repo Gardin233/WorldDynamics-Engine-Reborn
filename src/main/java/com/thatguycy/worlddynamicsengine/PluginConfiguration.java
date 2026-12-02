@@ -439,6 +439,7 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
         dropsConfigFile = files.resolve("config/gameplay/drops.yml");
         nationConfig = files.load(nationConfigFile);
         townConfig = files.load(townConfigFile);
+        ensureNationGovernmentDefaults();
         ensureRallyDefaults(nationConfig, nationConfigFile, "250.00", "62.50");
         ensureRallyDefaults(townConfig, townConfigFile, "100.00", "25.00");
         ensureTownHistoryDefaults();
@@ -460,6 +461,41 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
         files.save(backgroundConfig, backgroundConfigFile);
         files.save(backgroundStagesConfig, backgroundStagesConfigFile);
         files.save(dropsConfig, dropsConfigFile);
+    }
+
+    private void ensureNationGovernmentDefaults() {
+        boolean changed = false;
+        List<String> validTypes = new java.util.ArrayList<>(nationConfig.getStringList("validGovernmentTypes"));
+        List<String> defaultTypes = nationConfig.contains("validGovernmentTypes")
+                ? List.of("MONARCHIC_PARLIAMENT")
+                : List.of("DICTATORSHIP", "DEMOCRACY", "NOBLE_COUNCIL", "MONARCHIC_PARLIAMENT");
+        for (String defaultType : defaultTypes) {
+            if (validTypes.stream().noneMatch(type -> defaultType.equalsIgnoreCase(type))) {
+                validTypes.add(defaultType);
+                changed = true;
+            }
+        }
+        if (changed) {
+            nationConfig.set("validGovernmentTypes", validTypes);
+        }
+        Map<String, Object> defaults = new java.util.LinkedHashMap<>();
+        defaults.put("government.parliament.minimumMembers", 3);
+        defaults.put("government.parliament.maximumPopulationRatio", 0.2D);
+        List<String> positions = List.of("diplomat", "marshal", "regent", "treasurer", "state_minister", "chronicler");
+        for (String government : List.of("dictatorship", "democracy", "noble_council", "monarchic_parliament")) {
+            for (String position : positions) {
+                defaults.put("government.positions." + government + "." + position, 1);
+            }
+        }
+        for (Map.Entry<String, Object> entry : defaults.entrySet()) {
+            if (!nationConfig.contains(entry.getKey())) {
+                nationConfig.set(entry.getKey(), entry.getValue());
+                changed = true;
+            }
+        }
+        if (changed) {
+            files.save(nationConfig, nationConfigFile);
+        }
     }
 
     private void ensureRallyDefaults(FileConfiguration config, File file,

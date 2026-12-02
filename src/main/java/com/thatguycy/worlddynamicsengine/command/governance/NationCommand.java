@@ -108,6 +108,31 @@ public class NationCommand implements CommandExecutor {
                         sender.sendMessage(TextColors.RED + WorldDynamicsEngine.getInstance().getLocaleMessage(WorldDynamicsEngine.getInstance().userLang, "unknownsub"));
                         return true;
                     }
+                case "appointposition":
+                    if (WorldDynamicsEngine.getInstance().govEnabled) {
+                        return handleAppointGovernmentPosition(sender, nation, args);
+                    }
+                    return unavailable(sender);
+                case "dismissposition":
+                    if (WorldDynamicsEngine.getInstance().govEnabled) {
+                        return handleDismissGovernmentPosition(sender, nation, args);
+                    }
+                    return unavailable(sender);
+                case "withdraw":
+                    if (WorldDynamicsEngine.getInstance().govEnabled) {
+                        return handleWithdrawNationTreasury(sender, nation, args);
+                    }
+                    return unavailable(sender);
+                case "historyadd":
+                    if (WorldDynamicsEngine.getInstance().govEnabled) {
+                        return handleAddCustomHistoryEntry(sender, nation, args);
+                    }
+                    return unavailable(sender);
+                case "historyedit":
+                    if (WorldDynamicsEngine.getInstance().govEnabled) {
+                        return handleEditCustomHistoryEntry(sender, nation, args);
+                    }
+                    return unavailable(sender);
                 case "kickgovmember":
                     if (WorldDynamicsEngine.getInstance().govEnabled) {
                         return handleKickGovMember(sender, nation, args, WorldDynamicsEngine.getInstance());
@@ -212,6 +237,17 @@ public class NationCommand implements CommandExecutor {
         // 格式化政府成员列表
         String membersList = String.join(", ", nation.getGovernmentMembers());
         sender.sendMessage(TextColors.YELLOW + msg("nation_info_government_members") + TextColors.WHITE + (membersList.isEmpty() ? msg("common_none") : membersList));
+        var positionRegistry = WorldDynamicsEngine.getInstance().getGovernmentPositionRegistry();
+        if (positionRegistry != null) {
+            for (var position : positionRegistry.getPositions()) {
+                List<String> holders = positionRegistry.getMembers(nationName, position.id());
+                if (!holders.isEmpty() || "parliamentarian".equals(position.id())) {
+                    sender.sendMessage(TextColors.YELLOW + formatGovernmentPositionName(position) + ": "
+                            + TextColors.WHITE + String.join(", ", holders) + TextColors.GRAY
+                            + " (" + holders.size() + "/" + positionRegistry.getMaximumMembers(nationName, position.id()) + ")");
+                }
+            }
+        }
 
         sender.sendMessage(TextColors.YELLOW + msg("nation_info_army_commander") + TextColors.WHITE + nation.getArmyLeader());
 
@@ -220,9 +256,10 @@ public class NationCommand implements CommandExecutor {
         sender.sendMessage(TextColors.YELLOW + msg("nation_info_army_members") + TextColors.WHITE + (armyMembersList.isEmpty() ? msg("common_none") : armyMembersList));
         String townList = String.join(", ", nation.getTownNames());
         sender.sendMessage(TextColors.YELLOW + msg("nation_info_towns") + TextColors.WHITE + (townList.isEmpty() ? msg("common_none") : townList));
-        boolean showElections = !"DICTATORSHIP".equalsIgnoreCase(nation.getGovernmentType());
+        boolean showElections = governmentSelection(nation)
+                != com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection.DIRECT_APPOINTMENT;
         if (showElections && nation.hasActiveElection()) {
-            if ("DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType()) && !nation.getGovernmentLeaderCandidates().isEmpty()) {
+            if (isScheduledElectionGovernment(nation) && !nation.getGovernmentLeaderCandidates().isEmpty()) {
                 sender.sendMessage(TextColors.YELLOW + msg("nation_info_pending_leader_vote") + TextColors.WHITE + formatCandidateList(nation.getGovernmentLeaderCandidates()));
                 sender.sendMessage(TextColors.YELLOW + msg("nation_info_current_votes") + TextColors.WHITE + summarizeCandidateVotes(nationManager.countGovernmentLeaderBallots(nation)));
             } else if (nation.getPendingGovernmentLeader() != null && !nation.getPendingGovernmentLeader().equalsIgnoreCase("None")) {
@@ -231,7 +268,7 @@ public class NationCommand implements CommandExecutor {
             }
         }
         if (showElections && nation.hasActiveArmyCommanderVote()) {
-            if ("DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType()) && !nation.getArmyCommanderCandidates().isEmpty()) {
+            if (isScheduledElectionGovernment(nation) && !nation.getArmyCommanderCandidates().isEmpty()) {
                 sender.sendMessage(TextColors.YELLOW + msg("nation_info_pending_army_commander_vote") + TextColors.WHITE + formatCandidateList(nation.getArmyCommanderCandidates()));
                 sender.sendMessage(TextColors.YELLOW + msg("nation_info_current_votes") + TextColors.WHITE + summarizeCandidateVotes(nationManager.countArmyCommanderBallots(nation)));
             } else if (nation.getPendingArmyCommander() != null && !nation.getPendingArmyCommander().equalsIgnoreCase("None")) {
@@ -274,9 +311,19 @@ public class NationCommand implements CommandExecutor {
                 .collect(java.util.stream.Collectors.joining(", "));
 
         // 检查提供的政府类型是否有效
-        if (!validGovTypes.contains(govType.toUpperCase())) {
+        if (validGovTypes.stream().noneMatch(type -> type.equalsIgnoreCase(govType))) {
             sender.sendMessage(TextColors.RED + msg("nation_invalid_govtype", validGovTypeDisplay));
             return true;
+        }
+        if ("MONARCHIC_PARLIAMENT".equals(govType)) {
+            int required = plugin.getGovernmentPositionRegistry() instanceof com.thatguycy.worlddynamicsengine.manager.governance.GovernmentPositionRegistryImpl registry
+                    ? registry.getParliamentMinimumMembers() : 3;
+            int current = plugin.getGovernmentPositionRegistry() == null ? 0
+                    : plugin.getGovernmentPositionRegistry().getMembers(nation.getNationName(), "parliamentarian").size();
+            if (current < required) {
+                sender.sendMessage(TextColors.RED + msg("nation_parliament_minimum_members", required));
+                return true;
+            }
         }
         if (nationManager.isNationRegimeLocked(nation)) {
             sender.sendMessage(TextColors.RED + msg("nation_regime_locked"));
@@ -294,7 +341,10 @@ public class NationCommand implements CommandExecutor {
         nation.setArmyCommanderCandidates(new java.util.ArrayList<>());
         nation.setArmyCommanderBallots(new java.util.HashMap<>());
         nation.setArmyElectionEndAt(0L);
-        if ("DEMOCRACY".equalsIgnoreCase(govType)) {
+        var government = plugin.getNationGovernmentRegistry() == null ? null
+                : plugin.getNationGovernmentRegistry().getGovernment(govType);
+        if (government != null && government.leaderSelection()
+                == com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection.SCHEDULED_ELECTION) {
             nation.setElectionIntervalDays(nationManager.getDefaultNationElectionIntervalDays());
             nation.setLastElectionAt(System.currentTimeMillis());
             nation.setElectionEndAt(0L);
@@ -322,8 +372,14 @@ public class NationCommand implements CommandExecutor {
             return true;
         }
 
-        if ("DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())) {
-            sender.sendMessage(TextColors.RED + msg("nation_democracy_setgovleader_disabled"));
+        var selection = governmentSelection(nation);
+        if (selection == com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection.SCHEDULED_ELECTION) {
+            sender.sendMessage(TextColors.RED + msg("DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())
+                    ? "nation_democracy_setgovleader_disabled" : "nation_scheduled_setgovleader_disabled"));
+            return true;
+        }
+        if (selection == com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection.LIFELONG) {
+            sender.sendMessage(TextColors.RED + msg("nation_lifelong_leader_unchangeable"));
             return true;
         }
 
@@ -333,7 +389,7 @@ public class NationCommand implements CommandExecutor {
             return true;
         }
 
-        if ("DICTATORSHIP".equalsIgnoreCase(nation.getGovernmentType())) {
+        if (selection == com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection.DIRECT_APPOINTMENT) {
             nation.setGovernmentLeader(newLeaderName);
             nation.setPendingGovernmentLeader("None");
             nation.setGovernmentLeaderVotes(new java.util.HashMap<>());
@@ -342,10 +398,12 @@ public class NationCommand implements CommandExecutor {
             sender.sendMessage(TextColors.GREEN + msg("nation_govleader_set", newLeaderName, nation.getNationName()));
         } else {
             nationManager.startNationLeadershipVote(nation, newLeaderName);
-            if ("DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())) {
+            if (selection == com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection.SCHEDULED_ELECTION) {
                 sender.sendMessage(TextColors.GREEN + msg("nation_democracy_election_started", formatCandidateList(nation.getGovernmentLeaderCandidates())));
-            } else {
+            } else if ("NOBLE_COUNCIL".equalsIgnoreCase(nation.getGovernmentType())) {
                 sender.sendMessage(TextColors.GREEN + msg("nation_noble_vote_started", newLeaderName));
+            } else {
+                sender.sendMessage(TextColors.GREEN + msg("nation_national_vote_started", newLeaderName));
             }
         }
 
@@ -359,8 +417,8 @@ public class NationCommand implements CommandExecutor {
             return true;
         }
 
-        if (!"DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())) {
-            sender.sendMessage(TextColors.RED + msg("nation_start_election_democracy_only"));
+        if (!isScheduledElectionGovernment(nation)) {
+            sender.sendMessage(TextColors.RED + msg("nation_start_election_scheduled_only"));
             return true;
         }
 
@@ -380,11 +438,15 @@ public class NationCommand implements CommandExecutor {
 
         String excludedLeader = sender.getName();
         if (!nationManager.startEarlyDemocracyLeadershipElection(nation, excludedLeader)) {
-            sender.sendMessage(TextColors.RED + msg("nation_no_democracy_candidates_after_exclusion"));
+            sender.sendMessage(TextColors.RED + msg("DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())
+                    ? "nation_no_democracy_candidates_after_exclusion"
+                    : "nation_no_scheduled_candidates_after_exclusion"));
             return true;
         }
 
-        sender.sendMessage(TextColors.GREEN + msg("nation_democracy_early_election_started", excludedLeader, formatCandidateList(nation.getGovernmentLeaderCandidates())));
+        sender.sendMessage(TextColors.GREEN + msg("DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())
+                ? "nation_democracy_early_election_started" : "nation_scheduled_early_election_started",
+                excludedLeader, formatCandidateList(nation.getGovernmentLeaderCandidates())));
         return true;
     }
 
@@ -409,7 +471,7 @@ public class NationCommand implements CommandExecutor {
             return true;
         }
 
-        if ("DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())) {
+        if (isScheduledElectionGovernment(nation)) {
             String candidateName = findMatchingCandidate(nation.getArmyCommanderCandidates(), args[3]);
             if (candidateName == null) {
                 sender.sendMessage(TextColors.RED + msg("nation_vote_candidate_invalid", formatCandidateList(nation.getArmyCommanderCandidates())));
@@ -444,6 +506,177 @@ public class NationCommand implements CommandExecutor {
         return true;
     }
 
+    private boolean handleAppointGovernmentPosition(CommandSender sender, WDEnation nation, String[] args) {
+        if (nation == null || args.length < 5) {
+            sender.sendMessage(TextColors.RED + msg("nation_usage_appoint_position"));
+            return true;
+        }
+        if (!nationManager.isNationLeader(nation.getNationName(), sender.getName())) {
+            sender.sendMessage(TextColors.RED + msg("nation_must_be_leader"));
+            return true;
+        }
+        String positionId = normalizeGovernmentPositionId(args[3]);
+        var registry = WorldDynamicsEngine.getInstance().getGovernmentPositionRegistry();
+        var position = registry == null ? null : registry.getPosition(positionId);
+        if (position == null) {
+            sender.sendMessage(TextColors.RED + msg("nation_position_not_found"));
+            return true;
+        }
+        int maximum = registry.getMaximumMembers(nation.getNationName(), positionId);
+        if (!registry.appoint(nation.getNationName(), positionId, args[4])) {
+            sender.sendMessage(TextColors.RED + msg("nation_position_appointment_failed",
+                    formatGovernmentPositionName(position), maximum));
+            return true;
+        }
+        sender.sendMessage(TextColors.GREEN + msg("nation_position_appointed",
+                args[4], formatGovernmentPositionName(position), nation.getNationName()));
+        return true;
+    }
+
+    private boolean handleDismissGovernmentPosition(CommandSender sender, WDEnation nation, String[] args) {
+        if (nation == null || args.length < 5) {
+            sender.sendMessage(TextColors.RED + msg("nation_usage_dismiss_position"));
+            return true;
+        }
+        if (!nationManager.isNationLeader(nation.getNationName(), sender.getName())) {
+            sender.sendMessage(TextColors.RED + msg("nation_must_be_leader"));
+            return true;
+        }
+        String positionId = normalizeGovernmentPositionId(args[3]);
+        var registry = WorldDynamicsEngine.getInstance().getGovernmentPositionRegistry();
+        var position = registry == null ? null : registry.getPosition(positionId);
+        if (position == null) {
+            sender.sendMessage(TextColors.RED + msg("nation_position_not_found"));
+            return true;
+        }
+        if (!registry.dismiss(nation.getNationName(), positionId, args[4])) {
+            sender.sendMessage(TextColors.RED + msg("nation_position_dismissal_failed"));
+            return true;
+        }
+        sender.sendMessage(TextColors.GREEN + msg("nation_position_dismissed",
+                args[4], formatGovernmentPositionName(position)));
+        return true;
+    }
+
+    private boolean handleWithdrawNationTreasury(CommandSender sender, WDEnation nation, String[] args) {
+        if (!(sender instanceof Player player) || nation == null || args.length < 4) {
+            sender.sendMessage(TextColors.RED + msg("nation_usage_withdraw"));
+            return true;
+        }
+        var registry = WorldDynamicsEngine.getInstance().getGovernmentPositionRegistry();
+        if (registry == null || !registry.hasCapability(nation.getNationName(), player.getName(),
+                com.thatguycy.worlddynamicsengine.api.government.GovernmentPositionRegistry.CAPABILITY_TREASURY_WITHDRAW)) {
+            sender.sendMessage(TextColors.RED + msg("common_no_authority"));
+            return true;
+        }
+        try {
+            java.math.BigDecimal amount = new java.math.BigDecimal(args[3]).setScale(2, java.math.RoundingMode.UNNECESSARY);
+            if (amount.signum() <= 0 || !Double.isFinite(amount.doubleValue())) {
+                throw new NumberFormatException();
+            }
+            Nation townyNation = nationManager.getTownyNation(nation.getNationName());
+            var economy = WorldDynamicsEngine.getInstance().getEconomyBridge();
+            if (townyNation == null || economy == null || !economy.hasProvider()
+                    || !economy.supportsExactCurrency(WorldDynamicsEngine.getInstance().getDefaultEconomyCurrency())) {
+                sender.sendMessage(TextColors.RED + msg("nation_treasury_withdraw_failed"));
+                return true;
+            }
+            var account = townyNation.getAccount();
+            if (account == null || !account.canPayFromHoldings(amount.doubleValue())
+                    || !account.withdraw(amount.doubleValue(), "Government treasury withdrawal by " + player.getName())) {
+                sender.sendMessage(TextColors.RED + msg("nation_treasury_insufficient"));
+                return true;
+            }
+            try {
+                townyNation.save();
+            } catch (Exception saveFailure) {
+                boolean refunded = account.deposit(amount.doubleValue(), "Refund failed government treasury save");
+                try {
+                    if (refunded) townyNation.save();
+                } catch (Exception refundSaveFailure) {
+                    refunded = false;
+                }
+                if (!refunded) {
+                    WorldDynamicsEngine.getInstance().getLogger().severe(
+                            "Failed to refund nation treasury after save failure for " + player.getName());
+                }
+                sender.sendMessage(TextColors.RED + msg("nation_treasury_withdraw_failed"));
+                return true;
+            }
+            var result = economy.deposit(player, amount, WorldDynamicsEngine.getInstance().getDefaultEconomyCurrency());
+            if (!result.success()) {
+                boolean refunded = account.deposit(amount.doubleValue(), "Refund failed government withdrawal");
+                if (refunded) {
+                    try {
+                        townyNation.save();
+                    } catch (Exception refundSaveFailure) {
+                        refunded = false;
+                    }
+                }
+                if (!refunded) {
+                    WorldDynamicsEngine.getInstance().getLogger().severe("Failed to refund nation treasury withdrawal for " + player.getName());
+                }
+                sender.sendMessage(TextColors.RED + msg("nation_treasury_withdraw_failed"));
+                return true;
+            }
+            sender.sendMessage(TextColors.GREEN + msg("nation_treasury_withdrawn", amount.toPlainString()));
+        } catch (NumberFormatException | ArithmeticException ex) {
+            sender.sendMessage(TextColors.RED + msg("nation_usage_withdraw"));
+        } catch (Exception ex) {
+            sender.sendMessage(TextColors.RED + msg("nation_treasury_withdraw_failed"));
+        }
+        return true;
+    }
+
+    private boolean handleAddCustomHistoryEntry(CommandSender sender, WDEnation nation, String[] args) {
+        if (nation == null || args.length < 5) {
+            sender.sendMessage(TextColors.RED + msg("nation_usage_history_add"));
+            return true;
+        }
+        if (!hasNationCapability(sender, nation, com.thatguycy.worlddynamicsengine.api.government.GovernmentPositionRegistry.CAPABILITY_CUSTOM_HISTORY)) {
+            sender.sendMessage(TextColors.RED + msg("common_no_authority"));
+            return true;
+        }
+        String title = args[3];
+        String body = String.join(" ", java.util.Arrays.copyOfRange(args, 4, args.length));
+        var history = WorldDynamicsEngine.getInstance().getNationHistoryManager();
+        String entryId = history == null ? null : history.addCustomEntry(nation.getNationName(), title, body);
+        if (entryId == null) {
+            sender.sendMessage(TextColors.RED + msg("nation_history_custom_failed"));
+        } else {
+            sender.sendMessage(TextColors.GREEN + msg("nation_history_custom_added", entryId));
+        }
+        return true;
+    }
+
+    private boolean handleEditCustomHistoryEntry(CommandSender sender, WDEnation nation, String[] args) {
+        if (nation == null || args.length < 6) {
+            sender.sendMessage(TextColors.RED + msg("nation_usage_history_edit"));
+            return true;
+        }
+        if (!hasNationCapability(sender, nation, com.thatguycy.worlddynamicsengine.api.government.GovernmentPositionRegistry.CAPABILITY_CUSTOM_HISTORY)) {
+            sender.sendMessage(TextColors.RED + msg("common_no_authority"));
+            return true;
+        }
+        String title = args[4];
+        String body = String.join(" ", java.util.Arrays.copyOfRange(args, 5, args.length));
+        var history = WorldDynamicsEngine.getInstance().getNationHistoryManager();
+        if (history == null || !history.editCustomEntry(nation.getNationName(), args[3], title, body)) {
+            sender.sendMessage(TextColors.RED + msg("nation_history_custom_edit_failed"));
+        } else {
+            sender.sendMessage(TextColors.GREEN + msg("nation_history_custom_edited"));
+        }
+        return true;
+    }
+
+    private boolean hasNationCapability(CommandSender sender, WDEnation nation, String capability) {
+        if (!(sender instanceof Player player)) {
+            return false;
+        }
+        var registry = WorldDynamicsEngine.getInstance().getGovernmentPositionRegistry();
+        return registry != null && registry.hasCapability(nation.getNationName(), player.getName(), capability);
+    }
+
     private boolean handleVoteGovLeader(CommandSender sender, WDEnation nation, String[] args) {
         if (nation == null || args.length < 4) {
             sender.sendMessage(TextColors.RED + msg("nation_usage_voteleader"));
@@ -465,7 +698,7 @@ public class NationCommand implements CommandExecutor {
             return true;
         }
 
-        if ("DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())) {
+        if (isScheduledElectionGovernment(nation)) {
             String candidateName = findMatchingCandidate(nation.getGovernmentLeaderCandidates(), args[3]);
             if (candidateName == null) {
                 sender.sendMessage(TextColors.RED + msg("nation_vote_candidate_invalid", formatCandidateList(nation.getGovernmentLeaderCandidates())));
@@ -475,7 +708,10 @@ public class NationCommand implements CommandExecutor {
             boolean applied = nationManager.castNationLeaderVote(nation, player.getUniqueId().toString(), candidateName);
             if (applied) {
                 String capitalTownName = nationManager.findResidentTownName(nation, nation.getGovernmentLeader());
-                sender.sendMessage(TextColors.GREEN + msg("nation_vote_passed_democracy", nation.getGovernmentLeader(), capitalTownName == null ? msg("common_none") : capitalTownName));
+                String resultKey = "DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())
+                        ? "nation_vote_passed_democracy" : "nation_vote_passed_scheduled";
+                sender.sendMessage(TextColors.GREEN + msg(resultKey, nation.getGovernmentLeader(),
+                        capitalTownName == null ? msg("common_none") : capitalTownName));
             } else {
                 sender.sendMessage(TextColors.GREEN + msg("nation_vote_recorded", candidateName));
             }
@@ -494,9 +730,12 @@ public class NationCommand implements CommandExecutor {
 
         boolean applied = nationManager.castNationLeaderVote(nation, player.getUniqueId().toString(), support);
         if (applied) {
-            if ("DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())) {
+            if (isScheduledElectionGovernment(nation)) {
                 String capitalTownName = nationManager.findTownLedByCandidate(nation, nation.getGovernmentLeader());
-                sender.sendMessage(TextColors.GREEN + msg("nation_vote_passed_democracy", nation.getGovernmentLeader(), capitalTownName == null ? msg("common_none") : capitalTownName));
+                String resultKey = "DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())
+                        ? "nation_vote_passed_democracy" : "nation_vote_passed_scheduled";
+                sender.sendMessage(TextColors.GREEN + msg(resultKey, nation.getGovernmentLeader(),
+                        capitalTownName == null ? msg("common_none") : capitalTownName));
             } else {
                 sender.sendMessage(TextColors.GREEN + msg("nation_vote_passed", nation.getGovernmentLeader()));
             }
@@ -577,7 +816,8 @@ public class NationCommand implements CommandExecutor {
             return true;
         }
 
-        if ("DICTATORSHIP".equalsIgnoreCase(nation.getGovernmentType())) {
+        if (governmentSelection(nation)
+                == com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection.DIRECT_APPOINTMENT) {
             nation.setArmyCommander(commanderName);
             nation.setPendingArmyCommander("None");
             nation.setArmyCommanderVotes(new java.util.HashMap<>());
@@ -587,8 +827,12 @@ public class NationCommand implements CommandExecutor {
             sender.sendMessage(TextColors.GREEN + msg("nation_army_commander_appointed", commanderName));
         } else {
             nationManager.startArmyCommanderVote(nation, commanderName);
-            if ("DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())) {
-                sender.sendMessage(TextColors.GREEN + msg("nation_army_commander_democracy_started", commanderName, formatCandidateList(nation.getArmyCommanderCandidates())));
+            if (isScheduledElectionGovernment(nation)) {
+                String messageKey = "DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())
+                        ? "nation_army_commander_democracy_started"
+                        : "nation_army_commander_scheduled_started";
+                sender.sendMessage(TextColors.GREEN + msg(messageKey, commanderName,
+                        formatCandidateList(nation.getArmyCommanderCandidates())));
             } else {
                 sender.sendMessage(TextColors.GREEN + msg("nation_army_commander_vote_started", commanderName));
             }
@@ -660,7 +904,7 @@ public class NationCommand implements CommandExecutor {
             return true;
         }
 
-        String actorNationName = getAuthorizedNationName(sender);
+        String actorNationName = getPlayerNationName(player);
         if (actorNationName == null) {
             sender.sendMessage(TextColors.RED + msg("common_no_authority"));
             return true;
@@ -668,7 +912,11 @@ public class NationCommand implements CommandExecutor {
 
         OrgManager orgManager = WorldDynamicsEngine.getInstance().getOrgManager();
         WDEorg sovereignEmpire = orgManager != null ? orgManager.getSovereignEmpireByNation(nation.getNationName()) : null;
-        boolean sameNationCommander = actorNationName.equalsIgnoreCase(nation.getNationName()) && player.getName().equalsIgnoreCase(nation.getArmyCommander());
+        var positions = WorldDynamicsEngine.getInstance().getGovernmentPositionRegistry();
+        boolean marshal = positions != null && positions.hasCapability(nation.getNationName(), player.getName(),
+                com.thatguycy.worlddynamicsengine.api.government.GovernmentPositionRegistry.CAPABILITY_MARSHAL_TELEPORT);
+        boolean sameNationCommander = actorNationName.equalsIgnoreCase(nation.getNationName())
+                && (player.getName().equalsIgnoreCase(nation.getArmyCommander()) || marshal);
         boolean chairmanCommanderDispatch = sovereignEmpire != null
                 && sovereignEmpire.isSovereignEmpire()
                 && !actorNationName.equalsIgnoreCase(nation.getNationName())
@@ -740,13 +988,16 @@ public class NationCommand implements CommandExecutor {
             return true;
         }
 
-        String actorNationName = getAuthorizedNationName(sender);
+        String actorNationName = getPlayerNationName(player);
         if (actorNationName == null || !actorNationName.equalsIgnoreCase(nation.getNationName())) {
             sender.sendMessage(TextColors.RED + msg("common_no_authority"));
             return true;
         }
 
-        if (!player.getName().equalsIgnoreCase(nation.getArmyCommander())) {
+        var positions = WorldDynamicsEngine.getInstance().getGovernmentPositionRegistry();
+        boolean marshal = positions != null && positions.hasCapability(nation.getNationName(), player.getName(),
+                com.thatguycy.worlddynamicsengine.api.government.GovernmentPositionRegistry.CAPABILITY_MARSHAL_TELEPORT);
+        if (!player.getName().equalsIgnoreCase(nation.getArmyCommander()) && !marshal) {
             sender.sendMessage(TextColors.RED + msg("nation_must_be_army_commander"));
             return true;
         }
@@ -959,14 +1210,45 @@ public class NationCommand implements CommandExecutor {
         return null;
     }
 
+    private String getPlayerNationName(Player player) {
+        try {
+            Resident resident = TownyUniverse.getInstance().getResident(player.getUniqueId());
+            return resident != null && resident.hasTown() && resident.getTown().hasNation()
+                    ? resident.getTown().getNation().getName() : null;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
     private String normalizeNationGovernmentType(String rawValue) {
         String normalized = rawValue.trim().toUpperCase();
         return switch (normalized) {
             case "独裁" -> "DICTATORSHIP";
             case "民主" -> "DEMOCRACY";
             case "贵族议会", "贵族", "议会" -> "NOBLE_COUNCIL";
+            case "君主议会", "君主议会制", "君主立宪" -> "MONARCHIC_PARLIAMENT";
             default -> normalized;
         };
+    }
+
+    private String normalizeGovernmentPositionId(String rawValue) {
+        return switch (rawValue.trim().toLowerCase(java.util.Locale.ROOT)) {
+            case "外交官" -> "diplomat";
+            case "议员" -> "parliamentarian";
+            case "元帅" -> "marshal";
+            case "摄政" -> "regent";
+            case "财务总管", "财政大臣" -> "treasurer";
+            case "国教大臣" -> "state_minister";
+            case "史官" -> "chronicler";
+            default -> rawValue.trim().toLowerCase(java.util.Locale.ROOT);
+        };
+    }
+
+    private String formatGovernmentPositionName(
+            com.thatguycy.worlddynamicsengine.api.government.GovernmentPosition position) {
+        String key = "government_position_" + position.id();
+        String localized = msg(key);
+        return key.equals(localized) ? position.displayName() : localized;
     }
 
     private String formatNationGovernmentType(String governmentType) {
@@ -974,12 +1256,35 @@ public class NationCommand implements CommandExecutor {
             return msg("common_none");
         }
 
+        var registry = WorldDynamicsEngine.getInstance().getNationGovernmentRegistry();
+        var definition = registry == null ? null : registry.getGovernment(governmentType);
+        if (definition != null) {
+            String key = "gov_type_" + definition.id().toLowerCase(java.util.Locale.ROOT);
+            String localized = msg(key);
+            return key.equals(localized) ? definition.displayName() : localized;
+        }
         return switch (governmentType.trim().toUpperCase()) {
             case "DICTATORSHIP" -> msg("gov_type_dictatorship");
             case "DEMOCRACY" -> msg("gov_type_democracy");
             case "NOBLE_COUNCIL" -> msg("gov_type_noble_council");
+            case "MONARCHIC_PARLIAMENT" -> msg("gov_type_monarchic_parliament");
             default -> governmentType;
         };
+    }
+
+    private com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection
+            governmentSelection(WDEnation nation) {
+        var registry = WorldDynamicsEngine.getInstance().getNationGovernmentRegistry();
+        var definition = registry == null || nation == null ? null
+                : registry.getGovernment(nation.getGovernmentType());
+        return definition == null
+                ? com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection.APPROVAL_VOTE
+                : definition.leaderSelection();
+    }
+
+    private boolean isScheduledElectionGovernment(WDEnation nation) {
+        return governmentSelection(nation)
+                == com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection.SCHEDULED_ELECTION;
     }
 
     private String normalizeTownTaxType(String rawValue) {
@@ -1030,6 +1335,11 @@ public class NationCommand implements CommandExecutor {
 
     private String msg(String key, Object... args) {
         return WorldDynamicsEngine.getInstance().formatLocaleMessage(key, args);
+    }
+
+    private boolean unavailable(CommandSender sender) {
+        sender.sendMessage(TextColors.RED + msg("unknownsub"));
+        return true;
     }
 
 

@@ -214,6 +214,7 @@ ui:
       dictatorship: "独裁制"
       democracy: "民主制"
       noble_council: "贵族议会制"
+      monarchic_parliament: "君主议会制"
       republic: "共和制"
       fixed: "固定税"
       "yes": "同意"

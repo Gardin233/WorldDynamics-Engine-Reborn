@@ -210,6 +210,71 @@ public final class NationHistoryManager {
         persist(book);
     }
 
+    /**
+     * 为国家史书新增玩家编写的自定义条目。
+     *
+     * @param nationName 国家名称
+     * @param title 条目标题
+     * @param body 条目正文
+     * @return 新条目 ID；未启用史书或内容无效时返回 null
+     */
+    public String addCustomEntry(String nationName, String title, String body) {
+        if (!enabled || title == null || title.isBlank() || title.length() > 120
+                || body == null || body.isBlank() || body.length() > 4000
+                || title.chars().anyMatch(Character::isISOControl)
+                || body.chars().anyMatch(Character::isISOControl)) {
+            return null;
+        }
+        NationChronicle book = active(nationName);
+        if (book == null) {
+            return null;
+        }
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("title", title.trim());
+        values.put("body", body.trim());
+        Map<String, Object> entry = event("CUSTOM_ENTRY", book, values);
+        entry.put("custom", true);
+        book.events.add(entry);
+        persist(book);
+        return String.valueOf(entry.get("id"));
+    }
+
+    /**
+     * 修改史官自己添加的条目；系统生成的事件始终不可编辑。
+     *
+     * @param nationName 国家名称
+     * @param entryId 史书事件 ID
+     * @param title 新标题
+     * @param body 新正文
+     * @return 修改成功时返回 true
+     */
+    public boolean editCustomEntry(String nationName, String entryId, String title, String body) {
+        if (!enabled || entryId == null || title == null || title.isBlank() || title.length() > 120
+                || body == null || body.isBlank() || body.length() > 4000
+                || title.chars().anyMatch(Character::isISOControl)
+                || body.chars().anyMatch(Character::isISOControl)) {
+            return false;
+        }
+        NationChronicle book = active(nationName);
+        if (book == null) {
+            return false;
+        }
+        for (Map<String, Object> entry : book.events) {
+            if (Boolean.TRUE.equals(entry.get("custom")) && entryId.equals(String.valueOf(entry.get("id")))
+                    && "CUSTOM_ENTRY".equals(entry.get("type"))
+                    && book.name.equalsIgnoreCase(String.valueOf(entry.get("nation")))) {
+                Map<String, Object> values = new LinkedHashMap<>();
+                values.put("title", title.trim());
+                values.put("body", body.trim());
+                entry.put("values", values);
+                persist(book);
+                projectEvent(book, entry);
+                return true;
+            }
+        }
+        return false;
+    }
+
     public void warStarted(MilitaryWarState war) {
         for (String nation : war.getAttackerNationNames()) record(nation, "WAR_DECLARED",
                 Map.of("war", war.getWarKey(), "opponent", war.getDefenderNationName(),
@@ -298,6 +363,17 @@ public final class NationHistoryManager {
         }
     }
 
+    private void projectEvent(NationChronicle book, Map<String, Object> event) {
+        try {
+            Path folder = new File(plugin.getDataFolder(), "history/" + UUID.fromString(book.id)).toPath();
+            Files.createDirectories(folder);
+            Path target = folder.resolve(UUID.fromString(String.valueOf(event.get("id"))) + ".json");
+            atomicWrite(target, gson.toJson(event));
+        } catch (IOException | IllegalArgumentException ex) {
+            plugin.getLogger().severe("Custom nation history projection update failed for " + book.id + ": " + ex.getMessage());
+        }
+    }
+
     private static void atomicWrite(Path target, String content) throws IOException {
         Path temporary = Files.createTempFile(target.getParent(), "history-", ".tmp");
         try {
@@ -356,6 +432,13 @@ public final class NationHistoryManager {
             String type = String.valueOf(event.get("type"));
             if (event.get("values") instanceof Map<?, ?> map) {
                 map.forEach((field, value) -> values.put(String.valueOf(field), label(String.valueOf(value))));
+                if ("CUSTOM_ENTRY".equals(type) && Boolean.TRUE.equals(event.get("custom"))) {
+                    Object title = map.get("title");
+                    Object body = map.get("body");
+                    lines.add(String.valueOf(title == null ? "自定义条目" : title) + "："
+                            + String.valueOf(body == null ? "" : body));
+                    continue;
+                }
                 if (map.get("parameters") instanceof Map<?, ?> params) {
                     params.forEach((field, value) -> values.put(String.valueOf(field), String.valueOf(value)));
                 }

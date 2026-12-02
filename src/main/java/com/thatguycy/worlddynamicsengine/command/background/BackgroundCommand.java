@@ -1,6 +1,6 @@
 package com.thatguycy.worlddynamicsengine.command.background;
 
-import com.thatguycy.worlddynamicsengine.manager.background.BackgroundManager;
+import com.thatguycy.worlddynamicsengine.api.background.BackgroundSystem;
 import com.thatguycy.worlddynamicsengine.manager.governance.ResidentManager;
 import com.thatguycy.worlddynamicsengine.model.background.RoleBackgroundDefinition;
 import com.thatguycy.worlddynamicsengine.model.background.RoleBackgroundStage;
@@ -20,18 +20,23 @@ import org.bukkit.entity.Player;
  */
 public class BackgroundCommand implements CommandExecutor {
     private final WorldDynamicsEngine plugin;
-    private final BackgroundManager backgroundManager;
     private final ResidentManager residentManager;
 
-    public BackgroundCommand(WorldDynamicsEngine plugin, BackgroundManager backgroundManager, ResidentManager residentManager) {
+    public BackgroundCommand(WorldDynamicsEngine plugin, ResidentManager residentManager) {
         this.plugin = plugin;
-        this.backgroundManager = backgroundManager;
         this.residentManager = residentManager;
+    }
+
+    /**
+     * 兼容旧构造方式；实际命令始终使用当前注册的背景系统服务。
+     */
+    public BackgroundCommand(WorldDynamicsEngine plugin, BackgroundSystem ignored, ResidentManager residentManager) {
+        this(plugin, residentManager);
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!backgroundManager.isEnabled()) {
+        if (!backgrounds().isEnabled()) {
             sender.sendMessage(TextColors.RED + msg("background_disabled"));
             return true;
         }
@@ -70,7 +75,7 @@ public class BackgroundCommand implements CommandExecutor {
             return true;
         }
 
-        List<RoleBackgroundDefinition> definitions = backgroundManager.getDefinitions(stage);
+        List<RoleBackgroundDefinition> definitions = backgrounds().getDefinitions(stage);
         sender.sendMessage(TextColors.GOLD + msg("background_list_header", msg(stage.getLocaleKey()), definitions.size()));
         if (definitions.isEmpty()) {
             sender.sendMessage(TextColors.GRAY + msg("background_list_empty"));
@@ -80,7 +85,7 @@ public class BackgroundCommand implements CommandExecutor {
         Player viewer = sender instanceof Player player ? player : null;
         for (RoleBackgroundDefinition definition : definitions) {
             sender.sendMessage(TextColors.YELLOW + "- " + definition.getId() + TextColors.WHITE + " : "
-                    + backgroundManager.resolveText(viewer, definition.getTitle()));
+                    + backgrounds().resolveText(viewer, definition.getTitle()));
         }
         return true;
     }
@@ -97,20 +102,20 @@ public class BackgroundCommand implements CommandExecutor {
             return true;
         }
 
-        RoleBackgroundDefinition definition = backgroundManager.getDefinition(stage, args[3]);
+        RoleBackgroundDefinition definition = backgrounds().getDefinition(stage, args[3]);
         if (definition == null) {
             sender.sendMessage(TextColors.RED + msg("background_not_found", args[3]));
             return true;
         }
 
         Player viewer = sender instanceof Player player ? player : null;
-        String title = backgroundManager.resolveText(viewer, definition.getTitle());
+        String title = backgrounds().resolveText(viewer, definition.getTitle());
         sender.sendMessage(TextColors.GOLD + msg("background_info_header", title));
         sender.sendMessage(TextColors.YELLOW + msg("background_info_stage") + TextColors.WHITE + msg(stage.getLocaleKey()));
         sender.sendMessage(TextColors.YELLOW + msg("background_info_id") + TextColors.WHITE + definition.getId());
         sender.sendMessage(TextColors.YELLOW + msg("background_info_title") + TextColors.WHITE + title);
         sender.sendMessage(TextColors.YELLOW + msg("background_info_lore"));
-        List<String> resolvedLore = backgroundManager.resolveLore(viewer, definition);
+        List<String> resolvedLore = backgrounds().resolveLore(viewer, definition);
         if (resolvedLore.isEmpty()) {
             sender.sendMessage(TextColors.GRAY + msg("common_none"));
         } else {
@@ -125,7 +130,7 @@ public class BackgroundCommand implements CommandExecutor {
         } else {
             for (Map.Entry<String, Integer> entry : definition.getSkillLevelBonuses().entrySet()) {
                 sender.sendMessage(TextColors.GRAY + msg("background_info_skill_bonus_entry",
-                        backgroundManager.getAuraSkillDisplayName(viewer, entry.getKey()), entry.getValue()));
+                        backgrounds().getSkillDisplayName(viewer, entry.getKey()), entry.getValue()));
             }
         }
         return true;
@@ -142,7 +147,7 @@ public class BackgroundCommand implements CommandExecutor {
         sendStageStatus(player, resident, RoleBackgroundStage.CHILDHOOD);
         sendStageStatus(player, resident, RoleBackgroundStage.ADULTHOOD);
 
-        RoleBackgroundStage nextPendingStage = backgroundManager.getNextPendingStage(resident);
+        RoleBackgroundStage nextPendingStage = backgrounds().getNextPendingStage(resident);
         if (nextPendingStage == null) {
             sender.sendMessage(TextColors.GREEN + msg("background_status_complete"));
         } else {
@@ -151,16 +156,17 @@ public class BackgroundCommand implements CommandExecutor {
         return true;
     }
 
-    private void sendStageStatus(Player sender, WDEresident resident, RoleBackgroundStage stage) {
-        String selectedId = backgroundManager.getSelectedBackgroundId(resident, stage);
+private void sendStageStatus(Player sender, WDEresident resident, RoleBackgroundStage stage) {
+        var selection = backgrounds().getSelection(resident, stage);
+        String selectedId = selection.id();
         if (selectedId.isBlank()) {
             sender.sendMessage(TextColors.YELLOW + msg("background_status_stage_line", msg(stage.getLocaleKey()), msg("common_none")));
             return;
         }
 
-        String title = resident.getBackgroundTitle(stage);
+        String title = selection.title();
         String display = title.isBlank() ? selectedId
-                : backgroundManager.resolveText(sender, title) + " (" + selectedId + ")";
+                : backgrounds().resolveText(sender, title) + " (" + selectedId + ")";
         sender.sendMessage(TextColors.YELLOW + msg("background_status_stage_line", msg(stage.getLocaleKey()), display));
     }
 
@@ -181,23 +187,23 @@ public class BackgroundCommand implements CommandExecutor {
             return true;
         }
 
-        RoleBackgroundDefinition definition = backgroundManager.getDefinition(stage, args[3]);
+        RoleBackgroundDefinition definition = backgrounds().getDefinition(stage, args[3]);
         if (definition == null) {
             sender.sendMessage(TextColors.RED + msg("background_not_found", args[3]));
             return true;
         }
 
         WDEresident resident = residentManager.getOrCreateResident(player.getUniqueId(), player.getName());
-        if (backgroundManager.hasCompletedSelection(resident)) {
+        if (backgrounds().hasCompletedSelection(resident)) {
             sender.sendMessage(TextColors.RED + msg("background_selection_already_completed"));
             return true;
         }
-        if (backgroundManager.hasSelectedStage(resident, stage)) {
+        if (backgrounds().hasSelectedStage(resident, stage)) {
             sender.sendMessage(TextColors.RED + msg("background_stage_already_selected", msg(stage.getLocaleKey())));
             return true;
         }
 
-        RoleBackgroundStage nextPendingStage = backgroundManager.getNextPendingStage(resident);
+        RoleBackgroundStage nextPendingStage = backgrounds().getNextPendingStage(resident);
         if (nextPendingStage != stage) {
             sender.sendMessage(TextColors.RED + msg("background_choose_must_follow_order", msg(nextPendingStage.getLocaleKey())));
             return true;
@@ -217,5 +223,9 @@ public class BackgroundCommand implements CommandExecutor {
 
     private String msg(String key, Object... args) {
         return plugin.formatLocaleMessage(key, args);
+    }
+
+    private BackgroundSystem backgrounds() {
+        return plugin.getBackgroundSystem();
     }
 }

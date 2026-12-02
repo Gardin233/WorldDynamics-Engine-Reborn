@@ -20,6 +20,7 @@ labels:
   DICTATORSHIP: "独裁制"
   DEMOCRACY: "民主制"
   NOBLE_COUNCIL: "贵族议会制"
+  MONARCHIC_PARLIAMENT: "君主议会制"
   None: "无文化归属"
   CONQUEST: "征服"
   RECONQUEST: "收复失地"

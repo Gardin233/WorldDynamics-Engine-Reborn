@@ -22,6 +22,7 @@ public class WDEnation implements ConfigurationSerializable {
     private boolean religionChosen;
     private String governmentLeader;
     private List<String> governmentMembers;
+    private Map<String, List<String>> governmentPositionMembers;
     private String armyCommander;
     private List<String> armyMembers;
     private List<String> townNames;
@@ -57,6 +58,7 @@ public class WDEnation implements ConfigurationSerializable {
         this.religionChosen = false;
         this.governmentLeader = "None"; // Default value
         this.governmentMembers = new ArrayList<>(); // Empty list
+        this.governmentPositionMembers = new LinkedHashMap<>();
         this.armyCommander = "None";
         this.armyMembers = new ArrayList<>();
         this.townNames = new ArrayList<>();
@@ -90,6 +92,7 @@ public class WDEnation implements ConfigurationSerializable {
                 : !isNoneReligion(this.religionName);
         this.governmentLeader = String.valueOf(map.getOrDefault("GovernmentLeader", "None"));
         this.governmentMembers = readStringList(map.get("GovernmentMembers"));
+        this.governmentPositionMembers = readStringListMap(map.get("GovernmentPositions"));
         this.armyCommander = String.valueOf(map.getOrDefault("ArmyCommander", "None"));
         this.armyMembers = readStringList(map.get("ArmyMembers"));
         this.townNames = readStringList(map.get("TownNames"));
@@ -124,6 +127,7 @@ public class WDEnation implements ConfigurationSerializable {
         map.put("ReligionChosen", religionChosen);
         map.put("GovernmentLeader", governmentLeader);
         map.put("GovernmentMembers", governmentMembers);
+        map.put("GovernmentPositions", governmentPositionMembers);
         map.put("ArmyCommander", armyCommander);
         map.put("ArmyMembers", armyMembers);
         map.put("TownNames", townNames);
@@ -165,6 +169,28 @@ public class WDEnation implements ConfigurationSerializable {
 
     public List<String> getGovernmentMembers() {
         return this.governmentMembers;
+    }
+
+    /**
+     * 获取职位标识到成员名称列表的可变映射。
+     *
+     * @return 国家政府职位成员映射
+     */
+    public Map<String, List<String>> getGovernmentPositionMembers() {
+        if (governmentPositionMembers == null) {
+            governmentPositionMembers = new LinkedHashMap<>();
+        }
+        return governmentPositionMembers;
+    }
+
+    /**
+     * 获取指定职位的成员名称。
+     *
+     * @param positionId 职位标识
+     * @return 职位成员列表；不存在时返回空列表
+     */
+    public List<String> getGovernmentPositionMembers(String positionId) {
+        return getGovernmentPositionMembers().computeIfAbsent(positionId, ignored -> new ArrayList<>());
     }
 
     public String getArmyLeader() {
@@ -406,6 +432,18 @@ public class WDEnation implements ConfigurationSerializable {
                     Object value = entry.getValue();
                     boolean parsedValue = value instanceof Boolean ? (Boolean) value : Boolean.parseBoolean(String.valueOf(value));
                     values.put(String.valueOf(entry.getKey()), parsedValue);
+                }
+            }
+        }
+        return values;
+    }
+
+    private Map<String, List<String>> readStringListMap(Object rawValue) {
+        Map<String, List<String>> values = new LinkedHashMap<>();
+        if (rawValue instanceof Map<?, ?> map) {
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                if (entry.getKey() != null) {
+                    values.put(String.valueOf(entry.getKey()), readStringList(entry.getValue()));
                 }
             }
         }

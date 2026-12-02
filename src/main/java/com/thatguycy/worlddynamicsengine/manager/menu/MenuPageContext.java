@@ -1,7 +1,7 @@
 package com.thatguycy.worlddynamicsengine.manager.menu;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
-import com.thatguycy.worlddynamicsengine.manager.background.BackgroundManager;
+import com.thatguycy.worlddynamicsengine.api.background.BackgroundSystem;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
 import java.util.List;
 import java.util.function.IntConsumer;
@@ -12,7 +12,7 @@ import org.bukkit.entity.Player;
 /** 单个菜单页面可使用的精简共享界面操作。 */
 interface MenuPageContext {
     WorldDynamicsEngine plugin();
-    BackgroundManager backgrounds();
+    BackgroundSystem backgrounds();
     void executeCommand(Player player, String... args);
     WDEresident resident(Player player);
     String text(String key, Object... args);

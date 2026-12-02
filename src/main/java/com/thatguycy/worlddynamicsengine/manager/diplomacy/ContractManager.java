@@ -325,7 +325,9 @@ public final class ContractManager {
         if (playerNation == null || !playerNation.getName().equalsIgnoreCase(nationName)) return false;
 
         WDEresident residentData = residentManager == null ? null : residentManager.getResident(player.getUniqueId());
-        boolean diplomat = residentData != null && residentData.hasFlag("diplomat");
+        var positions = plugin.getGovernmentPositionRegistry();
+        boolean diplomat = residentData != null && residentData.hasFlag("diplomat")
+                || positions != null && positions.hasPosition(nationName, player.getName(), "diplomat");
         if (nationToNationInitiation && "DEMOCRACY".equalsIgnoreCase(data.getGovernmentType())) {
             return diplomat;
         }

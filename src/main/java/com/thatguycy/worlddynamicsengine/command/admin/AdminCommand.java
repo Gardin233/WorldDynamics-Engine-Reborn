@@ -37,7 +37,7 @@ public final class AdminCommand implements CommandExecutor {
             new Entry("system", "sync", ""),
             new Entry("system", "module", "<gov|org|army|ideology|background|drops|inn> <enabled|disabled>"),
             new Entry("nation", "info", "<nation>"),
-            new Entry("nation", "setgov", "<nation> <DICTATORSHIP|DEMOCRACY|NOBLE_COUNCIL>"),
+            new Entry("nation", "setgov", "<nation> <governmentType>"),
             new Entry("nation", "setleader", "<nation> <player>"),
             new Entry("nation", "setcommander", "<nation> <player|none>"),
             new Entry("nation", "govmember", "<nation> <player> <add|remove>"),
@@ -413,8 +413,17 @@ public final class AdminCommand implements CommandExecutor {
             case "setgov" -> {
                 size(a, 5);
                 String type = a[4].toUpperCase(Locale.ROOT);
-                require(List.of("DICTATORSHIP", "DEMOCRACY", "NOBLE_COUNCIL").contains(type), "admin_invalid_argument");
+                require(plugin.getValidGovernmentTypes().stream().anyMatch(valid -> valid.equalsIgnoreCase(type)), "admin_invalid_argument");
                 require(!plugin.getNationManager().isNationRegimeLocked(n), "nation_regime_locked");
+                if ("MONARCHIC_PARLIAMENT".equals(type)) {
+                    int minimum = plugin.getGovernmentPositionRegistry() instanceof
+                            com.thatguycy.worlddynamicsengine.manager.governance.GovernmentPositionRegistryImpl registry
+                            ? registry.getParliamentMinimumMembers() : 3;
+                    int members = plugin.getGovernmentPositionRegistry() == null ? 0
+                            : plugin.getGovernmentPositionRegistry().getMembers(
+                                    n.getNationName(), "parliamentarian").size();
+                    require(members >= minimum, "admin_operation_blocked");
+                }
                 n.setGovernmentType(type); cancelNationElection(n); cancelArmyElection(n);
                 n.setLastElectionAt(System.currentTimeMillis());
                 n.setElectionIntervalDays(plugin.getNationManager().getDefaultNationElectionIntervalDays());
@@ -814,7 +823,7 @@ public final class AdminCommand implements CommandExecutor {
         require(a.length >= 4, "admin_invalid_argument"); WDEresident r = playerData(a[3]);
         if (action.equals("info")) {
             size(a, 4);
-            plugin.getBackgroundManager().hasCompletedSelection(r);
+            plugin.getBackgroundSystem().hasCompletedSelection(r);
             String childhood = backgroundSummary(r, RoleBackgroundStage.CHILDHOOD);
             String adulthood = backgroundSummary(r, RoleBackgroundStage.ADULTHOOD);
             send(sender, "admin_background_info", r.getUsername(), childhood, adulthood);
@@ -823,72 +832,48 @@ public final class AdminCommand implements CommandExecutor {
         if (action.equals("reset")) {
             size(a, 6); confirm(a[5]);
             switch (a[4].toLowerCase(Locale.ROOT)) {
-                case "childhood" -> clearStageBackground(r, RoleBackgroundStage.CHILDHOOD);
-                case "adulthood" -> clearStageBackground(r, RoleBackgroundStage.ADULTHOOD);
-                case "role" -> clearRoleBackground(r);
+                case "childhood" -> plugin.getBackgroundSystem().clearBackground(r, RoleBackgroundStage.CHILDHOOD);
+                case "adulthood" -> plugin.getBackgroundSystem().clearBackground(r, RoleBackgroundStage.ADULTHOOD);
+                case "role" -> plugin.getBackgroundSystem().clearRoleBackground(r);
                 case "all" -> {
-                    clearStageBackground(r, RoleBackgroundStage.CHILDHOOD);
-                    clearStageBackground(r, RoleBackgroundStage.ADULTHOOD);
-                    clearRoleBackground(r);
+                    plugin.getBackgroundSystem().clearBackground(r, RoleBackgroundStage.CHILDHOOD);
+                    plugin.getBackgroundSystem().clearBackground(r, RoleBackgroundStage.ADULTHOOD);
+                    plugin.getBackgroundSystem().clearRoleBackground(r);
                 }
                 default -> throw new AdminFailure("admin_invalid_argument");
             }
         } else {
             size(a, 7); confirm(a[6]);
             if (a[4].equalsIgnoreCase("role")) {
-                var definition = plugin.getBackgroundManager().getRoleDefinition(a[5]);
+                var definition = plugin.getBackgroundSystem().getRoleDefinition(a[5]);
                 require(definition != null, "admin_not_found");
-                r.setRoleBackgroundId(definition.getId());
-                r.setRoleBackgroundTitle(definition.getTitle());
-                r.setRoleBackgroundStory(String.join("\n", definition.getLore()));
-                r.setRoleBackgroundSkillPoints(definition.getSkillPoints());
-                r.markBackgroundBonusApplied("role-background:" + definition.getId());
+                require(plugin.getBackgroundSystem().assignRoleBackground(r, definition.getId()),
+                        "admin_operation_blocked");
             } else {
                 RoleBackgroundStage stage = RoleBackgroundStage.fromString(a[4]);
-                var definition = stage == null ? null : plugin.getBackgroundManager().getDefinition(stage, a[5]);
+                var definition = stage == null ? null : plugin.getBackgroundSystem().getDefinition(stage, a[5]);
                 require(stage != null && definition != null, "admin_not_found");
                 if (stage == RoleBackgroundStage.ADULTHOOD) {
-                    require(r.hasSelectedChildhoodBackground(), "admin_operation_blocked");
+                    require(plugin.getBackgroundSystem().hasSelectedStage(r, RoleBackgroundStage.CHILDHOOD),
+                            "admin_operation_blocked");
                 }
-                clearRoleBackground(r);
-                if (stage == RoleBackgroundStage.CHILDHOOD) r.setChildhoodBackgroundId(a[5]);
-                else r.setAdulthoodBackgroundId(a[5]);
-                r.setBackgroundTitle(stage, definition.getTitle());
-                r.setBackgroundStory(stage, String.join("\n", definition.getLore()));
-                r.setBackgroundSkillPoints(stage, definition.getSkillPoints());
-                // 管理员修正不会发放技能点；应保留先前的奖励记录。
-                r.markBackgroundBonusApplied("background-stage:" + stage.getConfigKey() + ":" + a[5]);
+                require(plugin.getBackgroundSystem().assignBackground(r, stage, definition.getId()),
+                        "admin_operation_blocked");
             }
         }
         plugin.getResidentManager().saveResidents();
     }
 
     private String backgroundSummary(WDEresident resident, RoleBackgroundStage stage) {
-        String id = stage == RoleBackgroundStage.CHILDHOOD
-                ? resident.getChildhoodBackgroundId() : resident.getAdulthoodBackgroundId();
+        var selection = plugin.getBackgroundSystem().getSelection(resident, stage);
+        String id = selection.id();
         if (id.isBlank()) return "none";
-        String title = resident.getBackgroundTitle(stage);
+        String title = selection.title();
         StringBuilder summary = new StringBuilder(title.isBlank() ? id : title + " (" + id + ")");
-        resident.getBackgroundSkillPoints(stage).forEach((skill, points) -> summary
-                .append(" [").append(plugin.getBackgroundManager().getAuraSkillDisplayName(skill))
+        selection.skillPoints().forEach((skill, points) -> summary
+                .append(" [").append(plugin.getBackgroundSystem().getSkillDisplayName(null, skill))
                 .append(": ").append(points).append(']'));
         return summary.toString();
-    }
-
-    private void clearStageBackground(WDEresident resident, RoleBackgroundStage stage) {
-        if (stage == RoleBackgroundStage.CHILDHOOD) resident.setChildhoodBackgroundId("");
-        else resident.setAdulthoodBackgroundId("");
-        resident.setBackgroundTitle(stage, "");
-        resident.setBackgroundStory(stage, "");
-        resident.setBackgroundSkillPoints(stage, Map.of());
-    }
-
-    private void clearRoleBackground(WDEresident resident) {
-        resident.setRoleBackgroundId("");
-        resident.setRoleBackgroundTitle("");
-        resident.setRoleBackgroundStory("");
-        resident.setRoleBackgroundSkillPoints(Map.of());
-        resident.getAppliedBackgroundBonusIds().removeIf(id -> id.startsWith("role-background:"));
     }
 
     private void saveAll() {

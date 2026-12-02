@@ -3,7 +3,8 @@ package com.thatguycy.worlddynamicsengine.manager.menu;
 import com.thatguycy.worlddynamicsengine.manager.organization.WarManager;
 import com.thatguycy.worlddynamicsengine.command.MenuActionExecutor;
 import com.thatguycy.worlddynamicsengine.command.ideology.ReligionCommand;
-import com.thatguycy.worlddynamicsengine.manager.background.BackgroundManager;
+import com.thatguycy.worlddynamicsengine.api.background.BackgroundEditor;
+import com.thatguycy.worlddynamicsengine.api.background.BackgroundSystem;
 import com.thatguycy.worlddynamicsengine.manager.economy.EconomyBridge;
 import com.thatguycy.worlddynamicsengine.manager.ideology.governance.IdeologyTreasuryManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.religion.ReligionManager;
@@ -57,7 +58,6 @@ import org.bukkit.Sound;
 public class PlayerMenuManager implements Listener, MenuPageContext {
     private static final String ARMOR_DOCTRINE_ID = "gardin233:wder/armor_wearing";
     private final WorldDynamicsEngine plugin;
-    private final BackgroundManager backgrounds;
     private final ReligionManager religions;
     private final ReligionCommand religionCommand;
     private final MenuActionExecutor actions;
@@ -72,7 +72,6 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
 
     public PlayerMenuManager(WorldDynamicsEngine plugin) {
         this.plugin = plugin;
-        backgrounds = plugin.getBackgroundManager();
         religions = plugin.getReligionManager();
         religionCommand = new ReligionCommand(plugin.getNationManager(), plugin.getTownManager(),
                 plugin.getResidentManager(), religions, plugin.getEconomyBridge(),
@@ -124,8 +123,8 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
     }
 
     @Override
-    public BackgroundManager backgrounds() {
-        return backgrounds;
+    public BackgroundSystem backgrounds() {
+        return plugin.getBackgroundSystem();
     }
 
     @Override
@@ -313,6 +312,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
             }
             case BACKGROUND -> openBackground(player);
             case BACKGROUND_STAGE, BACKGROUND_DETAIL -> {
+                BackgroundSystem backgrounds = plugin.getBackgroundSystem();
                 var stage = RoleBackgroundStage.fromString(first);
                 if (stage == null || second != null && backgrounds.getDefinition(stage, second) == null) {
                     player.sendMessage(text("stale"));
@@ -321,8 +321,8 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
                 } else if (stage == RoleBackgroundStage.ADULTHOOD
                         && !backgrounds.hasSelectedStage(resident(player), RoleBackgroundStage.CHILDHOOD)) {
                     player.sendMessage(text("locked"));
-                } else if (second == null) backgroundMenu.openList(player, stage, 0);
-                else backgroundMenu.openDetail(player, stage, second, 0);
+                } else if (second == null) plugin.getBackgroundEditor().openStage(player, stage);
+                else plugin.getBackgroundEditor().openConfirmation(player, stage, second);
             }
             case CULTURE -> openIdeology(player);
             case CULTURE_LIST, CULTURE_MANAGE -> openReligionList(player, 0, page == MenuPage.CULTURE_MANAGE);
@@ -606,10 +606,16 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
     private String managementValue(String value) {
         var reason = com.thatguycy.worlddynamicsengine.model.war.WarReason.parse(value);
         if (reason != null) return plugin.getLocaleMessage(reason.messageKey());
+        var governments = plugin.getNationGovernmentRegistry();
+        var government = governments == null ? null : governments.getGovernment(value);
+        if (government != null && !List.of("DICTATORSHIP", "DEMOCRACY", "NOBLE_COUNCIL",
+                "MONARCHIC_PARLIAMENT").contains(government.id())) {
+            return government.displayName();
+        }
         return switch (value) {
             case "TRADE_ALLIANCE", "MILITARY_ALLIANCE", "SOVEREIGN_EMPIRE", "IDEOLOGICAL_ALLIANCE" ->
                     text("orgmenu.types." + value.toLowerCase(Locale.ROOT));
-            case "DICTATORSHIP", "DEMOCRACY", "NOBLE_COUNCIL", "REPUBLIC", "FIXED",
+            case "DICTATORSHIP", "DEMOCRACY", "NOBLE_COUNCIL", "MONARCHIC_PARLIAMENT", "REPUBLIC", "FIXED",
                     "fixed", "yes", "no", "none", "None" ->
                     text("management.values." + value.toLowerCase(Locale.ROOT));
             default -> value;
@@ -725,6 +731,11 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
         BooleanSupplier government = () -> plugin.govEnabled && nationRole(player, name, "government");
         BooleanSupplier army = () -> plugin.armyEnabled && nationRole(player, name, "army");
         BooleanSupplier authority = () -> plugin.govEnabled && nationRole(player, name, "authority");
+        var governmentDefinition = plugin.getNationGovernmentRegistry() == null ? null
+                : plugin.getNationGovernmentRegistry().getGovernment(nation.getGovernmentType());
+        var leaderSelection = governmentDefinition == null
+                ? com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection.APPROVAL_VOTE
+                : governmentDefinition.leaderSelection();
         button(menu, 4, Material.WRITTEN_BOOK, name, List.of(text("management.government", managementValue(nation.getGovernmentType())),
                 text("management.leader", nation.getGovernmentLeader()), text("management.army_leader", nation.getArmyCommander()),
                 text("management.faith", nation.getReligionName()), text("management.member_count", nation.getGovernmentMembers().size(),
@@ -736,17 +747,20 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
                 text("management.towns"), nation.getTownNames(), 0, value -> openTownManagement(player, value), refresh));
         if (king.getAsBoolean()) {
             button(menu, 19, Material.COMMAND_BLOCK, text("management.setgov"), List.of(), () -> managementChoices(player,
-                    text("management.setgov"), List.of("DICTATORSHIP", "DEMOCRACY", "NOBLE_COUNCIL"), 0,
+                    text("management.setgov"), plugin.getValidGovernmentTypes(), 0,
                     value -> managementSubmit(player, king, managementValue(value), refresh, "nation", name, "setgovtype", value), refresh));
-            if (!"DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())) managementPlayerAction(menu, 20, player, name,
+            if (leaderSelection != com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection.SCHEDULED_ELECTION
+                    && leaderSelection != com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection.LIFELONG) {
+                managementPlayerAction(menu, 20, player, name,
                     "setgovleader", "management.setleader", nationResidents(name), king, refresh);
+            }
             if (plugin.armyEnabled) managementPlayerAction(menu, 21, player, name, "appointarmycommander", "management.appoint_commander",
                     nationResidents(name), () -> king.getAsBoolean() && plugin.armyEnabled, refresh);
         }
         if (government.getAsBoolean()) {
             managementPlayerAction(menu, 22, player, name, "addgovmember", "management.add_government", nationResidents(name), government, refresh);
             managementPlayerAction(menu, 23, player, name, "kickgovmember", "management.remove_government", nation.getGovernmentMembers(), government, refresh);
-            if ("DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())) button(menu, 28, Material.CLOCK,
+            if (leaderSelection == com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection.SCHEDULED_ELECTION) button(menu, 28, Material.CLOCK,
                     text("management.start_election"), List.of(), () -> managementSubmit(player, government,
                             text("management.start_election"), refresh, "nation", name, "startelection"));
         }
@@ -780,12 +794,14 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
         }
         if (!"DICTATORSHIP".equalsIgnoreCase(nation.getGovernmentType()) && memberOfNation(player, name)) {
             if (nation.hasActiveElection()) managementPlayerAction(menu, 41, player, name, "voteleader", "management.vote",
-                    "DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType()) && !nation.getGovernmentLeaderCandidates().isEmpty()
+                    leaderSelection == com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection.SCHEDULED_ELECTION
+                            && !nation.getGovernmentLeaderCandidates().isEmpty()
                             ? nation.getGovernmentLeaderCandidates() : List.of("yes", "no"),
                     () -> plugin.govEnabled && memberOfNation(player, name), refresh);
             if (plugin.armyEnabled && nation.hasActiveArmyCommanderVote()) managementPlayerAction(menu, 42, player, name,
                     "votearmycommander", "management.vote_army",
-                    "DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType()) && !nation.getArmyCommanderCandidates().isEmpty()
+                    leaderSelection == com.thatguycy.worlddynamicsengine.api.government.NationGovernment.LeaderSelection.SCHEDULED_ELECTION
+                            && !nation.getArmyCommanderCandidates().isEmpty()
                             ? nation.getArmyCommanderCandidates() : List.of("yes", "no"),
                     () -> plugin.armyEnabled && memberOfNation(player, name), refresh);
         }
@@ -1698,11 +1714,20 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
     }
 
     public void openBackground(Player player) {
-        backgroundMenu.open(player);
+        plugin.getBackgroundEditor().open(player);
     }
 
     public void openBackgroundConfirmation(Player player, RoleBackgroundStage stage, String backgroundId) {
-        backgroundMenu.openDetail(player, stage, backgroundId, 0);
+        plugin.getBackgroundEditor().openConfirmation(player, stage, backgroundId);
+    }
+
+    /**
+     * 获取供插件服务注册使用的内置背景编辑器。
+     *
+     * @return 内置编辑器服务
+     */
+    public BackgroundEditor getBuiltInBackgroundEditor() {
+        return backgroundMenu;
     }
 
     @Override
@@ -1720,7 +1745,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
     }
 
     public boolean openCommunityBackgroundAdminEditor(Player player, String backgroundId) {
-        return backgroundMenu.openCommunityBackgroundAdminEditor(player, backgroundId);
+        return plugin.getBackgroundEditor().openCommunityBackgroundAdminEditor(player, backgroundId);
     }
 
     public void openIdeology(Player player) {
@@ -2266,7 +2291,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (player.isOnline() && !nameInputs.containsKey(player.getUniqueId())
                     && !managementInputs.containsKey(player.getUniqueId())
-                    && backgrounds.shouldLockMovement(player)
+                    && plugin.getBackgroundSystem().shouldLockMovement(player)
                     && player.getOpenInventory().getTopInventory().getType() == InventoryType.CRAFTING) {
                 openBackground(player);
             }

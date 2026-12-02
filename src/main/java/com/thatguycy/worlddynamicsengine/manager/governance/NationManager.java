@@ -7,6 +7,7 @@ import com.palmergames.bukkit.towny.object.Town;
 import com.palmergames.bukkit.towny.TownyUniverse;
 import com.thatguycy.worlddynamicsengine.manager.storage.DataStorageManager;
 import com.thatguycy.worlddynamicsengine.manager.war.WarTruceClock;
+import com.thatguycy.worlddynamicsengine.api.government.NationGovernment;
 import com.thatguycy.worlddynamicsengine.model.WDEnation;
 import com.thatguycy.worlddynamicsengine.model.WDEtown;
 import java.util.ArrayList;
@@ -313,15 +314,13 @@ public class NationManager {
             return 0;
         }
 
-        if ("NOBLE_COUNCIL".equalsIgnoreCase(nation.getGovernmentType())) {
-            int mayorCount = 0;
-            for (String townName : nation.getTownNames()) {
-                WDEtown town = townManager.getTown(townName);
-                if (town != null && town.getTownLeader() != null && !town.getTownLeader().equalsIgnoreCase("None")) {
-                    mayorCount++;
-                }
-            }
-            return mayorCount;
+        NationGovernment government = getNationGovernment(nation);
+        if (government != null) {
+            return switch (government.voterEligibility()) {
+                case ALL_NATION_RESIDENTS -> getNationPopulation(nation.getNationName());
+                case TOWN_LEADERS -> countTownLeaderVoters(nation);
+                case POSITION_HOLDERS -> countPositionVoters(nation, government.voterPositionId());
+            };
         }
 
         return getNationPopulation(nation.getNationName());
@@ -332,45 +331,108 @@ public class NationManager {
             return false;
         }
 
+        NationGovernment government = getNationGovernment(nation);
+        if (government != null) {
+            try {
+                Resident resident = TownyUniverse.getInstance().getResident(playerUuid);
+                if (resident == null || !isNationResidentCandidate(nation, resident.getName())) {
+                    return false;
+                }
+                return switch (government.voterEligibility()) {
+                    case ALL_NATION_RESIDENTS -> true;
+                    case TOWN_LEADERS -> isTownLeaderVoter(nation, resident);
+                    case POSITION_HOLDERS -> isNationLeader(nation.getNationName(), resident.getName())
+                            || hasGovernmentPosition(nation.getNationName(), resident.getName(),
+                                    government.voterPositionId());
+                };
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
         for (String townName : nation.getTownNames()) {
-            if ("NOBLE_COUNCIL".equalsIgnoreCase(nation.getGovernmentType())) {
-                WDEtown town = townManager.getTown(townName);
-                if (town == null || town.getTownLeader() == null) {
-                    continue;
+            try {
+                Town town = TownyUniverse.getInstance().getTown(townName);
+                if (town != null && town.getResidents().stream()
+                        .anyMatch(resident -> playerUuid.equals(resident.getUUID()))) {
+                    return true;
                 }
-                try {
-                    Resident resident = TownyUniverse.getInstance().getResident(playerUuid);
-                    if (resident != null && town.getTownLeader().equalsIgnoreCase(resident.getName())) {
-                        return true;
-                    }
-                } catch (Exception ignored) {
-                }
-            } else {
-                try {
-                    Town town = TownyUniverse.getInstance().getTown(townName);
-                    if (town == null) {
-                        continue;
-                    }
-                    for (Resident resident : town.getResidents()) {
-                        if (playerUuid.equals(resident.getUUID())) {
-                            return true;
-                        }
-                    }
-                } catch (Exception ignored) {
-                }
+            } catch (Exception ignored) {
             }
         }
 
         return false;
     }
 
+    private NationGovernment getNationGovernment(WDEnation nation) {
+        if (nation == null) {
+            return null;
+        }
+        var registry = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin)
+                .getNationGovernmentRegistry();
+        return registry == null ? null : registry.getGovernment(nation.getGovernmentType());
+    }
+
+    private int countTownLeaderVoters(WDEnation nation) {
+        int count = 0;
+        for (String townName : nation.getTownNames()) {
+            WDEtown town = townManager.getTown(townName);
+            if (town != null && town.getTownLeader() != null
+                    && !town.getTownLeader().equalsIgnoreCase("None")
+                    && isNationResidentCandidate(nation, town.getTownLeader())) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private int countPositionVoters(WDEnation nation, String positionId) {
+        Set<String> eligible = new LinkedHashSet<>();
+        var positions = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin)
+                .getGovernmentPositionRegistry();
+        if (positions != null) {
+            positions.getMembers(nation.getNationName(), positionId)
+                    .forEach(member -> eligible.add(member.toLowerCase(java.util.Locale.ROOT)));
+        }
+        if (nation.getGovernmentLeader() != null
+                && isNationResidentCandidate(nation, nation.getGovernmentLeader())) {
+            eligible.add(nation.getGovernmentLeader().toLowerCase(java.util.Locale.ROOT));
+        }
+        Nation townyNation = getTownyNation(nation.getNationName());
+        if (townyNation != null && townyNation.hasKing()
+                && isNationResidentCandidate(nation, townyNation.getKing().getName())) {
+            eligible.add(townyNation.getKing().getName().toLowerCase(java.util.Locale.ROOT));
+        }
+        return eligible.size();
+    }
+
+    private boolean isTownLeaderVoter(WDEnation nation, Resident resident) {
+        for (String townName : nation.getTownNames()) {
+            WDEtown town = townManager.getTown(townName);
+            if (town != null && town.getTownLeader() != null
+                    && town.getTownLeader().equalsIgnoreCase(resident.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasGovernmentPosition(String nationName, String playerName, String positionId) {
+        var positions = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin)
+                .getGovernmentPositionRegistry();
+        return positions != null && positions.hasPosition(nationName, playerName, positionId);
+    }
+
     public void startNationLeadershipVote(WDEnation nation, String candidateName) {
         if (nation == null) {
             return;
         }
-
-        if ("DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())) {
+        NationGovernment government = getNationGovernment(nation);
+        if (government != null && government.leaderSelection() == NationGovernment.LeaderSelection.SCHEDULED_ELECTION) {
             startDemocracyLeadershipElection(nation, null);
+            return;
+        }
+        if (government != null && government.leaderSelection() != NationGovernment.LeaderSelection.APPROVAL_VOTE) {
             return;
         }
 
@@ -387,7 +449,9 @@ public class NationManager {
             return;
         }
 
-        if ("DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())) {
+        NationGovernment government = getNationGovernment(nation);
+        if (government != null
+                && government.leaderSelection() == NationGovernment.LeaderSelection.SCHEDULED_ELECTION) {
             if (!nation.hasActiveArmyCommanderVote()) {
                 nation.setPendingArmyCommander("None");
                 nation.setArmyCommanderVotes(new HashMap<>());
@@ -449,8 +513,14 @@ public class NationManager {
         if (nation == null) {
             return false;
         }
+        NationGovernment government = getNationGovernment(nation);
+        if (government != null && (government.leaderSelection() == NationGovernment.LeaderSelection.LIFELONG
+                || government.leaderSelection() == NationGovernment.LeaderSelection.DIRECT_APPOINTMENT)) {
+            return false;
+        }
 
-        if ("DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType()) && nation.getGovernmentLeaderCandidates() != null
+        if (government != null && government.leaderSelection() == NationGovernment.LeaderSelection.SCHEDULED_ELECTION
+                && nation.getGovernmentLeaderCandidates() != null
                 && !nation.getGovernmentLeaderCandidates().isEmpty()) {
             return tryResolveDemocracyLeadershipElection(nation);
         }
@@ -470,7 +540,7 @@ public class NationManager {
 
         if (yesVotes >= requiredVotes) {
             nation.setGovernmentLeader(nation.getPendingGovernmentLeader());
-            if ("DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())) {
+            if (government != null && government.leaderSelection() == NationGovernment.LeaderSelection.SCHEDULED_ELECTION) {
                 applyDemocracyLeadershipToTowny(nation, nation.getPendingGovernmentLeader());
                 nation.setLastElectionAt(System.currentTimeMillis());
                 nation.setElectionEndAt(0L);
@@ -483,7 +553,7 @@ public class NationManager {
         if (noVotes >= requiredVotes || isDemocracyVoteExpired(nation)) {
             nation.setPendingGovernmentLeader("None");
             nation.setGovernmentLeaderVotes(new HashMap<>());
-            if ("DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())) {
+            if (government != null && government.leaderSelection() == NationGovernment.LeaderSelection.SCHEDULED_ELECTION) {
                 nation.setLastElectionAt(System.currentTimeMillis());
                 nation.setElectionEndAt(0L);
             }
@@ -497,7 +567,10 @@ public class NationManager {
             return false;
         }
 
-        if ("DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType()) && nation.getArmyCommanderCandidates() != null
+        NationGovernment government = getNationGovernment(nation);
+        if (government != null
+                && government.leaderSelection() == NationGovernment.LeaderSelection.SCHEDULED_ELECTION
+                && nation.getArmyCommanderCandidates() != null
                 && !nation.getArmyCommanderCandidates().isEmpty()) {
             return tryResolveDemocracyArmyCommanderElection(nation);
         }
@@ -562,6 +635,31 @@ public class NationManager {
         return findResidentTownName(nation, candidateName) != null;
     }
 
+    /**
+     * 判断玩家是否为国家领袖或该国 Towny 国王。
+     *
+     * @param nationName 国家名称
+     * @param playerName 玩家名称
+     * @return 是领袖时返回 true
+     */
+    public boolean isNationLeader(String nationName, String playerName) {
+        if (nationName == null || playerName == null) {
+            return false;
+        }
+        WDEnation nation = getNation(nationName);
+        if (nation != null && nation.getGovernmentLeader() != null
+                && nation.getGovernmentLeader().equalsIgnoreCase(playerName)) {
+            return true;
+        }
+        Nation townyNation = getTownyNation(nationName);
+        try {
+            Resident resident = TownyUniverse.getInstance().getResident(playerName);
+            return townyNation != null && resident != null && townyNation.isKing(resident);
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     public String findTownLedByCandidate(WDEnation nation, String candidateName) {
         if (nation == null || candidateName == null || candidateName.isBlank()) {
             return null;
@@ -599,7 +697,9 @@ public class NationManager {
         long now = System.currentTimeMillis();
         boolean changed = false;
         for (WDEnation nation : nations.values()) {
-            if (!"DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())) {
+            NationGovernment government = getNationGovernment(nation);
+            if (government == null
+                    || government.leaderSelection() != NationGovernment.LeaderSelection.SCHEDULED_ELECTION) {
                 continue;
             }
 
@@ -672,7 +772,9 @@ public class NationManager {
     }
 
     private boolean isDemocracyVoteExpired(WDEnation nation) {
-        return "DEMOCRACY".equalsIgnoreCase(nation.getGovernmentType())
+        NationGovernment government = getNationGovernment(nation);
+        return government != null
+                && government.leaderSelection() == NationGovernment.LeaderSelection.SCHEDULED_ELECTION
                 && nation.getElectionEndAt() > 0L
                 && System.currentTimeMillis() > nation.getElectionEndAt();
     }

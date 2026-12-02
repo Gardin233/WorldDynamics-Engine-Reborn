@@ -36,6 +36,10 @@ import com.thatguycy.worlddynamicsengine.manager.ideology.religion.ReligionManag
 import com.thatguycy.worlddynamicsengine.manager.ideology.ritual.IdeologyRitualManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.ritual.RitualMoodDoctrineManager;
 import com.thatguycy.worlddynamicsengine.api.event.RandomEventRegistry;
+import com.thatguycy.worlddynamicsengine.api.background.BackgroundEditor;
+import com.thatguycy.worlddynamicsengine.api.background.BackgroundSystem;
+import com.thatguycy.worlddynamicsengine.api.government.GovernmentPositionRegistry;
+import com.thatguycy.worlddynamicsengine.api.government.NationGovernmentRegistry;
 import com.thatguycy.worlddynamicsengine.command.CommandRegistration;
 import com.thatguycy.worlddynamicsengine.events.EventManager;
 import com.thatguycy.worlddynamicsengine.integration.craftengine.CraftEngineIntegration;
@@ -55,6 +59,8 @@ import com.thatguycy.worlddynamicsengine.manager.economy.EconomyBridge;
 import com.thatguycy.worlddynamicsengine.manager.economy.PlayerGiftManager;
 import com.thatguycy.worlddynamicsengine.manager.economy.TownWealthManager;
 import com.thatguycy.worlddynamicsengine.manager.governance.NationManager;
+import com.thatguycy.worlddynamicsengine.manager.governance.GovernmentPositionRegistryImpl;
+import com.thatguycy.worlddynamicsengine.manager.governance.NationGovernmentRegistryImpl;
 import com.thatguycy.worlddynamicsengine.manager.governance.ResidentManager;
 import com.thatguycy.worlddynamicsengine.manager.governance.TownManager;
 import com.thatguycy.worlddynamicsengine.manager.history.IdeologyHistoryManager;
@@ -96,8 +102,11 @@ public class WorldDynamicsEngine extends JavaPlugin {
     private TynanTextCompositionManager tynanTextCompositionManager;
     private WarTruceClock warTruceClock;
     private NationManager nationManager;
+    private GovernmentPositionRegistryImpl governmentPositionRegistry;
+    private NationGovernmentRegistryImpl nationGovernmentRegistry;
     private ResidentManager residentManager;
     private BackgroundManager backgroundManager;
+    private BackgroundEditor builtInBackgroundEditor;
     private PlayerMenuManager playerMenuManager;
     private OrgManager orgManager;
     private final CultureModule cultureModule = new CultureModule(this);
@@ -157,9 +166,17 @@ public class WorldDynamicsEngine extends JavaPlugin {
         getServer().getServicesManager().register(
                 RandomEventRegistry.class, eventManager, this, ServicePriority.Normal);
         nationManager = new NationManager(this, townManager);
+        governmentPositionRegistry = new GovernmentPositionRegistryImpl(this, nationManager);
+        getServer().getServicesManager().register(
+                GovernmentPositionRegistry.class, governmentPositionRegistry, this, ServicePriority.Normal);
+        nationGovernmentRegistry = new NationGovernmentRegistryImpl(this, nationManager);
+        getServer().getServicesManager().register(
+                NationGovernmentRegistry.class, nationGovernmentRegistry, this, ServicePriority.Normal);
         residentManager = new ResidentManager(this);
         contractManager = new ContractManager(this);
         backgroundManager = new BackgroundManager(this, residentManager);
+        getServer().getServicesManager().register(
+                BackgroundSystem.class, backgroundManager, this, ServicePriority.Normal);
         orgManager = new OrgManager(this, townManager);
         cultureModule.initializeCore();
         playerGiftManager = new PlayerGiftManager(this);
@@ -170,6 +187,9 @@ public class WorldDynamicsEngine extends JavaPlugin {
         cultureModule.initializeTreasury();
         innManager = new InnManager(this);
         playerMenuManager = new PlayerMenuManager(this);
+        builtInBackgroundEditor = playerMenuManager.getBuiltInBackgroundEditor();
+        getServer().getServicesManager().register(
+                BackgroundEditor.class, builtInBackgroundEditor, this, ServicePriority.Normal);
 
         loadTownyDataOnStartup();
         nationHistoryManager = new com.thatguycy.worlddynamicsengine.manager.history.NationHistoryManager(this);
@@ -180,6 +200,14 @@ public class WorldDynamicsEngine extends JavaPlugin {
         registerCommands();
         registerListeners();
         startBackgroundTasks();
+        getServer().getScheduler().runTask(this, () -> {
+            if (governmentPositionRegistry != null) {
+                governmentPositionRegistry.reconcileMissingDefinitions();
+            }
+            if (nationGovernmentRegistry != null) {
+                nationGovernmentRegistry.reconcileMissingDefinitions();
+            }
+        });
         logStartupBanner();
 
         new Metrics(this, 20763);
@@ -195,6 +223,18 @@ public class WorldDynamicsEngine extends JavaPlugin {
         if (eventManager != null) {
             eventManager.stop();
             getServer().getServicesManager().unregister(RandomEventRegistry.class, eventManager);
+        }
+        if (governmentPositionRegistry != null) {
+            getServer().getServicesManager().unregister(GovernmentPositionRegistry.class, governmentPositionRegistry);
+        }
+        if (nationGovernmentRegistry != null) {
+            getServer().getServicesManager().unregister(NationGovernmentRegistry.class, nationGovernmentRegistry);
+        }
+        if (backgroundManager != null) {
+            getServer().getServicesManager().unregister(BackgroundSystem.class, backgroundManager);
+        }
+        if (builtInBackgroundEditor != null) {
+            getServer().getServicesManager().unregister(BackgroundEditor.class, builtInBackgroundEditor);
         }
         if (warScoreboardManager != null) warScoreboardManager.clearAll();
         if (playerMenuManager != null) playerMenuManager.closeMenus();
@@ -257,6 +297,24 @@ public class WorldDynamicsEngine extends JavaPlugin {
         return nationManager;
     }
 
+    /**
+     * 获取国家政府职位扩展服务。
+     *
+     * @return 职位注册服务
+     */
+    public GovernmentPositionRegistry getGovernmentPositionRegistry() {
+        return governmentPositionRegistry;
+    }
+
+    /**
+     * 获取国家政体扩展服务。
+     *
+     * @return 国家政体注册服务
+     */
+    public NationGovernmentRegistry getNationGovernmentRegistry() {
+        return nationGovernmentRegistry;
+    }
+
     public com.thatguycy.worlddynamicsengine.manager.history.NationHistoryManager getNationHistoryManager() {
         return nationHistoryManager;
     }
@@ -283,6 +341,26 @@ public class WorldDynamicsEngine extends JavaPlugin {
 
     public BackgroundManager getBackgroundManager() {
         return backgroundManager;
+    }
+
+    /**
+     * 获取背景系统服务，保留 `getBackgroundManager()` 作为内置实现兼容入口。
+     *
+     * @return 当前注册的背景系统实现
+     */
+    public BackgroundSystem getBackgroundSystem() {
+        BackgroundSystem service = getServer().getServicesManager().load(BackgroundSystem.class);
+        return service == null ? backgroundManager : service;
+    }
+
+    /**
+     * 获取当前注册的背景编辑器实现。
+     *
+     * @return 当前编辑器；服务尚未注册时返回内置实现
+     */
+    public BackgroundEditor getBackgroundEditor() {
+        BackgroundEditor service = getServer().getServicesManager().load(BackgroundEditor.class);
+        return service == null ? builtInBackgroundEditor : service;
     }
 
     public PlayerMenuManager getPlayerMenuManager() {
@@ -502,7 +580,16 @@ public class WorldDynamicsEngine extends JavaPlugin {
     }
 
     public List<String> getValidGovernmentTypes() {
-        return configuration.getValidGovernmentTypes();
+        java.util.LinkedHashSet<String> types = new java.util.LinkedHashSet<>(
+                configuration.getValidGovernmentTypes());
+        if (nationGovernmentRegistry != null) {
+            nationGovernmentRegistry.getGovernments().forEach(government -> {
+                if (types.stream().noneMatch(type -> type.equalsIgnoreCase(government.id()))) {
+                    types.add(government.id());
+                }
+            });
+        }
+        return List.copyOf(types);
     }
 
     public List<String> getValidTownGovernmentTypes() {
@@ -604,7 +691,8 @@ public class WorldDynamicsEngine extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new com.thatguycy.worlddynamicsengine.listener.diplomacy.TradeSanctionListener(this, orgManager), this);
         getServer().getPluginManager().registerEvents(new ContractBookListener(contractManager), this);
         if (backgroundManager != null) {
-            getServer().getPluginManager().registerEvents(new PlayerBackgroundListener(this, backgroundManager, residentManager), this);
+            getServer().getPluginManager().registerEvents(
+                    new PlayerBackgroundListener(this, getBackgroundSystem(), residentManager), this);
         }
         if (playerDropManager != null) {
             getServer().getPluginManager().registerEvents(new PlayerDropListener(playerDropManager), this);
@@ -647,8 +735,8 @@ public class WorldDynamicsEngine extends JavaPlugin {
         cultureModule.startGovernanceTasks();
         if (backgroundManager != null) {
             getServer().getScheduler().runTask(this, () -> getServer().getOnlinePlayers().forEach(player -> {
-                backgroundManager.applyPendingBonuses(player);
-                backgroundManager.promptSelectionIfNeeded(player);
+                getBackgroundSystem().applyPendingBonuses(player);
+                getBackgroundSystem().promptSelectionIfNeeded(player);
             }));
         }
         cultureModule.scheduleRegistryReloads();
@@ -705,8 +793,14 @@ public class WorldDynamicsEngine extends JavaPlugin {
         cultureModule.reloadDefinitions();
         if (backgroundManager == null && residentManager != null) {
             backgroundManager = new BackgroundManager(this, residentManager);
+            getServer().getServicesManager().register(
+                    BackgroundSystem.class, backgroundManager, this, ServicePriority.Normal);
         } else if (backgroundManager != null) {
             backgroundManager.reloadDefinitions();
+        }
+        BackgroundSystem activeBackgroundSystem = getBackgroundSystem();
+        if (activeBackgroundSystem != null && activeBackgroundSystem != backgroundManager) {
+            activeBackgroundSystem.reload();
         }
 
         if (!checkDependencies()) {

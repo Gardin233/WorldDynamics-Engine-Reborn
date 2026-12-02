@@ -169,6 +169,11 @@ public class HelpCommand implements CommandExecutor {
                 add(lines, plugin, "/wde nation <国家> voteleader <候选人|yes|no>", "help_cmd_voteleader");
                 add(lines, plugin, "/wde nation <国家> addgovmember <玩家>", "help_cmd_addgovmember");
                 add(lines, plugin, "/wde nation <国家> kickgovmember <玩家>", "help_cmd_kickgovmember");
+                add(lines, plugin, "/wde nation <国家> appointposition <职位> <玩家>", "help_cmd_nation_appoint_position");
+                add(lines, plugin, "/wde nation <国家> dismissposition <职位> <玩家>", "help_cmd_nation_dismiss_position");
+                add(lines, plugin, "/wde nation <国家> withdraw <金额>", "help_cmd_nation_withdraw");
+                add(lines, plugin, "/wde nation <国家> historyadd <标题> <正文...>", "help_cmd_nation_history_add");
+                add(lines, plugin, "/wde nation <国家> historyedit <条目ID> <标题> <正文...>", "help_cmd_nation_history_edit");
                 add(lines, plugin, "/wde nation <国家> appointarmycommander <玩家>", "help_cmd_appointarmycommander");
                 add(lines, plugin, "/wde nation <国家> votearmycommander <候选人|yes|no>", "help_cmd_votearmycommander");
                 add(lines, plugin, "/wde nation <国家> enlistarmymember <玩家>", "help_cmd_enlistarmymember");

@@ -160,7 +160,7 @@ public class DiplomacyCommand implements CommandExecutor {
         }
         WorldDynamicsEngine plugin = WorldDynamicsEngine.getInstance();
         Nation own = getNationByResident(player.getName());
-        if (own == null || !hasDiplomaticAuthority(sender)) {
+        if (own == null || !hasDiplomaticLetterAuthority(player, own)) {
             sender.sendMessage(msg("diplomacy_no_authority_relation"));
             return true;
         }
@@ -361,6 +361,15 @@ public class DiplomacyCommand implements CommandExecutor {
         }
 
         return false;
+    }
+
+    private boolean hasDiplomaticLetterAuthority(Player player, Nation nation) {
+        var registry = WorldDynamicsEngine.getInstance().getGovernmentPositionRegistry();
+        var resident = residentManager.getResident(player.getUniqueId());
+        return hasDiplomaticAuthority(player)
+                || resident != null && resident.hasFlag("diplomat")
+                || registry != null && registry.hasCapability(nation.getName(), player.getName(),
+                        com.thatguycy.worlddynamicsengine.api.government.GovernmentPositionRegistry.CAPABILITY_DIPLOMATIC_LETTER);
     }
 
     private boolean handleViewTradingRelations(CommandSender sender, String nationName, JavaPlugin plugin) {

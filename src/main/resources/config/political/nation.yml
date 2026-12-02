@@ -12,6 +12,44 @@ validGovernmentTypes:
   - DICTATORSHIP
   - DEMOCRACY
   - NOBLE_COUNCIL
+  - MONARCHIC_PARLIAMENT
+
+# 政府职位席位上限；未在此配置的职位默认只有 1 个席位。
+government:
+  parliament:
+    # 君主议会制必须至少拥有的议员人数。
+    minimumMembers: 3
+    # 议员席位按全国居民总人口比例计算，向上取整。
+    maximumPopulationRatio: 0.2
+  positions:
+    dictatorship:
+      diplomat: 1
+      marshal: 1
+      regent: 1
+      treasurer: 1
+      state_minister: 1
+      chronicler: 1
+    democracy:
+      diplomat: 1
+      marshal: 1
+      regent: 1
+      treasurer: 1
+      state_minister: 1
+      chronicler: 1
+    noble_council:
+      diplomat: 1
+      marshal: 1
+      regent: 1
+      treasurer: 1
+      state_minister: 1
+      chronicler: 1
+    monarchic_parliament:
+      diplomat: 1
+      marshal: 1
+      regent: 1
+      treasurer: 1
+      state_minister: 1
+      chronicler: 1
 
 # 国家民主制的自动换届周期（现实日）。
 nationElectionIntervalDays: 7

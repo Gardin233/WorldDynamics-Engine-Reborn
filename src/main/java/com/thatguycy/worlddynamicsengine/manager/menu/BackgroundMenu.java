@@ -1,6 +1,7 @@
 package com.thatguycy.worlddynamicsengine.manager.menu;
 
-import com.thatguycy.worlddynamicsengine.manager.background.BackgroundManager.AuraSkillEntry;
+import com.thatguycy.worlddynamicsengine.api.background.BackgroundEditor;
+import com.thatguycy.worlddynamicsengine.api.background.BackgroundSystem;
 import com.thatguycy.worlddynamicsengine.manager.background.BackgroundPointRules;
 import com.thatguycy.worlddynamicsengine.model.background.RoleBackgroundDefinition;
 import com.thatguycy.worlddynamicsengine.model.background.RoleBackgroundStage;
@@ -28,7 +29,7 @@ import org.bukkit.entity.Player;
 import com.thatguycy.worlddynamicsengine.util.TextColors;
 
 /** 渲染并处理童年与成年背景选择页面。 */
-final class BackgroundMenu {
+final class BackgroundMenu implements BackgroundEditor {
     private static final int POINTS = BackgroundPointRules.REQUIRED_POINTS;
     private static final int LIST_PAGE_SIZE = 8;
     private static final int SKILL_PAGE_SIZE = 4;
@@ -38,7 +39,8 @@ final class BackgroundMenu {
         this.context = context;
     }
 
-    void open(Player player) {
+    @Override
+    public void open(Player player) {
         var backgrounds = context.backgrounds();
         if (!backgrounds.isEnabled()) {
             player.sendMessage(context.text("unavailable"));
@@ -50,8 +52,9 @@ final class BackgroundMenu {
         List<ActionButton> actions = new ArrayList<>();
         RoleBackgroundStage nextPending = backgrounds.getNextPendingStage(resident);
         for (RoleBackgroundStage stage : RoleBackgroundStage.values()) {
-            String id = backgrounds.getSelectedBackgroundId(resident, stage);
-            String selectedTitle = resident.getBackgroundTitle(stage);
+            var selection = backgrounds.getSelection(resident, stage);
+            String id = selection.id();
+            String selectedTitle = selection.title();
             boolean selected = !id.isBlank();
             boolean locked = stage == RoleBackgroundStage.ADULTHOOD
                     && nextPending == RoleBackgroundStage.CHILDHOOD;
@@ -83,7 +86,8 @@ final class BackgroundMenu {
                 DialogType.multiAction(actions).columns(2).build());
     }
 
-    boolean openCommunityBackgroundAdminEditor(Player player, String backgroundId) {
+    @Override
+    public boolean openCommunityBackgroundAdminEditor(Player player, String backgroundId) {
         if (player == null || !player.hasPermission("wde.admin.background")) {
             return false;
         }
@@ -99,7 +103,7 @@ final class BackgroundMenu {
         details.add(context.text("background_admin_editor_skill_hint"));
         definition.getSkillPoints().forEach((skill, points) -> details.add(context.text(
                 "background_status_skill_entry",
-                backgrounds.getAuraSkillDisplayName(player, skill), points)));
+                backgrounds.getSkillDisplayName(player, skill), points)));
 
         DialogBase base = DialogBase.builder(component(
                         context.text("background_admin_editor_title", definition.getTitle())))
@@ -173,6 +177,11 @@ final class BackgroundMenu {
         return context.text(stage == RoleBackgroundStage.CHILDHOOD ? "childhood" : "adulthood");
     }
 
+    @Override
+    public void openStage(Player player, RoleBackgroundStage stage) {
+        openList(player, stage, 0);
+    }
+
     void openList(Player player, RoleBackgroundStage stage, int page) {
         openList(player, stage, page, "");
     }
@@ -214,10 +223,15 @@ final class BackgroundMenu {
                         String.join("\n", definition.getLore()))
                 .anyMatch(value -> value.toLowerCase(Locale.ROOT).contains(keyword))
                 || definition.getSkillPoints().keySet().stream().anyMatch(skill ->
-                        backgrounds.getAuraSkillDisplayName(player, skill).toLowerCase(Locale.ROOT).contains(keyword));
+                        backgrounds.getSkillDisplayName(player, skill).toLowerCase(Locale.ROOT).contains(keyword));
     }
 
-    void openDetail(Player player, RoleBackgroundStage stage, String id, int page) {
+    @Override
+    public void openConfirmation(Player player, RoleBackgroundStage stage, String id) {
+        openDetail(player, stage, id, 0);
+    }
+
+    private void openDetail(Player player, RoleBackgroundStage stage, String id, int page) {
         openDetail(player, stage, id, page, "");
     }
 
@@ -243,7 +257,7 @@ final class BackgroundMenu {
                     openDetail(viewer, stage, id, page, query);
                     return;
                 }
-                var result = backgrounds.selectBackground(viewer, stage, definition);
+                var result = backgrounds.applySelection(viewer, stage, definition);
                 if (!result.selected()) {
                     viewer.sendMessage(context.text("background_selection_failed"));
                     openList(viewer, stage, page, query);
@@ -266,7 +280,7 @@ final class BackgroundMenu {
     private void openEditor(Player player, RoleBackgroundStage stage, int page, Draft draft) {
         var backgrounds = context.backgrounds();
         if (!backgrounds.isEnabled()) return;
-        List<AuraSkillEntry> skills = backgrounds.getAvailableAuraSkills();
+        List<BackgroundSystem.BackgroundSkill> skills = backgrounds.getAvailableSkills();
         if (skills.isEmpty()) {
             player.sendMessage(context.text("background_auraskills_unavailable"));
             openList(player, stage, 0);
@@ -278,8 +292,8 @@ final class BackgroundMenu {
         List<String> details = new ArrayList<>(List.of(context.text("background_editor_blank_hint"),
                 context.text("background_editor_points_total", draft.total(), POINTS)));
         details.addAll(skillLines(player, draft.points()));
-        for (AuraSkillEntry skill : pageEntries(skills, current, SKILL_PAGE_SIZE)) {
-            String label = backgrounds.getAuraSkillDisplayName(player, skill.id())
+        for (BackgroundSystem.BackgroundSkill skill : pageEntries(skills, current, SKILL_PAGE_SIZE)) {
+            String label = backgrounds.getSkillDisplayName(player, skill.id())
                     + " (" + draft.points().getOrDefault(skill.id(), 0) + ")";
             actions.add(action(player, context.text("background_skill_decrease_button", label),
                     (viewer, response) -> adjust(viewer, stage, current, draft.read(response), skill.id(), -1)));
@@ -339,7 +353,7 @@ final class BackgroundMenu {
 
     private List<String> skillLines(Player player, Map<String, Integer> points) {
         return points.entrySet().stream().map(entry -> context.text("background_status_skill_entry",
-                context.backgrounds().getAuraSkillDisplayName(player, entry.getKey()), entry.getValue())).toList();
+                context.backgrounds().getSkillDisplayName(player, entry.getKey()), entry.getValue())).toList();
     }
 
     private void addPageActions(Player player, List<ActionButton> actions, int page, int pages,

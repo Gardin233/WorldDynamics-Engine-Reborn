@@ -950,7 +950,11 @@ public class ReligionCommand implements CommandExecutor {
         }
 
         Player player = requirePlayer(sender);
-        if (player == null || !hasNationAuthority(player, nation)) {
+        var positions = plugin.getGovernmentPositionRegistry();
+        boolean stateMinister = player != null && positions != null
+                && positions.hasCapability(nation.getNationName(), player.getName(),
+                        com.thatguycy.worlddynamicsengine.api.government.GovernmentPositionRegistry.CAPABILITY_STATE_RELIGION);
+        if (player == null || (!hasNationAuthority(player, nation) && !stateMinister)) {
             sender.sendMessage(TextColors.RED + msg("religion_no_authority_set_nation"));
             return true;
         }

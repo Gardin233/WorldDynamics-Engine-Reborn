@@ -47,6 +47,7 @@ public final class AdminTabCompleter {
         }
         if (token.contains("|")) { values.addAll(Arrays.asList(token.split("\\|"))); return; }
         switch (token) {
+            case "governmentType" -> values.addAll(plugin.getValidGovernmentTypes());
             case "reason" -> Arrays.stream(com.thatguycy.worlddynamicsengine.model.war.WarReason.values())
                     .filter(r -> r != com.thatguycy.worlddynamicsengine.model.war.WarReason.INDEPENDENCE)
                     .forEach(r -> values.add(r.name().toLowerCase(Locale.ROOT)));
@@ -86,13 +87,13 @@ public final class AdminTabCompleter {
             case "type" -> values.addAll(List.of("TRADE_ALLIANCE", "MILITARY_ALLIANCE", "SOVEREIGN_EMPIRE", "IDEOLOGICAL_ALLIANCE"));
             case "id" -> {
                 RoleBackgroundStage stage = RoleBackgroundStage.fromString(a[4]);
-                if (stage != null) values.addAll(plugin.getBackgroundManager().getBackgroundIds(stage));
+                if (stage != null) values.addAll(plugin.getBackgroundSystem().getBackgroundIds(stage));
                 else if (a[4].equalsIgnoreCase("role")) {
-                    plugin.getBackgroundManager().getRoleDefinitions()
+                    plugin.getBackgroundSystem().getRoleDefinitions()
                             .forEach(definition -> values.add(definition.getId()));
                 }
             }
-            case "communityId" -> plugin.getBackgroundManager().getRoleDefinitions().stream()
+            case "communityId" -> plugin.getBackgroundSystem().getRoleDefinitions().stream()
                     .filter(definition -> !definition.getAuthor().isBlank())
                     .forEach(definition -> values.add(definition.getId()));
             case "doctrine" -> plugin.getReligionManager().getRegisteredDoctrines().forEach(d -> values.add(d.getId()));

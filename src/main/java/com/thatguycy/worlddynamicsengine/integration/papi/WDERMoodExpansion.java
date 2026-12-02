@@ -1,7 +1,7 @@
 package com.thatguycy.worlddynamicsengine.integration.papi;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
-import com.thatguycy.worlddynamicsengine.manager.background.BackgroundManager;
+import com.thatguycy.worlddynamicsengine.api.background.BackgroundSystem;
 import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
 import com.thatguycy.worlddynamicsengine.model.background.RoleBackgroundStage;
@@ -128,7 +128,7 @@ public final class WDERMoodExpansion extends PlaceholderExpansion {
 
     private String background(OfflinePlayer player, RoleBackgroundStage stage) {
         WDEresident resident = resident(player);
-        BackgroundManager backgrounds = plugin.getBackgroundManager();
+        BackgroundSystem backgrounds = plugin.getBackgroundSystem();
         if (resident == null || backgrounds == null) return "";
         String backgroundId = backgrounds.getSelectedBackgroundId(resident, stage);
         var definition = backgrounds.getDefinition(stage, backgroundId);

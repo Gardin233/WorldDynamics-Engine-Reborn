@@ -1,6 +1,7 @@
 package com.thatguycy.worlddynamicsengine.manager.background;
 
 import com.thatguycy.worlddynamicsengine.manager.governance.ResidentManager;
+import com.thatguycy.worlddynamicsengine.api.background.BackgroundSystem;
 import com.thatguycy.worlddynamicsengine.model.background.RoleBackgroundDefinition;
 import com.thatguycy.worlddynamicsengine.model.background.RoleBackgroundStage;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
@@ -24,7 +25,7 @@ import org.bukkit.plugin.Plugin;
 /**
  * 加载童年和成年预设，校验每阶段五点分配，并确保每阶段只发放一次奖励。
  */
-public class BackgroundManager {
+public class BackgroundManager implements BackgroundSystem {
     private final WorldDynamicsEngine plugin;
     private final ResidentManager residentManager;
     private final BackgroundStageStorage stageStorage;
@@ -148,6 +149,14 @@ public class BackgroundManager {
         }
     }
 
+    /**
+     * 通过公共服务接口重新加载默认背景定义。
+     */
+    @Override
+    public void reload() {
+        reloadDefinitions();
+    }
+
     public boolean isEnabled() {
         return enabled;
     }
@@ -210,6 +219,18 @@ public class BackgroundManager {
         }
     }
 
+    /**
+     * 将内置 AuraSkills 技能列表转换为背景 API 使用的通用技能对象。
+     *
+     * @return 可用技能列表
+     */
+    @Override
+    public List<BackgroundSystem.BackgroundSkill> getAvailableSkills() {
+        return getAvailableAuraSkills().stream()
+                .map(skill -> new BackgroundSystem.BackgroundSkill(skill.id(), skill.displayName()))
+                .toList();
+    }
+
     public String getAuraSkillDisplayName(String skillId) {
         return getAuraSkillDisplayName(null, skillId);
     }
@@ -231,6 +252,18 @@ public class BackgroundManager {
 
         getAvailableAuraSkills();
         return auraSkillDisplayNames.getOrDefault(normalizedId, prettifyAuraSkillId(normalizedId));
+    }
+
+    /**
+     * 获取技能面向指定玩家的显示名称。
+     *
+     * @param player 用于本地化的玩家
+     * @param skillId 技能 ID
+     * @return 技能显示名称
+     */
+    @Override
+    public String getSkillDisplayName(Player player, String skillId) {
+        return getAuraSkillDisplayName(player, skillId);
     }
 
     public List<String> getBackgroundIds(RoleBackgroundStage stage) {
@@ -348,6 +381,103 @@ public class BackgroundManager {
         };
     }
 
+    /**
+     * 获取居民保存的背景阶段快照。
+     *
+     * @param resident 居民
+     * @param stage 阶段
+     * @return 背景选择快照
+     */
+    @Override
+    public BackgroundSystem.SelectionSnapshot getSelection(WDEresident resident, RoleBackgroundStage stage) {
+        if (resident == null || stage == null) {
+            return new BackgroundSystem.SelectionSnapshot("", "", "", Map.of());
+        }
+        return new BackgroundSystem.SelectionSnapshot(getSelectedBackgroundId(resident, stage),
+                resident.getBackgroundTitle(stage), resident.getBackgroundStory(stage),
+                resident.getBackgroundSkillPoints(stage));
+    }
+
+    /**
+     * 管理员直接指定已定义的阶段背景，不发放奖励。
+     *
+     * @param resident 居民
+     * @param stage 阶段
+     * @param backgroundId 背景 ID
+     * @return 指定成功时为 true
+     */
+    @Override
+    public boolean assignBackground(WDEresident resident, RoleBackgroundStage stage, String backgroundId) {
+        RoleBackgroundDefinition definition = getDefinition(stage, backgroundId);
+        if (resident == null || definition == null
+                || (stage == RoleBackgroundStage.ADULTHOOD && !resident.hasSelectedChildhoodBackground())) {
+            return false;
+        }
+        clearRoleBackground(resident);
+        setSelectedBackgroundId(resident, stage, definition.getId());
+        resident.setBackgroundTitle(stage, definition.getTitle());
+        resident.setBackgroundStory(stage, String.join("\n", definition.getLore()));
+        resident.setBackgroundSkillPoints(stage, definition.getSkillPoints());
+        resident.markBackgroundBonusApplied(stageAppliedKey(stage, definition.getId()));
+        return true;
+    }
+
+    /**
+     * 管理员直接指定旧版职业背景，不发放奖励。
+     *
+     * @param resident 居民
+     * @param backgroundId 背景 ID
+     * @return 指定成功时为 true
+     */
+    @Override
+    public boolean assignRoleBackground(WDEresident resident, String backgroundId) {
+        RoleBackgroundDefinition definition = getRoleDefinition(backgroundId);
+        if (resident == null || definition == null) {
+            return false;
+        }
+        clearRoleBackground(resident);
+        resident.setRoleBackgroundId(definition.getId());
+        resident.setRoleBackgroundTitle(definition.getTitle());
+        resident.setRoleBackgroundStory(String.join("\n", definition.getLore()));
+        resident.setRoleBackgroundSkillPoints(definition.getSkillPoints());
+        resident.markBackgroundBonusApplied("role-background:" + definition.getId());
+        return true;
+    }
+
+    /**
+     * 清除居民某个阶段的背景数据。
+     *
+     * @param resident 居民
+     * @param stage 阶段
+     */
+    @Override
+    public void clearBackground(WDEresident resident, RoleBackgroundStage stage) {
+        if (resident == null || stage == null) {
+            return;
+        }
+        setSelectedBackgroundId(resident, stage, "");
+        resident.setBackgroundTitle(stage, "");
+        resident.setBackgroundStory(stage, "");
+        resident.setBackgroundSkillPoints(stage, Map.of());
+    }
+
+    /**
+     * 清除居民的旧版职业背景数据及其奖励标记。
+     *
+     * @param resident 居民
+     */
+    @Override
+    public void clearRoleBackground(WDEresident resident) {
+        if (resident == null) {
+            return;
+        }
+        resident.setRoleBackgroundId("");
+        resident.setRoleBackgroundTitle("");
+        resident.setRoleBackgroundStory("");
+        resident.setRoleBackgroundSkillPoints(Map.of());
+        resident.getAppliedBackgroundBonusIds().removeIf(id -> id.startsWith("role-background:"));
+    }
+
     public boolean needsImmediateSelection(WDEresident resident) {
         return enabled && forceSelectionOnFirstJoin && resident != null
                 && hasEnabledAuraSkills()
@@ -405,6 +535,14 @@ public class BackgroundManager {
         return new SelectionApplyResult(definition, applied, !applied, getNextPendingStage(resident), true);
     }
 
+    @Override
+    public BackgroundSystem.SelectionResult applySelection(Player player, RoleBackgroundStage stage,
+                                                           RoleBackgroundDefinition definition) {
+        SelectionApplyResult result = selectBackground(player, stage, definition);
+        return new BackgroundSystem.SelectionResult(result.definition(), result.bonusesAppliedNow(),
+                result.bonusesPending(), result.nextPendingStage(), result.selected());
+    }
+
     public boolean selectStageBackground(Player player, RoleBackgroundStage stage,
                                          RoleBackgroundDefinition definition, String title,
                                          String story, Map<String, Integer> skillPoints) {
@@ -449,7 +587,14 @@ public class BackgroundManager {
         return getDefinition(stage, backgroundId);
     }
 
-    private boolean hasRegisteredSkills(Map<String, Integer> skillPoints) {
+    /**
+     * 验证背景分配是否引用当前奖励后端中有效的技能 ID。
+     *
+     * @param skillPoints 技能等级增量
+     * @return 全部技能有效时为 true
+     */
+    @Override
+    public boolean hasRegisteredSkills(Map<String, Integer> skillPoints) {
         var validIds = getAvailableAuraSkills().stream().map(AuraSkillEntry::id)
                 .map(this::canonicalSkillId).collect(java.util.stream.Collectors.toSet());
         return skillPoints.entrySet().stream().filter(entry -> entry.getValue() > 0)
