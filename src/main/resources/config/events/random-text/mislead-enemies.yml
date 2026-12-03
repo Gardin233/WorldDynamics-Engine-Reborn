@@ -34,6 +34,58 @@ random-text-events:
         # Custom CraftEngine item IDs are always treated as whitelist entries: they are added
         # to the pool regardless of filter-mode and can never be filtered out.
         craft-engine-items: []
+    text-generation:
+      quest:
+        opening:
+          - weight: 1.0
+            zh: "[DATE]：来访者 [PERSON] 把一张折皱的路线图铺在桌上，几条新画的记号正朝 [TOWN] 附近收拢。"
+            en: "[DATE]: Visitor [PERSON] spreads a creased route map across the table. Fresh marks converge on the roads near [TOWN]."
+          - weight: 1.0
+            zh: "[DATE]：[PERSON] 抵达时仍不时回头张望；他说有一队追兵已经循着他的行踪逼近 [TOWN]。"
+            en: "[DATE]: [PERSON] keeps glancing back toward the road and says a band of pursuers is closing in on [TOWN]."
+          - weight: 1.0
+            zh: "[DATE]：来访者 [PERSON] 没有寒暄，先确认 [TOWN] 最近是否接待过陌生人。"
+            en: "[DATE]: Before giving a name, [PERSON] asks whether [TOWN] has recently sheltered any strangers."
+        problem:
+          - weight: 1.0
+            zh: "追兵正搜索他留下的踪迹；若继续追查，镇外道路很快就会变成他们的行军路线。"
+            en: "The pursuers are following a trail left by the visitor. If they keep tracking it, the roads outside town will soon become their route."
+          - weight: 1.0
+            zh: "他担心追兵会把附近聚落卷进冲突，但手头没有力量正面对抗。"
+            en: "[PERSON] fears the pursuit will drag nearby settlements into the conflict, but has no force to confront it directly."
+          - weight: 1.0
+            zh: "他需要把追兵从真正目标处引开，却缺少一个足够可信的假线索。"
+            en: "The visitor needs to draw the pursuers away from their real target, but lacks a convincing false lead."
+        proposal:
+          - weight: 1.0
+            zh: "他请求你们布置一条误导路线，让敌人相信目标已转移到 [TOWN] 附近。"
+            en: "[PERSON] asks you to lay a false trail that will make the pursuers believe their target has moved near [TOWN]."
+          - weight: 1.0
+            zh: "他的计划是以假的行踪和补给作诱饵，把追兵引向城镇外围。"
+            en: "The plan is to use false tracks and a decoy supply cache to draw the pursuers toward the outskirts."
+          - weight: 1.0
+            zh: "他提议制造一处显眼的假营地，让追兵误判目标并朝 [TOWN] 发起袭击。"
+            en: "[PERSON] proposes setting up an obvious decoy camp so the pursuers mistake [TOWN] for their target."
+        risk:
+          - weight: 1.0
+            zh: "如果接受，追兵会立刻按这条线索逼近；这座城镇将面对一场真正的袭击。"
+            en: "If you accept, the pursuers will follow the lead at once, bringing a real attack to the town."
+          - weight: 1.0
+            zh: "这不是无害的骗局：追击者会把 [TOWN] 当成目标，袭击随即开始。"
+            en: "This is no harmless deception: the pursuers will target [TOWN], and the raid will begin immediately."
+          - weight: 1.0
+            zh: "计划启动后就无法悄悄撤回，居民必须立即准备迎战。"
+            en: "Once the plan starts, it cannot be quietly recalled. The residents will need to prepare for a fight."
+        terms:
+          - weight: 1.0
+            zh: "作为交换，[PERSON] 承诺在委托开始时支付 [REWARD]。"
+            en: "In return, [PERSON] promises [REWARD] when the contract begins."
+          - weight: 1.0
+            zh: "若你们答应，他会交出 [REWARD]，随后诱饵计划立即开始。"
+            en: "If you agree, [PERSON] will hand over [REWARD] before the decoy plan begins."
+          - weight: 1.0
+            zh: "他不要求你们相信他的故事，只要求当场给出答复；报酬为 [REWARD]。"
+            en: "[PERSON] asks for no trust, only an immediate answer; the offered payment is [REWARD]."
     messages:
       title: "§6来自 %name% 的求助"
       body: "§7%name% 来到 %town% 镇长面前，请求协助误导追兵。\n\n§f%story%\n\n§e接取后会立刻引来一次灾厄村民袭击（强度点数：%points%）。\n§a报酬：%reward_summary%"

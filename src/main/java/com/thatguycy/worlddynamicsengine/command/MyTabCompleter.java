@@ -201,7 +201,7 @@ public class MyTabCompleter implements TabCompleter {
                 }
             } else if (rootArg.equals("contract")) {
                 if (args.length == 2) {
-                    completions.addAll(Arrays.asList("create", "inbox", "list", "view", "accept", "reject"));
+                    completions.addAll(Arrays.asList("create", "resume", "inbox", "list", "view", "accept", "reject"));
                 } else if (args.length == 3 && args[1].equalsIgnoreCase("create")) {
                     completions.addAll(Arrays.asList("player", "town", "nation"));
                 } else if (args.length == 4 && args[1].equalsIgnoreCase("create")) {
@@ -526,6 +526,7 @@ public class MyTabCompleter implements TabCompleter {
                 } else if (args[1].equalsIgnoreCase("visit")) {
                     TownyUniverse.getInstance().getNations().forEach(nation -> completions.add(nation.getName()));
                 } else if (args[1].equalsIgnoreCase("letter")) {
+                    completions.add("resume");
                     TownyUniverse.getInstance().getNations().stream()
                             .filter(nation -> !nation.getName().equalsIgnoreCase(actorNation))
                             .forEach(nation -> completions.add(nation.getName()));

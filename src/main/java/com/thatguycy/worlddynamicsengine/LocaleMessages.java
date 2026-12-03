@@ -31,7 +31,7 @@ final class LocaleMessages {
 
     void reload(File folder) {
         var bundled = new HashMap<String, YamlConfiguration>();
-        for (String locale : List.of("en", "es", "zh_cn")) {
+        for (String locale : List.of("en", "zh_cn")) {
             String path = "lang/" + locale + "/messages.yml";
             try (var reader = new InputStreamReader(resources.apply(path), StandardCharsets.UTF_8)) {
                 bundled.put(locale, YamlConfiguration.loadConfiguration(reader));

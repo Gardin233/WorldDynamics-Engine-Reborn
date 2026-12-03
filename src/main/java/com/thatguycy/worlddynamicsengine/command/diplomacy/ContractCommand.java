@@ -44,6 +44,10 @@ public final class ContractCommand implements CommandExecutor {
                 contractManager.beginDraft(player, args[2], args[3], targetName);
                 return true;
             }
+            case "resume" -> {
+                contractManager.resumeDraft(player);
+                return true;
+            }
             case "inbox" -> {
                 showList(player, contractManager.pendingFor(player), true);
                 return true;

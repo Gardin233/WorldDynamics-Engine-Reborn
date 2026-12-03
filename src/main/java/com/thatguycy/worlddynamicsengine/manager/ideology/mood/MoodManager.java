@@ -471,8 +471,8 @@ public final class MoodManager {
             var config = plugin.getIdeologyConfig();
             int inspirationIntervalMinutes = config == null ? 2
                     : Math.max(1, Math.min(1440, config.getInt("mood.inspiration.intervalMinutes", 2)));
-            boolean inspirationDue = resident.advanceInspirationCheckIfDue(
-                    now, inspirationIntervalMinutes * 60_000L);
+            boolean inspirationDue = !resident.hasPendingInspiration()
+                    && resident.advanceInspirationCheckIfDue(now, inspirationIntervalMinutes * 60_000L);
             if (inspirationDue) dirtyResidents.add(resident.getUserUUID());
 
             InspirationManager inspirations = plugin.getInspirationManager();

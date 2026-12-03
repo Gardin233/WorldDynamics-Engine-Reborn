@@ -135,28 +135,6 @@ mood:
   # 心情高于 50 时，每到间隔从玩家当前可用的已启用灵感中随机选择。
   inspiration:
     intervalMinutes: 2
-    effects:
-      arrowArmorPiercing:
-        enabled: true
-      meleeArmorPiercing:
-        enabled: true
-      animalTaming:
-        enabled: true
-      nightingale:
-        enabled: true
-        durationMinutes: 15
-      consolation:
-        enabled: true
-        moodBonus: 10
-      actionIncentive:
-        enabled: true
-        durationMinutes: 15
-      miningIncentive:
-        enabled: true
-        durationMinutes: 15
-      stretch:
-        enabled: true
-        durationMinutes: 15
   changes:
     # attitude 未设置 moodChange 时使用此遵守增益/违背扣减基数。
     compliant: 1
@@ -335,74 +313,6 @@ mood:
     severity:
       mildMinimumMood: 34
       moderateMinimumMood: 17
-    effects:
-      sadWander:
-        enabled: true
-        durationSeconds: 300
-        # 每 tick 的水平行走速度（方块/tick）与随机目的地最大距离（方块）。
-        walkSpeed: 0.11
-        wanderRadius: 6.0
-      darkVision:
-        enabled: true
-        durationSeconds: 180
-        # 失明期间循环播放恶魂环境音；音量范围 0～4，音高范围 0.5～2。
-        soundIntervalTicks: 80
-        soundVolume: 1.0
-        soundPitch: 0.8
-      crazyTalk:
-        enabled: true
-        durationSeconds: 180
-        # 发言间隔及候选语句；以发病玩家身份发送。
-        intervalSeconds: 15
-        messages:
-          - "我听见有人在呼唤我。"
-          - "我的日子好像永远都是那么糟糕"
-          - "为什么要让我过这样的生活"
-          - "不要不要不要不要不要不要不要"
-          - "我活的好苦。。。"
-          - "我恨这个世界"
-          - "好烦好烦好烦好烦好烦好烦好烦"
-          - "我做错了好多事，我是一个罪人"
-          - "我绝对不可救药，不可饶恕了"
-          - "谁也不要管我!谁也不要烦我!"
-          - "讨厌讨厌讨厌讨厌讨厌"
-          - "我想要休息，我想要喘口气.."
-          - "世界对我不公!"
-      catatonicStupor:
-        enabled: true
-        durationSeconds: 120
-      faithCrisis:
-        enabled: true
-        durationSeconds: 120
-      selfHarm:
-        enabled: true
-        durationSeconds: 5
-      wildOutburst:
-        enabled: true
-        # 24 小时作为存档续期周期；背包未清空时效果会自动续期。
-        durationSeconds: 86400
-        dropIntervalTicks: 10
-      humanityCollapse:
-        # 个人“非人化”戒律选为 required 时自动崩溃固定触发此流程。
-        enabled: true
-        durationSeconds: 180
-        titleFadeInTicks: 5
-        titleStayTicks: 40
-        titleFadeOutTicks: 10
-        # delaySeconds 为崩溃开始后的延迟；标题、副标题和聊天内容均支持 %player_name% 与颜色码。
-        sequence:
-          - delaySeconds: 2
-            title: "&5人性崩溃"
-            subtitle: "&7你开始失去对自我的认同。"
-            chat: "&7你是谁，已经不再重要。"
-          - delaySeconds: 7
-            title: "&d剥离旧我"
-            subtitle: "&7曾经定义你的规则正在消散。"
-            chat: "&d旧有的人性已经无法约束你。"
-          - delaySeconds: 13
-            title: "&5非人化"
-            subtitle: "&7你终于超越了人类身份。"
-            chat: "&5从现在起，你不再属于人类。"
     # 崩溃结束后获得的“得到宣泄”临时心情加成。
     release:
       moodBonus: 40

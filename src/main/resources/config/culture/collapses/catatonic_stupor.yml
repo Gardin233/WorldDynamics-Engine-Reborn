@@ -1,0 +1,5 @@
+id: catatonic_stupor
+enabled: true
+severity: severe
+weight: 1.0
+durationSeconds: 120

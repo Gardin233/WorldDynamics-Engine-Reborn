@@ -1,20 +1,7 @@
 package com.thatguycy.worlddynamicsengine.listener.diplomacy;
 
-import com.thatguycy.worlddynamicsengine.manager.diplomacy.ContractManager;
-import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerEditBookEvent;
 
-/** 将签署的可写书籍转换为持久化契约提案。 */
-public final class ContractBookListener implements Listener {
-    private final ContractManager contractManager;
-
-    public ContractBookListener(ContractManager contractManager) {
-        this.contractManager = contractManager;
-    }
-
-    @EventHandler
-    public void onBookSign(PlayerEditBookEvent event) {
-        contractManager.onBookEdit(event);
-    }
-}
+/** 兼容旧版本源码结构；当前契约正文由 Dialog 处理，不再监听书本签署事件。 */
+@Deprecated(forRemoval = true)
+public final class ContractBookListener implements Listener {}

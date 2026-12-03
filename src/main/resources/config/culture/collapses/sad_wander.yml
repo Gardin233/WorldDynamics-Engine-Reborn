@@ -1,0 +1,7 @@
+id: sad_wander
+enabled: true
+severity: mild
+weight: 1.0
+durationSeconds: 300
+walkSpeed: 0.11
+wanderRadius: 6.0

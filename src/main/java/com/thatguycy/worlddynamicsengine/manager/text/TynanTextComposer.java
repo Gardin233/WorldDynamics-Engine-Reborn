@@ -64,8 +64,21 @@ final class TynanTextComposer {
 
     TynanGeneratedText generateEventQuest(String eventId, String language,
                                           Map<String, String> slots, long seed) {
+        return generateEventQuest(eventId, language, slots, seed,
+                map(map(data.get("eventQuests")).get(eventId)));
+    }
+
+    TynanGeneratedText generateEventQuest(String eventId, String language,
+            Map<String, String> slots, long seed, ConfigurationSection configuredRules) {
+        Map<String, Object> rules = configuredRules == null || configuredRules.getKeys(false).isEmpty()
+                ? map(map(data.get("eventQuests")).get(eventId))
+                : toStringMap(configuredRules);
+        return generateEventQuest(eventId, language, slots, seed, rules);
+    }
+
+    private TynanGeneratedText generateEventQuest(String eventId, String language,
+            Map<String, String> slots, long seed, Map<String, Object> quest) {
         String lang = normalizeLanguage(language);
-        Map<String, Object> quest = map(map(data.get("eventQuests")).get(eventId));
         if (quest.isEmpty()) {
             throw new IllegalArgumentException("Unknown Tynan event quest: " + eventId);
         }
@@ -106,14 +119,45 @@ final class TynanTextComposer {
             throw new IllegalStateException(
                     "Tynan event quest must define all five narrative sections: " + eventId);
         }
+        List<WeightedText> anomalyChoices = new ArrayList<>();
+        for (Map<String, Object> choice : maps(quest.get("anomaly"))) {
+            String text = localized(choice, lang,
+                    string(choice.get("en")).isBlank()
+                            ? string(choice.get("zh")) : string(choice.get("en")));
+            if (!text.isBlank()) {
+                anomalyChoices.add(new WeightedText(text, decimal(choice.get("weight"), 1.0D)));
+            }
+        }
+        String anomalyTemplate = pick(anomalyChoices, random);
+        if (!anomalyTemplate.isBlank()) {
+            String paragraph = resolveTemplate(anomalyTemplate, lang, context, Map.of(),
+                    random, 0, new HashMap<>(), "");
+            paragraph = finishSentence(normalizeSpaces(paragraph, lang), lang);
+            if (!paragraph.isBlank()) {
+                paragraphs.add(paragraph);
+            }
+        }
         return new TynanGeneratedText(
                 String.join("\n\n", paragraphs), seed, lang, eventId, "event_quest", "quest", false);
     }
 
     TynanGeneratedText generateEventPhrase(String phraseId, String language,
                                             Map<String, String> slots, long seed) {
+        return generateEventPhrase(phraseId, language, slots, seed,
+                map(map(data.get("eventQuests")).get(phraseId)));
+    }
+
+    TynanGeneratedText generateEventPhrase(String phraseId, String language,
+            Map<String, String> slots, long seed, ConfigurationSection configuredPhrase) {
+        Map<String, Object> profile = configuredPhrase == null || configuredPhrase.getKeys(false).isEmpty()
+                ? map(map(data.get("eventQuests")).get(phraseId))
+                : toStringMap(configuredPhrase);
+        return generateEventPhrase(phraseId, language, slots, seed, profile);
+    }
+
+    private TynanGeneratedText generateEventPhrase(String phraseId, String language,
+            Map<String, String> slots, long seed, Map<String, Object> profile) {
         String lang = normalizeLanguage(language);
-        Map<String, Object> profile = map(map(data.get("eventQuests")).get(phraseId));
         List<WeightedText> choices = new ArrayList<>();
         for (Map<String, Object> choice : maps(profile.get("phrases"))) {
             String text = localized(choice, lang,

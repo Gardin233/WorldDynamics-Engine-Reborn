@@ -1,0 +1,6 @@
+id: wild_outburst
+enabled: true
+severity: severe
+weight: 1.0
+durationSeconds: 86400
+dropIntervalTicks: 10

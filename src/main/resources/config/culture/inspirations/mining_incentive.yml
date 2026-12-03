@@ -1,0 +1,4 @@
+id: mining_incentive
+enabled: true
+weight: 1.0
+durationMinutes: 15

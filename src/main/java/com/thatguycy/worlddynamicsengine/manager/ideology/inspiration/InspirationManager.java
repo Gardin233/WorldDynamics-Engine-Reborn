@@ -3,13 +3,13 @@ package com.thatguycy.worlddynamicsengine.manager.ideology.inspiration;
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
 import com.thatguycy.worlddynamicsengine.util.TextColors;
+import com.thatguycy.worlddynamicsengine.util.WeightedSelector;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
@@ -94,8 +94,29 @@ public final class InspirationManager implements Listener {
     }
 
     public String chooseRandomEffect(Player player) {
+        if (player == null || plugin.getResidentManager() == null) return null;
+        WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
+        if (resident == null || resident.hasPendingInspiration()) return null;
         List<String> effects = getEnabledEffectIds(player);
-        return effects.isEmpty() ? null : effects.get(ThreadLocalRandom.current().nextInt(effects.size()));
+        return WeightedSelector.select(effects, this::getEffectWeight);
+    }
+
+    private double getEffectWeight(String effectId) {
+        var config = plugin.getIdeologyConfig();
+        if (config == null) return 1D;
+        String configKey = switch (effectId) {
+            case ARROW_ARMOR_PIERCING -> "arrowArmorPiercing";
+            case MELEE_ARMOR_PIERCING -> "meleeArmorPiercing";
+            case ANIMAL_TAMING -> "animalTaming";
+            case NIGHTINGALE -> "nightingale";
+            case CONSOLATION -> "consolation";
+            case ACTION_INCENTIVE -> "actionIncentive";
+            case MINING_INCENTIVE -> "miningIncentive";
+            case STRETCH -> "stretch";
+            default -> null;
+        };
+        return configKey == null ? 0D
+                : Math.max(0D, config.getDouble("mood.inspiration.effects." + configKey + ".weight", 1D));
     }
 
     public boolean grant(Player player, String effectId) {
@@ -104,7 +125,7 @@ public final class InspirationManager implements Listener {
             return false;
         }
         WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
-        if (resident == null || resident.isDehumanized()) {
+        if (resident == null || resident.isDehumanized() || resident.hasPendingInspiration()) {
             return false;
         }
         if (NIGHTINGALE.equals(effectId)) {
@@ -314,7 +335,7 @@ public final class InspirationManager implements Listener {
                 type, durationTicks, amplifier, true, false, true), true);
     }
 
-    private String getEffectDisplayName(String effectId) {
+    public String getEffectDisplayName(String effectId) {
         String key = "mood_inspiration_effect_" + effectId;
         if (NIGHTINGALE.equals(effectId)) {
             return plugin.formatLocaleMessage(key,

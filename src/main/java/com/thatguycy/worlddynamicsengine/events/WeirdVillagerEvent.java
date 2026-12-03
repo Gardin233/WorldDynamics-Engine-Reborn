@@ -107,10 +107,30 @@ final class WeirdVillagerEvent extends RandomTextEvent implements Listener {
     protected String dialogBody(String personName, String generatedText,
                                 String rewardSummary, String rewardMoney, String rewardItem,
                                 RandomEventContext context) {
-        return message("body")
+        return renderDialogBody(message("body"), personName, context.townName(), generatedText);
+    }
+
+    /**
+     * 渲染村民事件正文，并兼容遗漏故事占位符的旧版自定义配置。
+     *
+     * @param template 正文模板
+     * @param personName 来访者姓名
+     * @param townName 城镇名称
+     * @param generatedText 已生成的事件故事
+     * @return 含可见事件故事的正文
+     */
+    static String renderDialogBody(String template, String personName,
+            String townName, String generatedText) {
+        if (template == null) template = "";
+        String story = generatedText == null ? "" : generatedText;
+        String body = template
                 .replace("%name%", personName)
-                .replace("%town%", context.townName())
-                .replace("%story%", generatedText);
+                .replace("%town%", townName)
+                .replace("%story%", story);
+        if (!template.contains("%story%") && !story.isBlank()) {
+            body += "\n\n§f" + story;
+        }
+        return body;
     }
 
     @Override
@@ -401,9 +421,11 @@ final class WeirdVillagerEvent extends RandomTextEvent implements Listener {
 
     private void sendFarewell(IronConverter converter) {
         String farewell = plugin.getTynanTextCompositionManager()
-                .generateRandomEventPhrase(converter.language(), "weird_villager_farewell", Map.of(
+                .generateRandomEventPhrase(converter.language(), "farewell", Map.of(
                         "PERSON", converter.name(),
-                        "TOWN", converter.townName()), random.nextLong())
+                        "TOWN", converter.townName()), random.nextLong(),
+                        config().getConfigurationSection(
+                                CONFIG_PATH + ".text-generation.phrases.farewell"))
                 .text();
         plugin.getEventManager().sendTownMessage(converter.townName(), farewell);
     }

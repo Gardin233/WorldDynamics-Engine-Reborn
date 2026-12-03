@@ -34,6 +34,83 @@ random-text-events:
         iron-to-gold: 1.0
         delayed-vindicator: 1.0
         delayed-zombie-siege: 1.0
+    text-generation:
+      quest:
+        opening:
+          - weight: 1.0
+            zh: "[DATE]：[PERSON] 独自来到 [TOWN] 边境，衣着整洁，神情却有些古怪。"
+            en: "[DATE]: [PERSON] arrives alone at the edge of [TOWN], neatly dressed but strangely distant."
+          - weight: 1.0
+            zh: "[DATE]：一名自称 [PERSON] 的村民出现在 [TOWN] 附近，像是已经等候了很久。"
+            en: "[DATE]: A villager calling himself [PERSON] appears near [TOWN], as if he has been waiting for some time."
+        problem:
+          - weight: 1.0
+            zh: "[PERSON] 说不清自己为何来到这里，只反复打量着周围的居民。"
+            en: "[PERSON] cannot explain why he came here and keeps watching the residents."
+          - weight: 1.0
+            zh: "他讲述的旅途经历前后矛盾，却坚持自己没有恶意。"
+            en: "His account of the journey contradicts itself, though he insists he means no harm."
+        proposal:
+          - weight: 1.0
+            zh: "[PERSON] 希望得到一个留下来的机会，并把决定交给城镇。"
+            en: "[PERSON] asks for a chance to stay and leaves the decision to the town."
+          - weight: 1.0
+            zh: "这名村民没有提出明确要求，只询问 [TOWN] 是否愿意接纳他。"
+            en: "The villager makes no clear demand, only asking whether [TOWN] will take him in."
+        risk:
+          - weight: 1.0
+            zh: "他的言行没有明显威胁，但也无法让人完全安心。"
+            en: "Nothing he says sounds openly threatening, but it does little to put anyone at ease."
+          - weight: 1.0
+            zh: "没有人能确认他的真实来意；镇长的答复将决定接下来会发生什么。"
+            en: "No one can confirm his true intentions; the mayor's answer will decide what follows."
+        terms:
+          - weight: 1.0
+            zh: "[PERSON] 安静地等待着，不再解释自己的来历。"
+            en: "[PERSON] waits quietly and offers no further explanation of his past."
+          - weight: 1.0
+            zh: "这场短暂的会面停在一个简单的问题上：是否接受这名村民。"
+            en: "The brief meeting comes down to one simple question: will the town accept this villager?"
+        anomaly:
+          - weight: 1.0
+            zh: "谈话间，附近突然陷入一阵不自然的黑暗；[PERSON] 却像早已预料到一样，没有丝毫惊讶。"
+            en: "The surroundings suddenly fall into unnatural darkness, but [PERSON] shows no surprise at all."
+          - weight: 1.0
+            zh: "[PERSON] 提起旅行当中的见闻，说出的细节不像是道听途说。"
+            en: "[PERSON] mentions a void node near the town and describes it with unsettling familiarity."
+          - weight: 1.0
+            zh: "几只动物同时朝着空地退开，[PERSON] 转向那里，低声回应着无人听见的声音。"
+            en: "Nearby animals back away from an empty patch of ground. [PERSON] turns toward it and quietly answers something no one else can hear."
+          - weight: 1.0
+            zh: "有人瞥见 [PERSON] 行囊中的记录，几行字反复提到异常实体与一次失败的调查。"
+            en: "Someone glimpses notes in [PERSON]'s pack, repeatedly mentioning an anomalous entity and a failed study."
+          - weight: 1.0
+            zh: "短暂的心灵低语掠过众人脑海；[PERSON] 神色平静，仿佛早已习惯。"
+            en: "A brief psychic whisper passes through the group; [PERSON] remains calm, as if this has happened before."
+          - weight: 1.0
+            zh: "[PERSON] 说起一场死灵迷雾，并准确描述了它出现前空气中的异样寂静。"
+            en: "[PERSON] describes a death pall and accurately recalls the unnatural silence that came before it."
+      phrases:
+        farewell:
+          phrases:
+            - weight: 1.0
+              zh: "[PERSON]感谢你们这段时间的照顾，但是天下无不散的宴席，现在他必须离开了。"
+              en: "[PERSON] thanks you for looking after him, but all things must pass, and now he has to leave."
+            - weight: 1.0
+              zh: "承蒙[TOWN]这些日子的照料，[PERSON]心怀感激。天下无不散的宴席，他现在该启程了。"
+              en: "[PERSON] is grateful for [TOWN]'s kindness. There is no staying forever, and it is time for him to move on."
+            - weight: 1.0
+              zh: "感谢你们一直以来的善待，[PERSON]向镇民们告别。天下没有不散的宴席，他必须继续自己的旅程了。"
+              en: "After thanking the residents for their care, [PERSON] says that every journey has its parting."
+            - weight: 1.0
+              zh: "在[TOWN]的日子让[PERSON]倍感温暖。可天下无不散的宴席，如今他要离开了。"
+              en: "[PERSON] remembers the warmth of [TOWN], but all good things come to an end. He must be on his way."
+            - weight: 1.0
+              zh: "[PERSON]向大家道谢并收拾好行囊。他已经整备好了自己，现在该去往下一个地方了。"
+              en: "[PERSON] packs his things and offers one last thanks. The road is calling him elsewhere."
+            - weight: 1.0
+              zh: "感谢你们收留和照顾我，[PERSON]轻声说道。只是天下无不散的宴席，我必须离开了。"
+              en: "[PERSON] says he will always remember your kindness, but the time has come for him to leave."
     messages:
       title: "§5古怪村民 %name%"
       body: "§7一名名叫 %name% 的村民出现在 %town% 附近。\n\n§f%story%\n\n§e他的来意难以捉摸，正在等待你的答复。"

@@ -1,0 +1,5 @@
+id: faith_crisis
+enabled: true
+severity: severe
+weight: 1.0
+durationSeconds: 120

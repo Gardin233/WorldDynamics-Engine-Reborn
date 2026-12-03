@@ -247,7 +247,7 @@ class WDEresidentMoodTest {
     }
 
     @Test
-    void inspirationIntervalAndChargesSurviveSerializationAndConsumeIndividually() {
+    void onlyOneInspirationAcrossAllTypesSurvivesSerializationAndIsConsumed() {
         long start = System.currentTimeMillis();
         long interval = 2L * 60L * 1000L;
         WDEresident resident = new WDEresident(UUID.randomUUID(), "Player");
@@ -255,21 +255,38 @@ class WDEresidentMoodTest {
         assertFalse(resident.advanceInspirationCheckIfDue(start + interval - 1L, interval));
         assertTrue(resident.advanceInspirationCheckIfDue(start + interval + 10L, interval));
         assertTrue(resident.addInspirationCharge("arrow_armor_piercing"));
-        assertTrue(resident.addInspirationCharge("arrow_armor_piercing"));
-        assertTrue(resident.addInspirationCharge("animal_taming"));
+        assertFalse(resident.addInspirationCharge("arrow_armor_piercing"));
+        assertFalse(resident.addInspirationCharge("animal_taming"));
+        assertTrue(resident.hasPendingInspiration());
+        assertEquals("arrow_armor_piercing", resident.getPendingInspiration());
 
         WDEresident restored = WDEresident.deserialize(resident.serialize());
-        assertEquals(2, restored.getInspirationCharges("arrow_armor_piercing"));
-        assertEquals(1, restored.getInspirationCharges("animal_taming"));
+        assertEquals(1, restored.getInspirationCharges("arrow_armor_piercing"));
+        assertEquals(0, restored.getInspirationCharges("animal_taming"));
         assertFalse(restored.advanceInspirationCheckIfDue(start + interval * 2L + 9L, interval));
         assertTrue(restored.advanceInspirationCheckIfDue(start + interval * 2L + 10L, interval));
+        assertFalse(restored.consumeInspirationCharge("animal_taming"));
         assertTrue(restored.consumeInspirationCharge("arrow_armor_piercing"));
-        assertEquals(1, restored.getInspirationCharges("arrow_armor_piercing"));
-        assertTrue(restored.consumeInspirationCharge("arrow_armor_piercing"));
-        assertEquals(0, restored.getInspirationCharges("arrow_armor_piercing"));
+        assertFalse(restored.hasPendingInspiration());
+        assertTrue(restored.addInspirationCharge("animal_taming"));
+        assertEquals(1, restored.getInspirationCharges("animal_taming"));
         assertFalse(restored.consumeInspirationCharge("arrow_armor_piercing"));
-        assertTrue(restored.consumeInspirationCharge("animal_taming"));
-        assertEquals(0, restored.getInspirationCharges("animal_taming"));
+    }
+
+    @Test
+    void legacyResidentWithMultipleInspirationTypesRestoresOnlyOne() {
+        WDEresident resident = new WDEresident(UUID.randomUUID(), "Player");
+        Map<String, Object> serialized = new java.util.LinkedHashMap<>(resident.serialize());
+        serialized.put("inspirationCharges", Map.of(
+                "arrow_armor_piercing", 4,
+                "animal_taming", 2));
+
+        WDEresident restored = WDEresident.deserialize(serialized);
+
+        int restoredCount = restored.getInspirationCharges("arrow_armor_piercing")
+                + restored.getInspirationCharges("animal_taming");
+        assertEquals(1, restoredCount);
+        assertTrue(restored.hasPendingInspiration());
     }
 
     @Test

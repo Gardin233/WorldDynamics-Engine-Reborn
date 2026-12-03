@@ -3,6 +3,7 @@ package com.thatguycy.worlddynamicsengine.manager.ideology.mood;
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import com.thatguycy.worlddynamicsengine.api.ideology.PlayerMoodEvent;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
+import com.thatguycy.worlddynamicsengine.util.WeightedSelector;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -16,6 +17,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -86,7 +88,7 @@ public final class MentalCollapseManager implements Listener {
         CATATONIC_STUPOR("catatonic_stupor", "catatonicStupor", Severity.SEVERE),
         FAITH_CRISIS("faith_crisis", "faithCrisis", Severity.SEVERE),
         SELF_HARM("self_harm", "selfHarm", Severity.SEVERE),
-        WILD_OUTBURST("wild_outburst", "wildOutburst", Severity.ANY);
+        WILD_OUTBURST("wild_outburst", "wildOutburst", Severity.SEVERE);
 
         private final String id;
         private final String configKey;
@@ -400,13 +402,15 @@ public final class MentalCollapseManager implements Listener {
 
         for (CollapseEffect effect : CollapseEffect.values()) {
             if (!isEnabled(effect)) continue;
-            if (effect.severity != Severity.ANY && effect.severity != severity) continue;
+            if (!isEffectEligibleForSeverity(getEffectSeverity(effect.id, plugin.getIdeologyConfig()), severity)) {
+                continue;
+            }
             if (effect == CollapseEffect.SELF_HARM
                     && !configuredMemeEffects.contains(effect.id)) continue;
             if (hasMemeEffectFilter && !configuredMemeEffects.contains(effect.id)) continue;
             candidates.add(effect);
         }
-        return candidates.isEmpty() ? null : candidates.get(ThreadLocalRandom.current().nextInt(candidates.size()));
+        return WeightedSelector.select(candidates, this::getEffectWeight);
     }
 
     private boolean hasRequiredNonhumanizationAttitude(Player player) {
@@ -436,6 +440,37 @@ public final class MentalCollapseManager implements Listener {
         if (mood >= mildMinimum) return Severity.MILD;
         if (mood >= moderateMinimum) return Severity.MODERATE;
         return Severity.SEVERE;
+    }
+
+    static Severity getEffectSeverity(String effectId) {
+        CollapseEffect effect = CollapseEffect.fromId(effectId);
+        return effect == null ? null : effect.severity;
+    }
+
+    static Severity getEffectSeverity(String effectId, FileConfiguration config) {
+        CollapseEffect effect = CollapseEffect.fromId(effectId);
+        if (effect == null) return null;
+        if (effect == CollapseEffect.WILD_OUTBURST) return Severity.SEVERE;
+        if (config == null) return effect.severity;
+
+        String path = "mood.collapse.effects." + effect.configKey + ".severity";
+        String configured = config.getString(path, effect.severity.name());
+        try {
+            return Severity.valueOf(configured.trim().toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException | NullPointerException exception) {
+            return effect.severity;
+        }
+    }
+
+    private double getEffectWeight(CollapseEffect effect) {
+        var config = plugin.getIdeologyConfig();
+        if (config == null) return 1D;
+        String path = "mood.collapse.effects." + effect.configKey + ".weight";
+        return Math.max(0D, config.getDouble(path, 1D));
+    }
+
+    static boolean isEffectEligibleForSeverity(Severity effectSeverity, Severity collapseSeverity) {
+        return effectSeverity == Severity.ANY || effectSeverity == collapseSeverity;
     }
 
     private void beginCollapse(Player player, CollapseEffect effect, boolean newlyTriggered, boolean manuallyTriggered) {

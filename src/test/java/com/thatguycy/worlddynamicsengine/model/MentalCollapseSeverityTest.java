@@ -24,4 +24,5 @@ class MentalCollapseSeverityTest {
         assertEquals(MentalCollapseManager.Severity.SEVERE,
                 MentalCollapseManager.getSeverityForMood(0, 34, 17));
     }
+
 }

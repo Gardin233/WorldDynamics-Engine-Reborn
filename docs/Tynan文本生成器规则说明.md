@@ -12,7 +12,7 @@
 | `<lang>/rulepacks/*.yml` | 全局、载体和命名规则；新增规则包文件会按文件名排序载入。 |
 | `<lang>/word-pools.yml` | 规则展开用的词池及别名。 |
 | `<lang>/tales/*.yml` | 故事事件规则；除内置分片外，也会载入该目录下的其他 YAML 文件。 |
-| `<lang>/event-quests.yml` | 随机文本事件的任务叙事模板。 |
+| `<lang>/event-quests.yml` | 旧版任务叙事规则的迁移源及兼容目录；内置随机文本事件改从各自的事件配置读取规则。 |
 | `calendar.yml` | 共用历法名称、年份范围和季节定义，季节名可分别设置中英文。 |
 | `rimworld/namer-person-sophian.yml` | RimWorld Sophian 人名生成规则。 |
 | `rimworld/<lang>/Names/`、`rimworld/<lang>/WordParts/` | 人名、姓氏和音节词表。 |
@@ -35,13 +35,20 @@
 
 ## 事件任务文本
 
-事件任务文本与艺术描述分开配置，但复用同一个 `TynanTextComposer` 和种子式模板展开。入口为：
+事件任务文本与艺术描述分开配置，但复用同一个 `TynanTextComposer` 和种子式模板展开。内置事件规则放在对应的随机文本事件配置中，例如：
 
-```java
-generateRandomEventText(language, eventId, slots, seed)
+```yaml
+random-text-events:
+  mislead-enemies:
+    text-generation:
+      quest:
+        opening:
+          - weight: 1.0
+            zh: "[DATE]：[PERSON] 来到 [TOWN]。"
+            en: "[DATE]: [PERSON] arrives in [TOWN]."
 ```
 
-`eventId` 必须与事件注册 ID 对应。当前 `mislead_enemies` 使用五段任务结构：
+每个事件通过 `text-generation.quest` 自行组织候选规则；`zh`、`en` 可写在同一候选项下，`weight` 控制抽取权重。`mislead-enemies`、`children-request` 和 `weird-villager` 当前使用以下五段结构：
 
 | 段落键 | 作用 |
 | --- | --- |
@@ -51,7 +58,7 @@ generateRandomEventText(language, eventId, slots, seed)
 | `risk` | 接受委托后的威胁或后果。 |
 | `terms` | 报酬和接受条件。 |
 
-每段都是候选列表；生成器使用 `weight` 加权抽取一条，再按顺序组合为五段文本。每段至少要有一条当前语言可用的候选项，否则生成失败，不会静默输出缺段文本。模板权重建议使用大于零的有限数字；无效权重按默认权重处理。
+每段都是候选列表；生成器使用 `weight` 加权抽取一条，再按顺序组合为五段文本。每段至少要有一条当前语言可用的候选项，否则生成失败，不会静默输出缺段文本。模板权重建议使用大于零的有限数字；无效权重按默认权重处理。古怪村民还可以配置可选 `anomaly` 段，结束时加入异象线索；其他事件没有该段时仍只生成五段。
 
 `RandomTextEvent` 会把以下上下文传给模板：
 
@@ -62,7 +69,7 @@ generateRandomEventText(language, eventId, slots, seed)
 | `[REWARD]` | 本次实际抽取并校验后的报酬摘要。 |
 | `[DATE]` | 自动生成的本地化历法日期；也可由调用方显式传入覆盖。 |
 
-新增文本事件时，需在中英文 `event-quests.yml` 中各增加相同的事件 ID 和五个段落。模板只负责叙事，事件是否开始、奖励发放和袭击效果仍由对应的 Java 事件逻辑控制。
+古怪村民的离场短语位于 `config/events/random-text/weird-villager.yml -> random-text-events.weird-villager.text-generation.phrases.farewell.phrases`。增加随机文本事件时，在该事件独立配置中添加 `text-generation.quest` 和所需段落；已有旧版 `event-quests.yml` 内容会在升级时迁移到事件配置。模板只负责叙事，事件是否开始、奖励发放和袭击效果仍由对应的 Java 事件逻辑控制。
 
 ## 历法配置
 
@@ -95,10 +102,10 @@ calendar:
 
 ## 姓名规则
 
-姓名仍由 `RimWorldPersonNameGenerator` 生成，不在 `event-quests.yml` 中重复维护姓名池。规则位于 `rimworld/namer-person-sophian.yml`，姓名和音节词表按语言放在 `rimworld/en/`、`rimworld/zh/`。
+姓名仍由 `RimWorldPersonNameGenerator` 生成，不在任务叙事规则中重复维护姓名池。规则位于 `rimworld/namer-person-sophian.yml`，姓名和音节词表按语言放在 `rimworld/en/`、`rimworld/zh/`。
 
 默认男女规则都按权重 `3:2:2` 选择 `FIRST_LAST`、`FIRST_IMPERIAL`、`IMPERIAL_IMPERIAL`。帝国式词汇的音节数按配置权重 `4:2:0.2` 选择 2、3、4 个音节。调用方为生成器提供种子，因此相同语言和种子会生成相同姓名。
 
 ## 修改检查
 
-修改规则后，检查所有占位符是否已提供，并确认双语任务 profile 都包含五个段落。测试可覆盖固定种子重复生成、语言回退、日期范围及中英文模板。完整组合 API 的请求字段和示例见 [Tynan 文本组合 API](Tynan文本组合API说明.md)。
+修改规则后，检查所有占位符是否已提供，并确认每个事件的双语任务规则都包含五个必要段落。测试可覆盖固定种子重复生成、语言回退、日期范围及中英文模板。完整组合 API 的请求字段和示例见 [Tynan 文本组合 API](Tynan文本组合API说明.md)。

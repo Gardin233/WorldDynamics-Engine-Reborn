@@ -1211,7 +1211,8 @@ public final class EventManager implements Listener, RandomEventRegistry {
                 plugin.saveResource(resource, false);
             }
             FileConfiguration fragment = YamlConfiguration.loadConfiguration(file);
-            boolean changed = repairEventDefaults(resource, fragment);
+            boolean changed = migrateLegacyTextGeneration(resource, fragment);
+            changed |= repairEventDefaults(resource, fragment);
             if (changed) {
                 try {
                     fragment.save(file);
@@ -1238,6 +1239,104 @@ public final class EventManager implements Listener, RandomEventRegistry {
         }
         if (migrateLegacySettings()) {
             saveEventConfigFragments();
+        }
+    }
+
+    private boolean migrateLegacyTextGeneration(String resource, FileConfiguration eventConfig) {
+        String prefix = "config/events/random-text/";
+        if (!resource.startsWith(prefix)) return false;
+        String configId = resource.substring(prefix.length()).replaceFirst("(?i)\\.yml$", "");
+        String textPath = "random-text-events." + configId + ".text-generation";
+        if (eventConfig.contains(textPath)) return false;
+
+        FileConfiguration chinese = loadLegacyEventQuestFile("zh");
+        FileConfiguration english = loadLegacyEventQuestFile("en");
+        Map<String, Object> textRules =
+                collectLegacyTextGenerationRules(configId, chinese, english);
+        if (textRules.isEmpty()) return false;
+        eventConfig.set(textPath, textRules);
+        plugin.getLogger().info("Migrated legacy text rules for random event '"
+                + configId + "' into its event config.");
+        return true;
+    }
+
+    private FileConfiguration loadLegacyEventQuestFile(String language) {
+        File file = new File(plugin.getDataFolder(),
+                "lang/tynan/" + language + "/event-quests.yml");
+        return YamlConfiguration.loadConfiguration(file);
+    }
+
+    static Map<String, Object> collectLegacyTextGenerationRules(String configId,
+            ConfigurationSection chineseRoot, ConfigurationSection englishRoot) {
+        if (configId == null || chineseRoot == null || englishRoot == null) {
+            return Map.of();
+        }
+        String legacyId = configId.replace('-', '_');
+        ConfigurationSection chineseQuest =
+                chineseRoot.getConfigurationSection("eventQuests." + legacyId);
+        ConfigurationSection englishQuest =
+                englishRoot.getConfigurationSection("eventQuests." + legacyId);
+        Map<String, Object> textRules = new LinkedHashMap<>();
+        Map<String, Object> questRules = mergeLegacyQuestRules(chineseQuest, englishQuest);
+        if (!questRules.isEmpty()) {
+            textRules.put("quest", questRules);
+        }
+        if ("weird-villager".equals(configId)) {
+            ConfigurationSection chineseFarewell =
+                    chineseRoot.getConfigurationSection("eventQuests.weird_villager_farewell");
+            ConfigurationSection englishFarewell =
+                    englishRoot.getConfigurationSection("eventQuests.weird_villager_farewell");
+            List<Map<String, Object>> farewellPhrases = mergeLegacyTextChoices(
+                    chineseFarewell, englishFarewell, "phrases");
+            if (!farewellPhrases.isEmpty()) {
+                textRules.put("phrases", Map.of(
+                        "farewell", Map.of("phrases", farewellPhrases)));
+            }
+        }
+        return textRules;
+    }
+
+    private static Map<String, Object> mergeLegacyQuestRules(ConfigurationSection chinese,
+            ConfigurationSection english) {
+        Map<String, Object> rules = new LinkedHashMap<>();
+        for (String section : List.of(
+                "opening", "problem", "proposal", "risk", "terms", "anomaly")) {
+            List<Map<String, Object>> choices =
+                    mergeLegacyTextChoices(chinese, english, section);
+            if (!choices.isEmpty()) {
+                rules.put(section, choices);
+            }
+        }
+        return rules;
+    }
+
+    private static List<Map<String, Object>> mergeLegacyTextChoices(ConfigurationSection chinese,
+            ConfigurationSection english, String key) {
+        List<Map<?, ?>> chineseChoices = chinese == null ? List.of() : chinese.getMapList(key);
+        List<Map<?, ?>> englishChoices = english == null ? List.of() : english.getMapList(key);
+        List<Map<String, Object>> result = new ArrayList<>();
+        int choiceCount = Math.max(chineseChoices.size(), englishChoices.size());
+        for (int index = 0; index < choiceCount; index++) {
+            Map<?, ?> chineseChoice = index < chineseChoices.size()
+                    ? chineseChoices.get(index) : Map.of();
+            Map<?, ?> englishChoice = index < englishChoices.size()
+                    ? englishChoices.get(index) : Map.of();
+            Map<String, Object> choice = new LinkedHashMap<>();
+            Object weight = chineseChoice.get("weight");
+            if (weight == null) weight = englishChoice.get("weight");
+            if (weight != null) choice.put("weight", weight);
+            addLocalizedText(choice, "zh", chineseChoice.get("zh"));
+            addLocalizedText(choice, "en", englishChoice.get("en"));
+            if (choice.containsKey("zh") || choice.containsKey("en")) {
+                result.add(choice);
+            }
+        }
+        return result;
+    }
+
+    private static void addLocalizedText(Map<String, Object> choice, String language, Object rawText) {
+        if (rawText instanceof String text && !text.isBlank()) {
+            choice.put(language, text);
         }
     }
 

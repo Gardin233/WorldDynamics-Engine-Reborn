@@ -1,0 +1,5 @@
+id: self_harm
+enabled: true
+severity: severe
+weight: 1.0
+durationSeconds: 5

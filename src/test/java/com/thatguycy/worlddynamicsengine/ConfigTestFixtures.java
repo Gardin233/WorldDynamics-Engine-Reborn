@@ -14,6 +14,25 @@ import org.mockbukkit.mockbukkit.MockBukkit;
 
 /** 加载分类存放的内置 YAML，并构建供管理器使用的运行时聚合视图。 */
 public final class ConfigTestFixtures {
+    private static final Map<String, String> INSPIRATION_CONFIG_KEYS = Map.ofEntries(
+            Map.entry("arrow_armor_piercing", "arrowArmorPiercing"),
+            Map.entry("melee_armor_piercing", "meleeArmorPiercing"),
+            Map.entry("animal_taming", "animalTaming"),
+            Map.entry("nightingale", "nightingale"),
+            Map.entry("consolation", "consolation"),
+            Map.entry("action_incentive", "actionIncentive"),
+            Map.entry("mining_incentive", "miningIncentive"),
+            Map.entry("stretch", "stretch"));
+    private static final Map<String, String> COLLAPSE_CONFIG_KEYS = Map.ofEntries(
+            Map.entry("sad_wander", "sadWander"),
+            Map.entry("dark_vision", "darkVision"),
+            Map.entry("crazy_talk", "crazyTalk"),
+            Map.entry("humanity_collapse", "humanityCollapse"),
+            Map.entry("catatonic_stupor", "catatonicStupor"),
+            Map.entry("faith_crisis", "faithCrisis"),
+            Map.entry("self_harm", "selfHarm"),
+            Map.entry("wild_outburst", "wildOutburst"));
+
     private ConfigTestFixtures() {}
 
     public static YamlConfiguration loadEvents() throws IOException {
@@ -33,7 +52,23 @@ public final class ConfigTestFixtures {
         YamlConfiguration aggregate = loadStrict(root.resolve("settings.yml"));
         loadRegistry(aggregate, "memes", root.resolve("memes"));
         loadRegistry(aggregate, "doctrines", root.resolve("doctrines"));
+        loadMoodEffects(aggregate, "inspiration", root.resolve("inspirations"),
+                INSPIRATION_CONFIG_KEYS);
+        loadMoodEffects(aggregate, "collapse", root.resolve("collapses"), COLLAPSE_CONFIG_KEYS);
         return aggregate;
+    }
+
+    private static void loadMoodEffects(YamlConfiguration aggregate, String type, Path directory,
+                                        Map<String, String> configKeys) throws IOException {
+        for (Map.Entry<String, String> entry : configKeys.entrySet()) {
+            YamlConfiguration effect = loadStrict(directory.resolve(entry.getKey() + ".yml"));
+            for (String key : effect.getKeys(false)) {
+                if (!"id".equals(key)) {
+                    aggregate.set("mood." + type + ".effects." + entry.getValue() + "." + key,
+                            copyValue(effect.get(key)));
+                }
+            }
+        }
     }
 
     private static void mergeDirectory(YamlConfiguration aggregate, Path directory) throws IOException {

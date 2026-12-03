@@ -9,6 +9,7 @@ import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import com.thatguycy.worlddynamicsengine.manager.governance.NationManager;
 import com.thatguycy.worlddynamicsengine.manager.governance.TownManager;
 import com.thatguycy.worlddynamicsengine.model.ContractRecord;
+import com.thatguycy.worlddynamicsengine.model.DiplomacyDraft;
 import com.thatguycy.worlddynamicsengine.model.WDEnation;
 import com.thatguycy.worlddynamicsengine.model.WDEtown;
 import java.time.Instant;
@@ -23,13 +24,13 @@ import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.event.player.PlayerEditBookEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BookMeta;
 
 /** 保存不具强制执行力的契约提案、签署记录及决策。 */
 public final class ContractManager {
     private static final String STORAGE_CATEGORY = "contracts";
+    private static final String DRAFT_STORAGE_CATEGORY = "contract_drafts";
     private static final DateTimeFormatter DATE_FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
     private static final int SIGNER_DISPLAY_LIMIT = 28;
@@ -37,22 +38,54 @@ public final class ContractManager {
 
     private final WorldDynamicsEngine plugin;
     private final Map<String, ContractRecord> contracts = new LinkedHashMap<>();
-    private final Map<UUID, Draft> drafts = new LinkedHashMap<>();
+    private final Map<String, DiplomacyDraft> drafts = new LinkedHashMap<>();
 
     public ContractManager(WorldDynamicsEngine plugin) {
         this.plugin = plugin;
         contracts.putAll(plugin.getDataStorageManager().loadStringKeyed(STORAGE_CATEGORY, ContractRecord.class));
+        drafts.putAll(plugin.getDataStorageManager()
+                .loadStringKeyed(DRAFT_STORAGE_CATEGORY, DiplomacyDraft.class));
     }
 
     public synchronized boolean beginDraft(Player player, String fromTypeRaw, String toTypeRaw, String targetName) {
+        return openDraft(player, fromTypeRaw, toTypeRaw, targetName);
+    }
+
+    public synchronized boolean resumeDraft(Player player) {
+        DiplomacyDraft saved = drafts.get(player.getUniqueId().toString());
+        if (saved == null) {
+            tell(player, "contract_no_saved_draft");
+            return false;
+        }
+        String submittedId = saved.value("submittedContractId");
+        if (!submittedId.isBlank() && contracts.containsKey(submittedId)) {
+            drafts.remove(player.getUniqueId().toString());
+            saveDrafts();
+            tell(player, "contract_draft_already_submitted", submittedId);
+            return false;
+        }
+        return openDraft(player, saved.value("fromType"), saved.value("toType"),
+                saved.value("toDisplay"));
+    }
+
+    private boolean openDraft(Player player, String fromTypeRaw, String toTypeRaw, String targetName) {
         String fromType = normalizeType(fromTypeRaw);
         String toType = normalizeType(toTypeRaw);
         if (!validPair(fromType, toType)) {
             tell(player, "contract_invalid_pair");
             return false;
         }
-        if (!Material.WRITABLE_BOOK.equals(player.getInventory().getItemInMainHand().getType())) {
-            tell(player, "contract_need_book");
+        DiplomacyDraft saved = drafts.get(player.getUniqueId().toString());
+        String submittedId = saved == null ? "" : saved.value("submittedContractId");
+        if (!submittedId.isBlank() && contracts.containsKey(submittedId)) {
+            drafts.remove(player.getUniqueId().toString());
+            try {
+                saveDrafts();
+            } catch (RuntimeException exception) {
+                plugin.getLogger().severe("Could not clear submitted contract draft " + submittedId
+                        + ": " + exception.getMessage());
+            }
+            tell(player, "contract_draft_already_submitted", submittedId);
             return false;
         }
 
@@ -79,31 +112,69 @@ public final class ContractManager {
             return false;
         }
 
-        drafts.put(player.getUniqueId(), new Draft(source, target));
-        player.openBook(player.getInventory().getItemInMainHand());
-        tell(player, "contract_edit_prompt", source.display, target.display);
+        Draft draft = new Draft(source, target);
+        String initialBody = saved != null && matches(saved, draft)
+                ? saved.value("body") : "";
+        openEditor(player, draft, initialBody);
         return true;
     }
 
-    public synchronized void onBookEdit(PlayerEditBookEvent event) {
-        if (!event.isSigning()) return;
-        Player player = event.getPlayer();
-        Draft draft = drafts.remove(player.getUniqueId());
-        if (draft == null) return;
+    private void openEditor(Player player, Draft draft, String initialBody) {
+        String title = plugin.formatLocaleMessage(player.getLocale(), "contract_editor_title");
+        String hint = plugin.formatLocaleMessage(player.getLocale(), "contract_edit_prompt",
+                draft.from.display, draft.to.display);
+        DiplomacyDialogEditor.open(plugin, player, title, hint,
+                plugin.getLocaleMessage(player.getLocale(), "contract_editor_body"),
+                initialBody, MAX_BODY_PAGES * BookPageText.PAGE_CODE_POINT_LIMIT,
+                MAX_BODY_PAGES * BookPageText.PAGE_CODE_POINT_LIMIT,
+                plugin.getLocaleMessage(player.getLocale(), "diplomacy_draft_save"),
+                plugin.getLocaleMessage(player.getLocale(), "contract_editor_submit"),
+                plugin.getLocaleMessage(player.getLocale(), "diplomacy_draft_cancel"),
+                List.of(),
+                (viewer, response) -> saveDraft(viewer, draft, response.getText("draft_body")),
+                (viewer, response) -> submitDraft(viewer, draft, response.getText("draft_body")));
+    }
 
-        BookMeta edited = event.getNewBookMeta();
-        List<String> pages = new ArrayList<>(edited.getPages());
-        if (pages.isEmpty() || pages.stream().allMatch(String::isBlank)) {
-            event.setCancelled(true);
+    private void saveDraft(Player player, Draft draft, String body) {
+        if (body == null) body = "";
+        String ownerUuid = player.getUniqueId().toString();
+        DiplomacyDraft previous = drafts.put(ownerUuid, toStoredDraft(draft, body, ""));
+        try {
+            saveDrafts();
+            tell(player, "contract_draft_saved");
+        } catch (RuntimeException exception) {
+            restoreDraft(ownerUuid, previous);
+            plugin.getLogger().severe("Could not save contract draft for " + ownerUuid
+                    + ": " + exception.getMessage());
+            tell(player, "contract_storage_failed");
+        }
+    }
+
+    private void submitDraft(Player player, Draft draft, String body) {
+        String normalized = body == null ? "" : body.trim();
+        if (normalized.isBlank()) {
             tell(player, "contract_empty_body");
+            openEditor(player, draft, body);
             return;
         }
-        if (pages.size() > MAX_BODY_PAGES) {
-            event.setCancelled(true);
+        if (normalized.length() > MAX_BODY_PAGES * BookPageText.PAGE_CODE_POINT_LIMIT) {
             tell(player, "contract_too_many_pages", MAX_BODY_PAGES);
+            openEditor(player, draft, normalized);
+            return;
+        }
+        List<String> pages = BookPageText.split(normalized);
+        if (pages.size() > MAX_BODY_PAGES) {
+            tell(player, "contract_too_many_pages", MAX_BODY_PAGES);
+            openEditor(player, draft, normalized);
+            return;
+        }
+        if (!isDraftStillValid(player, draft)) {
+            tell(player, "contract_source_unavailable");
+            openEditor(player, draft, normalized);
             return;
         }
 
+        String ownerUuid = player.getUniqueId().toString();
         String id;
         do {
             id = UUID.randomUUID().toString().substring(0, 8);
@@ -113,21 +184,38 @@ public final class ContractManager {
                 draft.from.type, draft.from.key, draft.from.display,
                 draft.to.type, draft.to.key, draft.to.display,
                 player.getUniqueId(), player.getName(), now, pages);
+
+        DiplomacyDraft previous = drafts.get(ownerUuid);
+        drafts.put(ownerUuid, toStoredDraft(draft, normalized, id));
+        try {
+            saveDrafts();
+        } catch (RuntimeException exception) {
+            restoreDraft(ownerUuid, previous);
+            plugin.getLogger().severe("Could not prepare contract draft submission for " + id
+                    + ": " + exception.getMessage());
+            tell(player, "contract_storage_failed");
+            openEditor(player, draft, normalized);
+            return;
+        }
         try {
             contracts.put(id, contract);
             save();
-        } catch (RuntimeException ex) {
+        } catch (RuntimeException exception) {
             contracts.remove(id);
-            event.setCancelled(true);
-            plugin.getLogger().severe("Could not save contract " + id + ": " + ex.getMessage());
+            restoreDraft(ownerUuid, previous);
+            plugin.getLogger().severe("Could not save contract " + id + ": " + exception.getMessage());
             tell(player, "contract_storage_failed");
+            openEditor(player, draft, normalized);
             return;
         }
+        drafts.remove(ownerUuid);
+        try {
+            saveDrafts();
+        } catch (RuntimeException exception) {
+            plugin.getLogger().severe("Could not clear submitted contract draft " + ownerUuid
+                    + ": " + exception.getMessage());
+        }
 
-        edited.setTitle(plugin.formatLocaleMessage(player.getLocale(), "contract_book_title", id));
-        edited.setAuthor(plugin.getName());
-        edited.setPages(renderPages(contract));
-        event.setNewBookMeta(edited);
         tell(player, "contract_created", id, draft.to.display);
         notifyRecipient(contract);
     }
@@ -377,6 +465,54 @@ public final class ContractManager {
 
     private void save() {
         plugin.getDataStorageManager().saveStringKeyed(STORAGE_CATEGORY, contracts);
+    }
+
+    private void saveDrafts() {
+        plugin.getDataStorageManager().saveStringKeyed(DRAFT_STORAGE_CATEGORY, drafts);
+    }
+
+    private void restoreDraft(String ownerUuid, DiplomacyDraft previous) {
+        if (previous == null) drafts.remove(ownerUuid);
+        else drafts.put(ownerUuid, previous);
+        try {
+            saveDrafts();
+        } catch (RuntimeException exception) {
+            plugin.getLogger().severe("Could not restore contract draft for " + ownerUuid
+                    + ": " + exception.getMessage());
+        }
+    }
+
+    private static boolean matches(DiplomacyDraft saved, Draft draft) {
+        return saved.value("fromType").equals(draft.from.type)
+                && saved.value("fromKey").equalsIgnoreCase(draft.from.key)
+                && saved.value("toType").equals(draft.to.type)
+                && saved.value("toKey").equalsIgnoreCase(draft.to.key);
+    }
+
+    private boolean isDraftStillValid(Player player, Draft draft) {
+        Party currentSource = resolveSource(player, draft.from.type, draft.to.type);
+        if (currentSource == null || !sameParty(currentSource, draft.from)) return false;
+        if ("TOWN".equals(draft.from.type)) {
+            Town town = TownyAPI.getInstance().getTown(player);
+            if (town == null || !hasTownAuthority(player, town)) return false;
+        }
+        if ("NATION".equals(draft.from.type) && "NATION".equals(draft.to.type)
+                && !hasNationAuthority(player, draft.from.key, true)) return false;
+        Party currentTarget = resolveTarget(player, draft.to.type, draft.to.display);
+        return currentTarget != null && sameParty(currentTarget, draft.to);
+    }
+
+    private static DiplomacyDraft toStoredDraft(Draft draft, String body, String submittedId) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("fromType", draft.from.type);
+        values.put("fromKey", draft.from.key);
+        values.put("fromDisplay", draft.from.display);
+        values.put("toType", draft.to.type);
+        values.put("toKey", draft.to.key);
+        values.put("toDisplay", draft.to.display);
+        values.put("body", body);
+        values.put("submittedContractId", submittedId);
+        return new DiplomacyDraft(values);
     }
 
     private void tell(Player player, String key, Object... args) {

@@ -82,13 +82,13 @@ public final class MoodCommand implements CommandExecutor {
 
     private void sendInspirationStatus(CommandSender sender, WDEresident resident) {
         if (resident == null) return;
-        int arrows = resident.getInspirationCharges(InspirationManager.ARROW_ARMOR_PIERCING);
-        int melee = resident.getInspirationCharges(InspirationManager.MELEE_ARMOR_PIERCING);
-        int taming = resident.getInspirationCharges(InspirationManager.ANIMAL_TAMING);
-        int consolation = resident.getInspirationCharges(InspirationManager.CONSOLATION);
-        if (arrows > 0 || melee > 0 || taming > 0 || consolation > 0) {
-            send(sender, "mood_details_inspiration_pending", arrows, melee, taming, consolation);
-        }
+        String pending = resident.getPendingInspiration();
+        if (pending == null) return;
+        InspirationManager manager = plugin.getInspirationManager();
+        String displayName = manager == null
+                ? plugin.getLocaleMessage("mood_inspiration_effect_" + pending)
+                : manager.getEffectDisplayName(pending);
+        send(sender, "mood_details_inspiration_pending", displayName);
     }
 
     private void sendExpectation(CommandSender sender, MoodManager.ExpectationBreakdown expectation) {

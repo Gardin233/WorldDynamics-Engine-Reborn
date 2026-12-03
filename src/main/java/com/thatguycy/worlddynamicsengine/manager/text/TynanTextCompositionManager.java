@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 import java.util.logging.Level;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -83,13 +84,47 @@ public final class TynanTextCompositionManager {
     /** 使用现有 Tynan 文本组合器生成特定事件的任务叙事文本。 */
     public synchronized TynanGeneratedText generateRandomEventText(
             String language, String eventId, Map<String, String> slots, long seed) {
-        return composerFor(language).generateEventQuest(eventId, language, slots, seed);
+        return composerFor(language).generateEventQuest(
+                eventId, language, slots, seed, eventQuestRules(eventId));
+    }
+
+    /** 从随机文本事件自身配置的规则生成任务叙事文本。 */
+    public synchronized TynanGeneratedText generateRandomEventText(
+            String language, String eventId, Map<String, String> slots, long seed,
+            ConfigurationSection eventRules) {
+        return composerFor(language).generateEventQuest(
+                eventId, language, slots, seed, eventRules);
     }
 
     /** 根据事件的 {@code phrases} 配置生成一条本地化加权短语。 */
     public synchronized TynanGeneratedText generateRandomEventPhrase(
             String language, String phraseId, Map<String, String> slots, long seed) {
-        return composerFor(language).generateEventPhrase(phraseId, language, slots, seed);
+        return composerFor(language).generateEventPhrase(
+                phraseId, language, slots, seed, eventPhraseRules(phraseId));
+    }
+
+    /** 从随机文本事件自身配置的短语规则生成本地化加权文本。 */
+    public synchronized TynanGeneratedText generateRandomEventPhrase(
+            String language, String phraseId, Map<String, String> slots, long seed,
+            ConfigurationSection phraseRules) {
+        return composerFor(language).generateEventPhrase(
+                phraseId, language, slots, seed, phraseRules);
+    }
+
+    private ConfigurationSection eventQuestRules(String eventId) {
+        var eventManager = plugin.getEventManager();
+        if (eventId == null || eventManager == null || eventManager.getConfig() == null) return null;
+        String configId = eventId.replace('_', '-');
+        return eventManager.getConfig().getConfigurationSection(
+                "random-text-events." + configId + ".text-generation.quest");
+    }
+
+    private ConfigurationSection eventPhraseRules(String phraseId) {
+        if (!"weird_villager_farewell".equals(phraseId)) return null;
+        var eventManager = plugin.getEventManager();
+        if (eventManager == null || eventManager.getConfig() == null) return null;
+        return eventManager.getConfig().getConfigurationSection(
+                "random-text-events.weird-villager.text-generation.phrases.farewell");
     }
 
     public synchronized List<TaleOption> getTales(String language, String carrierId) {

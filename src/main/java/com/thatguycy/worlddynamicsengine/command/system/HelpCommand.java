@@ -232,7 +232,7 @@ public class HelpCommand implements CommandExecutor {
                 add(lines, plugin, "/wde diplomacy viewtrading <国家>", "help_cmd_viewtrading");
                 add(lines, plugin, "/wde diplomacy relations <国家>", "help_cmd_relations");
                 add(lines, plugin, "/wde diplomacy visit <国家>", "help_cmd_visit");
-                add(lines, plugin, "/wde diplomacy letter <国家> <insult|notice|request> <正文>", "help_cmd_diplomacy_letter");
+                add(lines, plugin, "/wde diplomacy letter <国家> | letter resume", "help_cmd_diplomacy_letter");
                 add(lines, plugin, "/wde diplomacy letters <页码>", "help_cmd_diplomacy_letters");
                 add(lines, plugin, "/wde diplomacy readletter <信件UUID> [页码]", "help_cmd_diplomacy_readletter");
             }

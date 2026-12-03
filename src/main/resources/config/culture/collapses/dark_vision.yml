@@ -1,0 +1,8 @@
+id: dark_vision
+enabled: true
+severity: moderate
+weight: 1.0
+durationSeconds: 180
+soundIntervalTicks: 80
+soundVolume: 1.0
+soundPitch: 0.8

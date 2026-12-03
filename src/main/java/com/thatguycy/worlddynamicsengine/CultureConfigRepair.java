@@ -268,6 +268,37 @@ final class CultureConfigRepair {
                 changed = true;
             }
         }
+        Map<String, Object> effectSelectionDefaults = Map.ofEntries(
+                Map.entry("mood.inspiration.effects.arrowArmorPiercing.weight", 1.0D),
+                Map.entry("mood.inspiration.effects.meleeArmorPiercing.weight", 1.0D),
+                Map.entry("mood.inspiration.effects.animalTaming.weight", 1.0D),
+                Map.entry("mood.inspiration.effects.nightingale.weight", 1.0D),
+                Map.entry("mood.inspiration.effects.consolation.weight", 1.0D),
+                Map.entry("mood.inspiration.effects.actionIncentive.weight", 1.0D),
+                Map.entry("mood.inspiration.effects.miningIncentive.weight", 1.0D),
+                Map.entry("mood.inspiration.effects.stretch.weight", 1.0D),
+                Map.entry("mood.collapse.effects.sadWander.severity", "mild"),
+                Map.entry("mood.collapse.effects.sadWander.weight", 1.0D),
+                Map.entry("mood.collapse.effects.darkVision.severity", "moderate"),
+                Map.entry("mood.collapse.effects.darkVision.weight", 1.0D),
+                Map.entry("mood.collapse.effects.crazyTalk.severity", "moderate"),
+                Map.entry("mood.collapse.effects.crazyTalk.weight", 1.0D),
+                Map.entry("mood.collapse.effects.humanityCollapse.severity", "severe"),
+                Map.entry("mood.collapse.effects.humanityCollapse.weight", 1.0D),
+                Map.entry("mood.collapse.effects.catatonicStupor.severity", "severe"),
+                Map.entry("mood.collapse.effects.catatonicStupor.weight", 1.0D),
+                Map.entry("mood.collapse.effects.faithCrisis.severity", "severe"),
+                Map.entry("mood.collapse.effects.faithCrisis.weight", 1.0D),
+                Map.entry("mood.collapse.effects.selfHarm.severity", "severe"),
+                Map.entry("mood.collapse.effects.selfHarm.weight", 1.0D),
+                Map.entry("mood.collapse.effects.wildOutburst.severity", "severe"),
+                Map.entry("mood.collapse.effects.wildOutburst.weight", 1.0D));
+        for (var entry : effectSelectionDefaults.entrySet()) {
+            if (!ideologyConfig.contains(entry.getKey())) {
+                ideologyConfig.set(entry.getKey(), entry.getValue());
+                changed = true;
+            }
+        }
         Map<String, String> defaultCultureDoctrineAttitudes = Map.ofEntries(
                 Map.entry("war", "neutral"),
                 Map.entry("armor_wearing", "unrestricted"),

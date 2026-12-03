@@ -1,5 +1,6 @@
 ---
-# Quest-style event narration is kept separate from the art-tale corpus.
+# Legacy event quest profiles are retained for upgrade migration and compatibility.
+# Built-in random-text event rules are configured in config/events/random-text/<event>.yml.
 eventQuests:
   children_request:
     opening:
@@ -101,6 +102,19 @@ eventQuests:
         zh: "[PERSON] 安静地等待着，不再解释自己的来历。"
       - weight: 1.0
         zh: "这场短暂的会面停在一个简单的问题上：是否接受这名村民。"
+    anomaly:
+      - weight: 1.0
+        zh: "谈话间，附近突然陷入一阵不自然的黑暗；[PERSON] 却像早已预料到一样，没有丝毫惊讶。"
+      - weight: 1.0
+        zh: "[PERSON] 提起旅行当中的见闻，说出的细节不像是道听途说。"
+      - weight: 1.0
+        zh: "几只动物同时朝着空地退开，[PERSON] 转向那里，低声回应着无人听见的声音。"
+      - weight: 1.0
+        zh: "有人瞥见 [PERSON] 行囊中的记录，几行字反复提到异常实体与一次失败的调查。"
+      - weight: 1.0
+        zh: "短暂的心灵低语掠过众人脑海；[PERSON] 神色平静，仿佛早已习惯。"
+      - weight: 1.0
+        zh: "[PERSON] 说起一场死灵迷雾，并准确描述了它出现前空气中的异样寂静。"
 
   weird_villager_farewell:
     phrases:

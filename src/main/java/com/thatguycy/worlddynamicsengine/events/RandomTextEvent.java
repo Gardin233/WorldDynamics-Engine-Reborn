@@ -3,7 +3,6 @@ package com.thatguycy.worlddynamicsengine.events;
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import com.thatguycy.worlddynamicsengine.api.event.RandomEventContext;
 import com.thatguycy.worlddynamicsengine.manager.economy.EconomyBridge;
-import com.thatguycy.worlddynamicsengine.manager.text.TynanGeneratedText;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
@@ -156,14 +155,27 @@ abstract class RandomTextEvent implements GameEvent {
                 rewardItem = plugin.getLocaleMessage(
                         mayor.getLocale(), "random_text_reward_three_item_hint");
             }
-            TynanGeneratedText generated = plugin.getTynanTextCompositionManager()
-                    .generateRandomEventText(language, eventId, Map.of(
-                            "PERSON", personName,
-                            "TOWN", context.townName(),
-                            "REWARD", rewardSummary), seed);
+            String generatedText;
+            try {
+                var eventTextRules = plugin.getEventManager().getConfig()
+                        .getConfigurationSection(configPath + ".text-generation.quest");
+                generatedText = plugin.getTynanTextCompositionManager()
+                        .generateRandomEventText(language, eventId, Map.of(
+                                "PERSON", personName,
+                                "TOWN", context.townName(),
+                                "REWARD", rewardSummary), seed, eventTextRules).text();
+                if (generatedText == null || generatedText.isBlank()) {
+                    throw new IllegalStateException("Generated event text is empty.");
+                }
+            } catch (RuntimeException exception) {
+                plugin.getLogger().warning("Could not generate story for random text event '"
+                        + eventId + "': " + exception.getMessage());
+                generatedText = plugin.getLocaleMessage(
+                        mayor.getLocale(), "random_text_event_text_fallback");
+            }
             TextOffer offer = new TextOffer(context, townKey, mayor, currency);
             String title = dialogTitle(personName, context);
-            String body = dialogBody(personName, generated.text(), rewardSummary,
+            String body = dialogBody(personName, generatedText, rewardSummary,
                     rewardMoney, rewardItem, context);
             var expiryConfig = eventConfig == null
                     ? null : eventConfig.getConfigurationSection("task-expiry");

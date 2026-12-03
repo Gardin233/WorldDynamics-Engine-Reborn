@@ -109,13 +109,15 @@ class TynanTextComposerTest {
                 "PERSON", "林岚", "TOWN", "石桥镇", "REWARD", "120枚银币与一包药品");
         Map<String, String> englishSlots = Map.of(
                 "PERSON", "Ada Vale", "TOWN", "Stonebridge", "REWARD", "120 silver and a medicine pack");
+        var eventRules = loadYaml("config/events/random-text/mislead-enemies.yml")
+                .getConfigurationSection("random-text-events.mislead-enemies.text-generation.quest");
 
         TynanGeneratedText chinese = loadComposer("zh")
-                .generateEventQuest("mislead_enemies", "zh", chineseSlots, 811L);
+                .generateEventQuest("mislead_enemies", "zh", chineseSlots, 811L, eventRules);
         TynanGeneratedText chineseRepeat = loadComposer("zh")
-                .generateEventQuest("mislead_enemies", "zh", chineseSlots, 811L);
+                .generateEventQuest("mislead_enemies", "zh", chineseSlots, 811L, eventRules);
         TynanGeneratedText english = loadComposer("en")
-                .generateEventQuest("mislead_enemies", "en", englishSlots, 811L);
+                .generateEventQuest("mislead_enemies", "en", englishSlots, 811L, eventRules);
 
         assertFalse(chinese.text().isBlank());
         assertEquals(chinese.text(), chineseRepeat.text());
@@ -141,11 +143,13 @@ class TynanTextComposerTest {
     void childrenRequestNarrativeExistsInBothSupportedLanguages() throws Exception {
         Map<String, String> chineseSlots = Map.of("PERSON", "林岚", "TOWN", "石桥镇");
         Map<String, String> englishSlots = Map.of("PERSON", "Ada Vale", "TOWN", "Stonebridge");
+        var eventRules = loadYaml("config/events/random-text/children-request.yml")
+                .getConfigurationSection("random-text-events.children-request.text-generation.quest");
 
         TynanGeneratedText chinese = loadComposer("zh")
-                .generateEventQuest("children_request", "zh", chineseSlots, 321L);
+                .generateEventQuest("children_request", "zh", chineseSlots, 321L, eventRules);
         TynanGeneratedText english = loadComposer("en")
-                .generateEventQuest("children_request", "en", englishSlots, 321L);
+                .generateEventQuest("children_request", "en", englishSlots, 321L, eventRules);
 
         assertEquals(5, chinese.text().split("\\R\\R").length);
         assertEquals(5, english.text().split("\\R\\R").length);
@@ -160,7 +164,7 @@ class TynanTextComposerTest {
     }
 
     @Test
-    void weirdVillagerNarrativeWorksAndNewDefaultsFillOlderQuestFiles() throws Exception {
+    void weirdVillagerNarrativeUsesItsEventRulesAndRetainsLegacyQuestMerge() throws Exception {
         Map<String, String> chineseSlots = Map.of("PERSON", "林岚", "TOWN", "石桥镇");
         Map<String, String> englishSlots = Map.of("PERSON", "Ada Vale", "TOWN", "Stonebridge");
         FileConfiguration oldCustomFile = new YamlConfiguration();
@@ -169,18 +173,25 @@ class TynanTextComposerTest {
 
         FileConfiguration merged = TynanTextDataLoader.mergeEventQuests(
                 oldCustomFile, loadYaml(TynanTextDataLoader.eventQuestsPath("zh")));
+        FileConfiguration eventConfig = loadYaml("config/events/random-text/weird-villager.yml");
+        var eventRules = eventConfig.getConfigurationSection(
+                "random-text-events.weird-villager.text-generation.quest");
         TynanGeneratedText chinese = loadComposer("zh")
-                .generateEventQuest("weird_villager", "zh", chineseSlots, 918L);
+                .generateEventQuest("weird_villager", "zh", chineseSlots, 918L, eventRules);
         TynanGeneratedText english = loadComposer("en")
-                .generateEventQuest("weird_villager", "en", englishSlots, 918L);
+                .generateEventQuest("weird_villager", "en", englishSlots, 918L, eventRules);
 
         assertEquals("custom opening",
                 merged.getMapList("eventQuests.children_request.opening").getFirst().get("zh"));
-        assertTrue(merged.isConfigurationSection("eventQuests.weird_villager"));
-        assertEquals(5, chinese.text().split("\\R\\R").length);
-        assertEquals(5, english.text().split("\\R\\R").length);
+        assertEquals(6, eventRules.getMapList("anomaly").size());
+        assertEquals(6, chinese.text().split("\\R\\R").length);
+        assertEquals(6, english.text().split("\\R\\R").length);
         assertTrue(chinese.text().contains("林岚"));
         assertTrue(english.text().contains("Ada Vale"));
+        assertTrue(List.of("虚空", "黑暗", "动物", "实体", "心灵", "死灵")
+                .stream().anyMatch(chinese.text()::contains));
+        assertTrue(List.of("void", "darkness", "animals", "entity", "psychic", "death pall")
+                .stream().anyMatch(english.text()::contains));
     }
 
     @Test
@@ -188,17 +199,20 @@ class TynanTextComposerTest {
         Map<String, String> chineseSlots = Map.of("PERSON", "林岚", "TOWN", "石桥镇");
         Map<String, String> englishSlots = Map.of("PERSON", "Ada Vale", "TOWN", "Stonebridge");
         TynanTextComposer chineseComposer = loadComposer("zh");
+        var farewellRules = loadYaml("config/events/random-text/weird-villager.yml")
+                .getConfigurationSection(
+                        "random-text-events.weird-villager.text-generation.phrases.farewell");
         TynanGeneratedText chinese = chineseComposer.generateEventPhrase(
-                "weird_villager_farewell", "zh", chineseSlots, 42L);
+                "farewell", "zh", chineseSlots, 42L, farewellRules);
         TynanGeneratedText chineseRepeat = chineseComposer.generateEventPhrase(
-                "weird_villager_farewell", "zh", chineseSlots, 42L);
+                "farewell", "zh", chineseSlots, 42L, farewellRules);
         TynanGeneratedText english = loadComposer("en").generateEventPhrase(
-                "weird_villager_farewell", "en", englishSlots, 42L);
+                "farewell", "en", englishSlots, 42L, farewellRules);
         Set<String> variations = new java.util.HashSet<>();
         for (long seed = 0; seed < 30; seed++) {
             variations.add(chineseComposer.generateEventPhrase(
-                    "weird_villager_farewell", "zh", chineseSlots,
-                    seed * 0x9E3779B97F4A7C15L).text());
+                    "farewell", "zh", chineseSlots, seed * 0x9E3779B97F4A7C15L,
+                    farewellRules).text());
         }
 
         assertEquals(chinese.text(), chineseRepeat.text());

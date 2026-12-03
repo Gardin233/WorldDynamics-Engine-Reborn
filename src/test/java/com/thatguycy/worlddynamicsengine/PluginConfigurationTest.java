@@ -48,7 +48,12 @@ class PluginConfigurationTest {
         assertTrue(exported.contains("config/political/governments/monarchic_parliament.yml"));
         assertTrue(exported.contains("config/culture/doctrines/gardin233/wder/war.yml"));
         assertFalse(exported.contains("config/culture/doctrines/namespace/wde/war.yml"));
+        assertTrue(exported.contains("config/culture/inspirations/arrow_armor_piercing.yml"));
+        assertTrue(exported.contains("config/culture/collapses/wild_outburst.yml"));
         assertTrue(exported.contains("lang/en/messages.yml"));
+        assertFalse(exported.contains("lang/es/messages.yml"));
+        assertTrue(exported.contains("lang/tynan/zh/event-quests.yml"));
+        assertTrue(exported.contains("lang/tynan/en/event-quests.yml"));
         assertTrue(exported.contains("config/background/stages.yml"));
         assertTrue(exported.contains("lang/zh_cn/message.yml"));
         assertTrue(exported.contains("lang/zh_cn/history.yml"));
@@ -62,7 +67,6 @@ class PluginConfigurationTest {
         Files.writeString(folder.resolve("message.yml"), "menu:\n  title: custom-menu\n");
         Files.writeString(folder.resolve("history.yml"), "town:\n  title: custom-history\n");
         Files.createDirectories(folder.resolve("lang"));
-        Files.writeString(folder.resolve("lang/messages_es.yml"), "hello: custom-es\n");
         Files.writeString(folder.resolve("messages_en.yml"), "hello: custom-en\n");
         var files = new ConfigurationFiles(
                 folder::toFile, (path, replace) -> { }, () -> Logger.getLogger("PluginConfigurationTest"));
@@ -71,14 +75,11 @@ class PluginConfigurationTest {
 
         assertFalse(Files.exists(folder.resolve("message.yml")));
         assertFalse(Files.exists(folder.resolve("history.yml")));
-        assertFalse(Files.exists(folder.resolve("lang/messages_es.yml")));
         assertFalse(Files.exists(folder.resolve("messages_en.yml")));
         assertEquals("menu:\n  title: custom-menu\n",
                 Files.readString(folder.resolve("lang/zh_cn/message.yml")));
         assertEquals("town:\n  title: custom-history\n",
                 Files.readString(folder.resolve("lang/zh_cn/history.yml")));
-        assertEquals("hello: custom-es\n",
-                Files.readString(folder.resolve("lang/es/messages.yml")));
         assertEquals("hello: custom-en\n",
                 Files.readString(folder.resolve("lang/en/messages.yml")));
     }
@@ -203,6 +204,112 @@ class PluginConfigurationTest {
                 folder.resolve("config/culture/settings.yml").toFile());
         assertFalse(legacy.contains("rituals.durationSeconds"));
         assertTrue(legacy.contains("rituals.creationCost"));
+    }
+
+    @Test
+    void migratesLegacyMoodEffectsIntoIndividualFilesAndKeepsModuleValues() throws Exception {
+        writeConfig("config/culture/settings.yml", """
+                mood:
+                  inspiration:
+                    intervalMinutes: 9
+                    effects:
+                      nightingale:
+                        enabled: false
+                        durationMinutes: 7
+                        weight: 3.0
+                      stretch:
+                        enabled: false
+                        durationMinutes: 99
+                        weight: 99.0
+                  collapse:
+                    effects:
+                      darkVision:
+                        enabled: false
+                        durationSeconds: 50
+                        soundVolume: 3.5
+                        severity: severe
+                        weight: 4.0
+                    release:
+                      moodBonus: 25
+                """);
+        writeConfig("config/culture/inspirations/stretch.yml", """
+                id: stretch
+                enabled: true
+                durationMinutes: 15
+                weight: 2.0
+                """);
+        var files = new ConfigurationFiles(folder::toFile, (resource, replace) -> {
+            String defaults = switch (resource) {
+                case "config/culture/inspirations/nightingale.yml" ->
+                        """
+                        id: nightingale
+                        enabled: true
+                        durationMinutes: 15
+                        weight: 1.0
+                        """;
+                case "config/culture/collapses/dark_vision.yml" ->
+                        """
+                        id: dark_vision
+                        enabled: true
+                        durationSeconds: 180
+                        soundVolume: 1.0
+                        severity: moderate
+                        weight: 1.0
+                        """;
+                default -> null;
+            };
+            if (defaults != null) {
+                try {
+                    writeConfig(resource, defaults);
+                } catch (IOException exception) {
+                    throw new IllegalStateException(exception);
+                }
+            }
+        }, () -> Logger.getLogger("PluginConfigurationTest"));
+
+        files.ensureResources();
+
+        var nightingale = YamlConfiguration.loadConfiguration(
+                folder.resolve("config/culture/inspirations/nightingale.yml").toFile());
+        assertFalse(nightingale.getBoolean("enabled"));
+        assertEquals(7, nightingale.getInt("durationMinutes"));
+        assertEquals(3.0D, nightingale.getDouble("weight"), 0D);
+        var stretch = YamlConfiguration.loadConfiguration(
+                folder.resolve("config/culture/inspirations/stretch.yml").toFile());
+        assertTrue(stretch.getBoolean("enabled"));
+        assertEquals(15, stretch.getInt("durationMinutes"));
+        assertEquals(2.0D, stretch.getDouble("weight"), 0D);
+        var darkVision = YamlConfiguration.loadConfiguration(
+                folder.resolve("config/culture/collapses/dark_vision.yml").toFile());
+        assertFalse(darkVision.getBoolean("enabled"));
+        assertEquals(50, darkVision.getInt("durationSeconds"));
+        assertEquals(3.5D, darkVision.getDouble("soundVolume"), 0D);
+        assertEquals("severe", darkVision.getString("severity"));
+        assertEquals(4.0D, darkVision.getDouble("weight"), 0D);
+
+        var culture = files.loadCultureConfig(folder.resolve("config/culture/settings.yml").toFile());
+        assertEquals(9, culture.getInt("mood.inspiration.intervalMinutes"));
+        assertEquals(7, culture.getInt("mood.inspiration.effects.nightingale.durationMinutes"));
+        assertEquals(3.0D, culture.getDouble("mood.inspiration.effects.nightingale.weight"), 0D);
+        assertEquals(15, culture.getInt("mood.inspiration.effects.stretch.durationMinutes"));
+        assertEquals(2.0D, culture.getDouble("mood.inspiration.effects.stretch.weight"), 0D);
+        assertEquals("severe", culture.getString("mood.collapse.effects.darkVision.severity"));
+        assertEquals(4.0D, culture.getDouble("mood.collapse.effects.darkVision.weight"), 0D);
+        assertEquals(25, culture.getInt("mood.collapse.release.moodBonus"));
+        culture.set("mood.inspiration.effects.nightingale.durationMinutes", 11);
+        culture.set("mood.inspiration.effects.nightingale.weight", 5.0D);
+        files.saveCultureConfig(culture, folder.resolve("config/culture/settings.yml").toFile());
+
+        var savedNightingale = YamlConfiguration.loadConfiguration(
+                folder.resolve("config/culture/inspirations/nightingale.yml").toFile());
+        assertEquals(11, savedNightingale.getInt("durationMinutes"));
+        assertEquals(5.0D, savedNightingale.getDouble("weight"), 0D);
+        var legacy = YamlConfiguration.loadConfiguration(
+                folder.resolve("config/culture/settings.yml").toFile());
+        assertFalse(legacy.contains("mood.inspiration.effects"));
+        assertFalse(legacy.contains("mood.collapse.effects"));
+        assertEquals(9, legacy.getInt("mood.inspiration.intervalMinutes"));
+        assertEquals(25, legacy.getInt("mood.collapse.release.moodBonus"));
     }
 
     @Test
@@ -603,6 +710,22 @@ class PluginConfigurationTest {
 
         assertEquals(1.0D, culture.getDouble(
                 "mood.doctrineActions.potions.dependencyDecayPercentPerMadnessHour"), 0.0D);
+    }
+
+    @Test
+    void addsMoodEffectWeightsAndCollapseTypesToLegacyCultureConfig() {
+        var culture = new YamlConfiguration();
+
+        new CultureConfigRepair(culture, "default").apply();
+
+        assertEquals(1.0D,
+                culture.getDouble("mood.inspiration.effects.arrowArmorPiercing.weight"), 0D);
+        assertEquals(1.0D,
+                culture.getDouble("mood.collapse.effects.darkVision.weight"), 0D);
+        assertEquals("moderate",
+                culture.getString("mood.collapse.effects.darkVision.severity"));
+        assertEquals("severe",
+                culture.getString("mood.collapse.effects.wildOutburst.severity"));
     }
 
     @Test

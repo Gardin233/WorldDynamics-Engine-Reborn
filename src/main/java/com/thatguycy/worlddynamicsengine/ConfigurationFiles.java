@@ -22,6 +22,24 @@ final class ConfigurationFiles {
     private static final String LEGACY_DATA_FOLDER_NAME = "WorldDynamicsEngine";
     private static final String LEGACY_WAR_DOCTRINE_ID = "namespace:wde/war";
     private static final String WAR_DOCTRINE_ID = "gardin233:wder/war";
+    private static final Map<String, String> INSPIRATION_CONFIG_KEYS = Map.ofEntries(
+            Map.entry("arrow_armor_piercing", "arrowArmorPiercing"),
+            Map.entry("melee_armor_piercing", "meleeArmorPiercing"),
+            Map.entry("animal_taming", "animalTaming"),
+            Map.entry("nightingale", "nightingale"),
+            Map.entry("consolation", "consolation"),
+            Map.entry("action_incentive", "actionIncentive"),
+            Map.entry("mining_incentive", "miningIncentive"),
+            Map.entry("stretch", "stretch"));
+    private static final Map<String, String> COLLAPSE_CONFIG_KEYS = Map.ofEntries(
+            Map.entry("sad_wander", "sadWander"),
+            Map.entry("dark_vision", "darkVision"),
+            Map.entry("crazy_talk", "crazyTalk"),
+            Map.entry("humanity_collapse", "humanityCollapse"),
+            Map.entry("catatonic_stupor", "catatonicStupor"),
+            Map.entry("faith_crisis", "faithCrisis"),
+            Map.entry("self_harm", "selfHarm"),
+            Map.entry("wild_outburst", "wildOutburst"));
     private final Supplier<File> dataFolder;
     private final BiConsumer<String, Boolean> exportResource;
     private final Supplier<Logger> logger;
@@ -55,14 +73,21 @@ final class ConfigurationFiles {
         migrateLegacyWarDoctrinePath();
         List<String> moduleResources = moduleConfigResources();
         Set<String> ritualResourcesMissingBeforeExport = new java.util.LinkedHashSet<>();
+        Set<String> moodEffectResourcesMissingBeforeExport = new java.util.LinkedHashSet<>();
         for (String resource : moduleResources) {
             if (resource.startsWith("config/culture/rituals/")
                     && !resolve(resource).exists()) {
                 ritualResourcesMissingBeforeExport.add(resource);
             }
+            if ((resource.startsWith("config/culture/inspirations/")
+                    || resource.startsWith("config/culture/collapses/"))
+                    && !resolve(resource).exists()) {
+                moodEffectResourcesMissingBeforeExport.add(resource);
+            }
             saveDefaultResource(resource);
         }
         migrateLegacyRitualSettings(ritualResourcesMissingBeforeExport);
+        migrateLegacyMoodEffectSettings(moodEffectResourcesMissingBeforeExport);
         migrateLegacyHistoryTemplate();
         migrateLegacyMenuMessages();
         migrateLegacyLocales();
@@ -74,7 +99,6 @@ final class ConfigurationFiles {
             exportTynanLanguageDefaults(language);
         }
         saveDefaultResource("lang/en/messages.yml");
-        saveDefaultResource("lang/es/messages.yml");
         saveDefaultResource("lang/zh_cn/messages.yml");
         saveDefaultResource("lang/zh_cn/message.yml");
         saveDefaultResource("lang/zh_cn/history.yml");
@@ -96,6 +120,10 @@ final class ConfigurationFiles {
                 "config/gameplay/drops.yml",
                 "config/gameplay/inn.yml",
                 "config/events/generation.yml"));
+        INSPIRATION_CONFIG_KEYS.keySet().forEach(id ->
+                resources.add("config/culture/inspirations/" + id + ".yml"));
+        COLLAPSE_CONFIG_KEYS.keySet().forEach(id ->
+                resources.add("config/culture/collapses/" + id + ".yml"));
         for (String position : List.of("diplomat", "parliamentarian", "marshal", "regent",
                 "treasurer", "state_minister", "chronicler")) {
             resources.add("config/political/positions/" + position + ".yml");
@@ -136,7 +164,72 @@ final class ConfigurationFiles {
         loadRegistryDirectory(aggregate, "memes", resolve("config/culture/memes"));
         loadRegistryDirectory(aggregate, "doctrines", resolve("config/culture/doctrines"));
         loadRitualDirectory(aggregate, resolve("config/culture/rituals"));
+        loadMoodEffectDirectory(aggregate, "inspiration", "inspirations",
+                INSPIRATION_CONFIG_KEYS);
+        loadMoodEffectDirectory(aggregate, "collapse", "collapses", COLLAPSE_CONFIG_KEYS);
         return aggregate;
+    }
+
+    private void loadMoodEffectDirectory(FileConfiguration aggregate, String type,
+                                         String directoryName, Map<String, String> configKeys) {
+        for (Map.Entry<String, String> entry : configKeys.entrySet()) {
+            File file = resolve("config/culture/" + directoryName + "/" + entry.getKey() + ".yml");
+            if (!file.isFile()) continue;
+            FileConfiguration effect = load(file);
+            String configuredId = effect.getString("id", entry.getKey());
+            if (!entry.getKey().equals(configuredId)) {
+                logger.get().warning("Ignoring " + type + " config with mismatched id: "
+                        + file.getName());
+                continue;
+            }
+            String target = "mood." + type + ".effects." + entry.getValue();
+            for (String key : effect.getKeys(false)) {
+                if (!"id".equals(key)) {
+                    aggregate.set(target + "." + key, copyYamlValue(effect.get(key)));
+                }
+            }
+        }
+    }
+
+    private void migrateLegacyMoodEffectSettings(Set<String> newlyExportedResources) {
+        File legacyFile = resolve("config/culture/settings.yml");
+        if (!legacyFile.isFile()) return;
+        FileConfiguration legacy = load(legacyFile);
+        boolean changed = false;
+        for (Map.Entry<String, String> entry : INSPIRATION_CONFIG_KEYS.entrySet()) {
+            changed |= migrateLegacyMoodEffect(legacy, newlyExportedResources,
+                    "inspiration", "inspirations", entry.getKey(), entry.getValue());
+        }
+        for (Map.Entry<String, String> entry : COLLAPSE_CONFIG_KEYS.entrySet()) {
+            changed |= migrateLegacyMoodEffect(legacy, newlyExportedResources,
+                    "collapse", "collapses", entry.getKey(), entry.getValue());
+        }
+        if (changed) {
+            save(legacy, legacyFile);
+            logger.get().info("Migrated legacy inspiration and collapse settings into per-effect files.");
+        }
+    }
+
+    private boolean migrateLegacyMoodEffect(FileConfiguration legacy, Set<String> newlyExportedResources,
+                                            String type, String directoryName, String id,
+                                            String configKey) {
+        String legacyPath = "mood." + type + ".effects." + configKey;
+        ConfigurationSection legacyEffect = legacy.getConfigurationSection(legacyPath);
+        if (legacyEffect == null) return false;
+
+        String resource = "config/culture/" + directoryName + "/" + id + ".yml";
+        File targetFile = resolve(resource);
+        boolean isNewModule = newlyExportedResources.contains(resource);
+        FileConfiguration target = targetFile.isFile() ? load(targetFile) : new YamlConfiguration();
+        for (String key : legacyEffect.getKeys(false)) {
+            if (isNewModule || !target.contains(key)) {
+                target.set(key, copyYamlValue(legacyEffect.get(key)));
+            }
+        }
+        target.set("id", id);
+        save(target, targetFile);
+        legacy.set(legacyPath, null);
+        return true;
     }
 
     private void loadRitualDirectory(FileConfiguration aggregate, File directory) {
@@ -275,17 +368,61 @@ final class ConfigurationFiles {
 
     void saveCultureConfig(FileConfiguration aggregate, File settingsFile) {
         if (aggregate == null || settingsFile == null) return;
+        saveMoodEffectDirectory(aggregate, "inspiration", "inspirations",
+                INSPIRATION_CONFIG_KEYS);
+        saveMoodEffectDirectory(aggregate, "collapse", "collapses", COLLAPSE_CONFIG_KEYS);
         FileConfiguration settings = new YamlConfiguration();
         for (String key : aggregate.getKeys(false)) {
             if (!"memes".equals(key) && !"doctrines".equals(key)
                     && !"ritualTypes".equals(key)) {
-                settings.set(key, copyYamlValue(aggregate.get(key)));
+                Object value = copyYamlValue(aggregate.get(key));
+                if ("mood".equals(key) && value instanceof Map<?, ?> moodMap) {
+                    Map<String, Object> moodValues = new LinkedHashMap<>();
+                    moodMap.forEach((moodKey, moodValue) ->
+                            moodValues.put(String.valueOf(moodKey), moodValue));
+                    stripMoodEffectSettings(moodValues, "inspiration");
+                    stripMoodEffectSettings(moodValues, "collapse");
+                    value = moodValues;
+                }
+                settings.set(key, value);
             }
         }
         save(settings, settingsFile);
         saveRegistryDirectory(aggregate, "memes");
         saveRegistryDirectory(aggregate, "doctrines");
         archiveMigratedDoctrineAliases(aggregate);
+    }
+
+    private void stripMoodEffectSettings(Map<String, Object> moodValues, String type) {
+        Object section = moodValues.get(type);
+        if (!(section instanceof Map<?, ?> sectionValues)) return;
+        Map<String, Object> stripped = new LinkedHashMap<>();
+        sectionValues.forEach((key, value) -> stripped.put(String.valueOf(key), value));
+        stripped.remove("effects");
+        moodValues.put(type, stripped);
+    }
+
+    private void saveMoodEffectDirectory(FileConfiguration aggregate, String type,
+                                         String directoryName, Map<String, String> configKeys) {
+        for (Map.Entry<String, String> entry : configKeys.entrySet()) {
+            String configPath = "mood." + type + ".effects." + entry.getValue();
+            ConfigurationSection section = aggregate.getConfigurationSection(configPath);
+            if (section == null) continue;
+            Map<String, Object> values = new LinkedHashMap<>(
+                    (Map<String, Object>) copyYamlValue(section.getValues(false)));
+            File targetFile = resolve("config/culture/" + directoryName + "/" + entry.getKey() + ".yml");
+            if (targetFile.isFile()) {
+                FileConfiguration existing = load(targetFile);
+                Map<String, Object> existingValues = new LinkedHashMap<>(
+                        (Map<String, Object>) copyYamlValue(existing.getValues(false)));
+                existingValues.remove("id");
+                if (values.equals(existingValues)) continue;
+            }
+            FileConfiguration output = new YamlConfiguration();
+            output.set("id", entry.getKey());
+            values.forEach(output::set);
+            save(output, targetFile);
+        }
     }
 
     private void archiveMigratedDoctrineAliases(FileConfiguration aggregate) {
@@ -359,6 +496,7 @@ final class ConfigurationFiles {
         String root = "lang/tynan/" + language + "/";
         saveDefaultResource(root + "core.yml");
         saveDefaultResource(root + "word-pools.yml");
+        saveDefaultResource(root + "event-quests.yml");
         for (String category : List.of("base", "carriers", "naming")) {
             saveDefaultResource(root + "rulepacks/" + category + ".yml");
         }
@@ -904,7 +1042,7 @@ final class ConfigurationFiles {
             return;
         }
 
-        for (String locale : List.of("en", "es", "zh_cn")) {
+        for (String locale : List.of("en", "zh_cn")) {
             File targetFile = new File(new File(langFolder, locale), "messages.yml");
             File flatFile = new File(langFolder, "messages_" + locale + ".yml");
             File rootFile = new File(dataFolder.get(), "messages_" + locale + ".yml");

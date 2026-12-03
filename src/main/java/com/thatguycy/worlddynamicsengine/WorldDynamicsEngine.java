@@ -45,7 +45,6 @@ import com.thatguycy.worlddynamicsengine.events.EventManager;
 import com.thatguycy.worlddynamicsengine.integration.craftengine.CraftEngineIntegration;
 import com.thatguycy.worlddynamicsengine.integration.papi.MoodPlaceholderIntegration;
 import com.thatguycy.worlddynamicsengine.listener.background.PlayerBackgroundListener;
-import com.thatguycy.worlddynamicsengine.listener.diplomacy.ContractBookListener;
 import com.thatguycy.worlddynamicsengine.listener.drop.PlayerDropListener;
 import com.thatguycy.worlddynamicsengine.listener.ideology.ArmorDoctrineListener;
 import com.thatguycy.worlddynamicsengine.listener.inn.InnListener;
@@ -650,6 +649,8 @@ public class WorldDynamicsEngine extends JavaPlugin {
         ConfigurationSerialization.registerClass(com.thatguycy.worlddynamicsengine.model.IdeologyCouncilProposal.class, "IdeologyCouncilProposal");
         ConfigurationSerialization.registerClass(com.thatguycy.worlddynamicsengine.model.IdeologyRitualDefinition.class, "IdeologyRitualDefinition");
         ConfigurationSerialization.registerClass(ContractRecord.class, "ContractRecord");
+        ConfigurationSerialization.registerClass(
+                com.thatguycy.worlddynamicsengine.model.DiplomacyDraft.class, "DiplomacyDraft");
     }
 
     private void readConfigSettings() {
@@ -710,7 +711,6 @@ public class WorldDynamicsEngine extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new TownyLifecycleListener(this), this);
         getServer().getPluginManager().registerEvents(new NeutralityListener(this), this);
         getServer().getPluginManager().registerEvents(new com.thatguycy.worlddynamicsengine.listener.diplomacy.TradeSanctionListener(this, orgManager), this);
-        getServer().getPluginManager().registerEvents(new ContractBookListener(contractManager), this);
         if (backgroundManager != null) {
             getServer().getPluginManager().registerEvents(
                     new PlayerBackgroundListener(this, getBackgroundSystem(), residentManager), this);

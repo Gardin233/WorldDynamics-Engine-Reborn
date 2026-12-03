@@ -236,7 +236,8 @@ public class WDEresident implements ConfigurationSerializable {
                 if (!(entry.getValue() instanceof Number count) || effectId.isBlank() || count.intValue() <= 0) {
                     continue;
                 }
-                inspirationCharges.put(effectId, Math.min(99, count.intValue()));
+                inspirationCharges.put(effectId, 1);
+                break;
             }
         }
         if (isDehumanized()) {
@@ -611,21 +612,26 @@ public class WDEresident implements ConfigurationSerializable {
 
     public boolean addInspirationCharge(String effectId) {
         if (isDehumanized() || effectId == null || effectId.isBlank()) return false;
+        if (hasPendingInspiration()) return false;
         String normalizedId = effectId.trim().toLowerCase(java.util.Locale.ROOT);
-        int current = inspirationCharges.getOrDefault(normalizedId, 0);
-        if (current >= 99) return false;
-        inspirationCharges.put(normalizedId, current + 1);
+        inspirationCharges.put(normalizedId, 1);
         return true;
     }
 
     public boolean consumeInspirationCharge(String effectId) {
         if (effectId == null || effectId.isBlank()) return false;
         String normalizedId = effectId.trim().toLowerCase(java.util.Locale.ROOT);
-        int current = inspirationCharges.getOrDefault(normalizedId, 0);
-        if (current <= 0) return false;
-        if (current == 1) inspirationCharges.remove(normalizedId);
-        else inspirationCharges.put(normalizedId, current - 1);
+        if (inspirationCharges.getOrDefault(normalizedId, 0) <= 0) return false;
+        inspirationCharges.clear();
         return true;
+    }
+
+    public boolean hasPendingInspiration() {
+        return !inspirationCharges.isEmpty();
+    }
+
+    public String getPendingInspiration() {
+        return inspirationCharges.keySet().stream().findFirst().orElse(null);
     }
 
     public int getInspirationCharges(String effectId) {

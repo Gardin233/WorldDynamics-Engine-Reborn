@@ -1,5 +1,6 @@
 ---
-# Quest-style event narration is kept separate from the art-tale corpus.
+# Legacy event quest profiles are retained for upgrade migration and compatibility.
+# Built-in random-text event rules are configured in config/events/random-text/<event>.yml.
 eventQuests:
   children_request:
     opening:
@@ -101,6 +102,19 @@ eventQuests:
         en: "[PERSON] waits quietly and offers no further explanation of his past."
       - weight: 1.0
         en: "The brief meeting comes down to one simple question: will the town accept this villager?"
+    anomaly:
+      - weight: 1.0
+        en: "The surroundings suddenly fall into unnatural darkness, but [PERSON] shows no surprise at all."
+      - weight: 1.0
+        en: "[PERSON] mentions a void node near the town and describes it with unsettling familiarity."
+      - weight: 1.0
+        en: "Nearby animals back away from an empty patch of ground. [PERSON] turns toward it and quietly answers something no one else can hear."
+      - weight: 1.0
+        en: "Someone glimpses notes in [PERSON]'s pack, repeatedly mentioning an anomalous entity and a failed study."
+      - weight: 1.0
+        en: "A brief psychic whisper passes through the group; [PERSON] remains calm, as if this has happened before."
+      - weight: 1.0
+        en: "[PERSON] describes a death pall and accurately recalls the unnatural silence that came before it."
 
   weird_villager_farewell:
     phrases:

@@ -1,0 +1,4 @@
+id: stretch
+enabled: true
+weight: 1.0
+durationMinutes: 15

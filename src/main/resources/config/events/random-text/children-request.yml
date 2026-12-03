@@ -54,6 +54,58 @@ random-text-events:
         currency: "default"
         minimum: 25.0
         maximum: 100.0
+    text-generation:
+      quest:
+        opening:
+          - weight: 1.0
+            zh: "[DATE]：孩子们簇拥着 [PERSON] 来到 [TOWN]，几双沾着泥土的靴子在门口排成一列。"
+            en: "[DATE]: A group of children follows [PERSON] into [TOWN], their muddy boots lining up at the doorway."
+          - weight: 1.0
+            zh: "[DATE]：[PERSON] 带着几个孩子走进 [TOWN]，他们一路上小声商量着该由谁开口。"
+            en: "[DATE]: [PERSON] arrives in [TOWN] with several children, quietly deciding who should speak first."
+          - weight: 1.0
+            zh: "[DATE]：一群孩子跟在 [PERSON] 身后抵达 [TOWN]，疲惫的神情与努力挺直的背影很难忽略。"
+            en: "[DATE]: Several children trail behind [PERSON] into [TOWN], tired but trying to stand tall."
+        problem:
+          - weight: 1.0
+            zh: "他们暂时找不到足够的补给，几名年幼的孩子已经饿了很久。"
+            en: "They have run short of supplies, and some of the younger children have gone hungry for too long."
+          - weight: 1.0
+            zh: "旅途和意外耗尽了他们的随身物资，继续前行已经变得困难。"
+            en: "The journey and a run of bad luck have used up their provisions, making it difficult to travel farther."
+          - weight: 1.0
+            zh: "他们原本依靠的住处已无法接纳所有人，眼下急需一点帮助渡过难关。"
+            en: "The shelter they relied on can no longer take them all in, and they need help to get through the day."
+        proposal:
+          - weight: 1.0
+            zh: "[PERSON] 代表孩子们向镇长求助，希望能得到一份急需的补给。"
+            en: "[PERSON] asks the mayor on the children's behalf for a small amount of urgently needed supplies."
+          - weight: 1.0
+            zh: "孩子们鼓起勇气请求援助，并承诺会珍惜每一份送到手中的物资。"
+            en: "The children gather their courage and ask for aid, promising to make good use of anything they receive."
+          - weight: 1.0
+            zh: "[PERSON] 没有要求长期收留，只希望城镇能提供眼下最需要的东西。"
+            en: "[PERSON] is not asking the town to take them in permanently, only to provide what they need right now."
+        risk:
+          - weight: 1.0
+            zh: "这份援助需要由城镇承担，交出物资或钱财会减少镇长手头的储备。"
+            en: "The aid must come from the mayor's own stores, and handing it over will reduce their reserves."
+          - weight: 1.0
+            zh: "请求并非毫无代价；若答应，镇长必须立刻从自己的物资或钱包中支付。"
+            en: "There is a cost to helping: the mayor will need to pay from their inventory or wallet."
+          - weight: 1.0
+            zh: "能否伸出援手取决于城镇的选择，孩子们只能等待一个答复。"
+            en: "The children can only wait for an answer; whether to help them is the town's choice."
+        terms:
+          - weight: 1.0
+            zh: "孩子们安静地等候答复；无论结果如何，他们都明白这不是理所当然的馈赠。"
+            en: "The children wait quietly for an answer, knowing that a gift is never something owed."
+          - weight: 1.0
+            zh: "[PERSON] 向镇长郑重道谢，并把最后的决定留给 [TOWN]。"
+            en: "[PERSON] thanks the mayor sincerely and leaves the final decision to [TOWN]."
+          - weight: 1.0
+            zh: "请求就此摆在眼前，镇长可以选择提供所需补给，也可以婉拒。"
+            en: "The request is now before the mayor, who may provide the supplies or turn them away."
     messages:
       title: "§6孩子们的请求"
       body: "§7%name% 和一群孩子来到了 %town%，他们遇到了一些困难。\n\n§f%story%\n\n§e他们请求你提供：%request%。接受后将从你的背包或钱包中交付。"
