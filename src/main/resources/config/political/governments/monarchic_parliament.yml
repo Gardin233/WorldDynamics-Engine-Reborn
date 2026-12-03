@@ -1,0 +1,13 @@
+id: MONARCHIC_PARLIAMENT
+displayName: 君主议会制
+leaderSelection: LIFELONG
+voterEligibility: POSITION_HOLDERS
+voterPositionId: parliamentarian
+seatMigrationVersion: 0
+positions:
+  diplomat: 1
+  marshal: 1
+  regent: 1
+  treasurer: 1
+  state_minister: 1
+  chronicler: 1

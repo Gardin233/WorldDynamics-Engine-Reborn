@@ -1003,7 +1003,9 @@ public class WDEresident implements ConfigurationSerializable {
     }
 
     private String normalizeMoodSource(Object rawValue) {
-        return normalizeStringValue(rawValue).replace("namespace:wder/", "gardin233:wder/");
+        return normalizeStringValue(rawValue)
+                .replace("namespace:wder/", "gardin233:wder/")
+                .replace("namespace:wde/war", "gardin233:wder/war");
     }
 
     private static int clampMood(int mood) {

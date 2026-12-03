@@ -1,0 +1,13 @@
+id: inspiring_speech
+displayName: "激励演讲"
+aliases:
+  - speech
+  - 演讲
+requiredParticipants: 0
+durationSeconds: 900
+rangeBlocks: 48.0
+weights:
+  follower: 0.02
+  cardinal: 0.05
+  ideologyLeader: 0.20
+  synodalChurchHead: 0.20

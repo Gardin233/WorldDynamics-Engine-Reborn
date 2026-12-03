@@ -1,0 +1,13 @@
+id: NOBLE_COUNCIL
+displayName: 贵族议会制
+leaderSelection: APPROVAL_VOTE
+voterEligibility: TOWN_LEADERS
+voterPositionId: ""
+seatMigrationVersion: 0
+positions:
+  diplomat: 1
+  marshal: 1
+  regent: 1
+  treasurer: 1
+  state_minister: 1
+  chronicler: 1

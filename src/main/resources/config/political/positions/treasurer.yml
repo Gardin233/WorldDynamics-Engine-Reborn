@@ -1,0 +1,5 @@
+id: treasurer
+displayName: 财务总管
+defaultMaximum: 1
+permissions:
+  - wde.nation.treasury.withdraw

@@ -192,6 +192,9 @@ public class WorldDynamicsEngine extends JavaPlugin {
                 BackgroundEditor.class, builtInBackgroundEditor, this, ServicePriority.Normal);
 
         loadTownyDataOnStartup();
+        if (governmentPositionRegistry != null) {
+            governmentPositionRegistry.refreshAllOnlinePermissions();
+        }
         nationHistoryManager = new com.thatguycy.worlddynamicsengine.manager.history.NationHistoryManager(this);
         nationHistoryManager.initialize();
         townHistoryManager = new TownHistoryManager(this);
@@ -243,6 +246,9 @@ public class WorldDynamicsEngine extends JavaPlugin {
         configuration.saveModuleConfigs();
 
         if (townManager == null || nationManager == null || residentManager == null || orgManager == null || getReligionManager() == null) {
+            if (governmentPositionRegistry != null) {
+                governmentPositionRegistry.clearAllPermissionAttachments();
+            }
             return;
         }
 
@@ -259,6 +265,9 @@ public class WorldDynamicsEngine extends JavaPlugin {
         residentManager.saveResidents();
         orgManager.saveOrganizations();
         cultureModule.save();
+        if (governmentPositionRegistry != null) {
+            governmentPositionRegistry.clearAllPermissionAttachments();
+        }
     }
 
     public static WorldDynamicsEngine getInstance() {
@@ -409,6 +418,22 @@ public class WorldDynamicsEngine extends JavaPlugin {
 
     public FileConfiguration getNationConfig() {
         return configuration.getNationConfig();
+    }
+
+    /**
+     * 清理已经迁移至政体独立文件的旧席位配置。
+     */
+    public void clearMigratedBuiltInGovernmentPositionLimits() {
+        configuration.clearMigratedBuiltInGovernmentPositionLimits();
+    }
+
+    /**
+     * 清理已迁移至政体独立文件的指定政体旧席位配置。
+     *
+     * @param governmentId 政体 ID
+     */
+    public void clearMigratedGovernmentPositionLimits(String governmentId) {
+        configuration.clearMigratedGovernmentPositionLimits(governmentId);
     }
 
     public FileConfiguration getOrganizationConfig() {
@@ -580,16 +605,12 @@ public class WorldDynamicsEngine extends JavaPlugin {
     }
 
     public List<String> getValidGovernmentTypes() {
-        java.util.LinkedHashSet<String> types = new java.util.LinkedHashSet<>(
-                configuration.getValidGovernmentTypes());
-        if (nationGovernmentRegistry != null) {
-            nationGovernmentRegistry.getGovernments().forEach(government -> {
-                if (types.stream().noneMatch(type -> type.equalsIgnoreCase(government.id()))) {
-                    types.add(government.id());
-                }
-            });
+        if (nationGovernmentRegistry == null) {
+            return configuration.getValidGovernmentTypes();
         }
-        return List.copyOf(types);
+        return nationGovernmentRegistry.getGovernments().stream()
+                .map(government -> government.id())
+                .toList();
     }
 
     public List<String> getValidTownGovernmentTypes() {
@@ -774,6 +795,13 @@ public class WorldDynamicsEngine extends JavaPlugin {
             tynanTextCompositionManager.reload();
         }
         readConfigSettings();
+        if (governmentPositionRegistry != null) {
+            governmentPositionRegistry.reloadBuiltInDefinitions();
+        }
+        if (nationGovernmentRegistry != null) {
+            nationGovernmentRegistry.reloadBuiltInGovernments();
+            nationGovernmentRegistry.reconcileMissingDefinitions();
+        }
         if (warTruceClock != null) warTruceClock.reload();
         if (nationHistoryManager != null) {
             nationHistoryManager.reload();
@@ -814,6 +842,10 @@ public class WorldDynamicsEngine extends JavaPlugin {
         getServer().getScheduler().cancelTasks(this);
         HandlerList.unregisterAll(this);
 
+        if (governmentPositionRegistry != null) {
+            governmentPositionRegistry.registerLifecycleEvents();
+            governmentPositionRegistry.refreshAllOnlinePermissions();
+        }
         if (playerMenuManager != null) playerMenuManager.reload();
         registerCommands();
         registerListeners();

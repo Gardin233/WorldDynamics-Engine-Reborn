@@ -425,6 +425,7 @@ public final class AdminCommand implements CommandExecutor {
                     require(members >= minimum, "admin_operation_blocked");
                 }
                 n.setGovernmentType(type); cancelNationElection(n); cancelArmyElection(n);
+                plugin.getNationManager().cancelGovernmentPositionElections(n);
                 n.setLastElectionAt(System.currentTimeMillis());
                 n.setElectionIntervalDays(plugin.getNationManager().getDefaultNationElectionIntervalDays());
             }
@@ -454,6 +455,10 @@ public final class AdminCommand implements CommandExecutor {
                 WDEresident data = plugin.getResidentManager().getOrCreateResident(target.getUUID(), target.getName());
                 if (enabled(a[5])) data.addFlag("diplomat"); else data.removeFlag("diplomat");
                 plugin.getResidentManager().saveResidents();
+                if (plugin.getGovernmentPositionRegistry()
+                        instanceof com.thatguycy.worlddynamicsengine.manager.governance.GovernmentPositionRegistryImpl positions) {
+                    positions.refreshAllOnlinePermissions();
+                }
             }
             case "election" -> {
                 size(a, 5);

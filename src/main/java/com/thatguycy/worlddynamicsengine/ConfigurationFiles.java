@@ -20,6 +20,8 @@ import org.bukkit.configuration.file.YamlConfiguration;
 /** 负责导出资源、读写 YAML，以及迁移旧版文件。 */
 final class ConfigurationFiles {
     private static final String LEGACY_DATA_FOLDER_NAME = "WorldDynamicsEngine";
+    private static final String LEGACY_WAR_DOCTRINE_ID = "namespace:wde/war";
+    private static final String WAR_DOCTRINE_ID = "gardin233:wder/war";
     private final Supplier<File> dataFolder;
     private final BiConsumer<String, Boolean> exportResource;
     private final Supplier<Logger> logger;
@@ -50,9 +52,17 @@ final class ConfigurationFiles {
         }
 
         saveDefaultResource("config.yml");
-        for (String resource : moduleConfigResources()) {
+        migrateLegacyWarDoctrinePath();
+        List<String> moduleResources = moduleConfigResources();
+        Set<String> ritualResourcesMissingBeforeExport = new java.util.LinkedHashSet<>();
+        for (String resource : moduleResources) {
+            if (resource.startsWith("config/culture/rituals/")
+                    && !resolve(resource).exists()) {
+                ritualResourcesMissingBeforeExport.add(resource);
+            }
             saveDefaultResource(resource);
         }
+        migrateLegacyRitualSettings(ritualResourcesMissingBeforeExport);
         migrateLegacyHistoryTemplate();
         migrateLegacyMenuMessages();
         migrateLegacyLocales();
@@ -77,6 +87,8 @@ final class ConfigurationFiles {
                 "config/political/organization.yml",
                 "config/political/war.yml",
                 "config/culture/settings.yml",
+                "config/culture/rituals/inspiring_speech.yml",
+                "config/culture/rituals/honor_duel.yml",
                 "config/culture/foods.yml",
                 "config/culture/relics.yml",
                 "config/background/definitions.yml",
@@ -84,6 +96,14 @@ final class ConfigurationFiles {
                 "config/gameplay/drops.yml",
                 "config/gameplay/inn.yml",
                 "config/events/generation.yml"));
+        for (String position : List.of("diplomat", "parliamentarian", "marshal", "regent",
+                "treasurer", "state_minister", "chronicler")) {
+            resources.add("config/political/positions/" + position + ".yml");
+        }
+        for (String government : List.of("dictatorship", "democracy", "noble_council",
+                "monarchic_parliament")) {
+            resources.add("config/political/governments/" + government + ".yml");
+        }
         for (String event : List.of("raiding", "zombie-siege", "refugees", "nether-invasion",
                 "caravan", "lightning-storm", "wandering-livestock", "maddened-animals",
                 "phantom-migration")) {
@@ -99,7 +119,7 @@ final class ConfigurationFiles {
                 "individualist", "animal_personhood", "human_primacy")) {
             resources.add("config/culture/memes/" + meme + ".yml");
         }
-        resources.add("config/culture/doctrines/namespace/wde/war.yml");
+        resources.add("config/culture/doctrines/gardin233/wder/war.yml");
         for (String doctrine : List.of("armor_wearing", "cannibalism", "blood_feeding",
                 "multiculturalism", "display_of_heads", "slaughter_animals", "betrayal",
                 "kindness", "potions", "killing_innocent_animals", "lighting", "field_battle",
@@ -115,7 +135,101 @@ final class ConfigurationFiles {
         FileConfiguration aggregate = load(settingsFile);
         loadRegistryDirectory(aggregate, "memes", resolve("config/culture/memes"));
         loadRegistryDirectory(aggregate, "doctrines", resolve("config/culture/doctrines"));
+        loadRitualDirectory(aggregate, resolve("config/culture/rituals"));
         return aggregate;
+    }
+
+    private void loadRitualDirectory(FileConfiguration aggregate, File directory) {
+        if (!directory.isDirectory()) return;
+        try (var paths = Files.list(directory.toPath())) {
+            paths.filter(Files::isRegularFile)
+                    .filter(path -> path.toString().endsWith(".yml"))
+                    .sorted()
+                    .forEach(path -> {
+                        FileConfiguration ritual = load(path.toFile());
+                        String id = ritual.getString("id");
+                        if (id == null || !id.matches("[a-z0-9_.-]+")) {
+                            logger.get().warning("Ignoring ritual config with invalid id: "
+                                    + path.getFileName());
+                            return;
+                        }
+                        for (String key : ritual.getKeys(false)) {
+                            if (!"id".equals(key)) {
+                                aggregate.set("ritualTypes." + id + "." + key,
+                                        copyYamlValue(ritual.get(key)));
+                            }
+                        }
+                    });
+        } catch (IOException exception) {
+            logger.get().warning("Could not read ritual config folder: " + exception.getMessage());
+        }
+    }
+
+    private void migrateLegacyWarDoctrinePath() {
+        File legacy = resolve("config/culture/doctrines/namespace/wde/war.yml");
+        File target = resolve("config/culture/doctrines/gardin233/wder/war.yml");
+        if (legacy.isFile()) {
+            File destination = target;
+            if (target.exists()) {
+                destination = resolve("config/legacy/culture/doctrines/namespace/wde/war.yml");
+                if (destination.exists()) {
+                    destination = resolve("config/legacy/culture/doctrines/namespace/wde/war-"
+                            + System.currentTimeMillis() + ".yml");
+                }
+            }
+
+            try {
+                Files.createDirectories(destination.toPath().getParent());
+                Files.move(legacy.toPath(), destination.toPath());
+                logger.get().info(destination.equals(target)
+                        ? "Moved the war doctrine config into gardin233/wder/."
+                        : "Archived the duplicate legacy war doctrine config.");
+            } catch (IOException exception) {
+                logger.get().warning("Could not migrate the legacy war doctrine path: "
+                        + exception.getMessage());
+            }
+        }
+
+        if (!target.isFile()) return;
+        FileConfiguration war = load(target);
+        if (LEGACY_WAR_DOCTRINE_ID.equals(war.getString("id"))) {
+            war.set("id", WAR_DOCTRINE_ID);
+            save(war, target);
+            logger.get().info("Migrated the war doctrine ID to " + WAR_DOCTRINE_ID + ".");
+        }
+    }
+
+    private void migrateLegacyRitualSettings(Set<String> newlyExportedResources) {
+        if (newlyExportedResources.isEmpty()) return;
+        File legacyFile = resolve("config/culture/settings.yml");
+        if (!legacyFile.isFile()) return;
+        FileConfiguration legacy = load(legacyFile);
+        List<String> legacyPaths = List.of(
+                "rituals.durationSeconds", "rituals.rangeBlocks",
+                "rituals.weights.follower", "rituals.weights.cardinal",
+                "rituals.weights.ideologyLeader", "rituals.weights.synodalChurchHead");
+        if (legacyPaths.stream().noneMatch(legacy::contains)) return;
+
+        boolean migratedAny = false;
+        for (String resource : newlyExportedResources) {
+            File ritualFile = resolve(resource);
+            if (!ritualFile.isFile()) continue;
+            FileConfiguration ritual = load(ritualFile);
+            for (String path : legacyPaths) {
+                if (!legacy.contains(path)) continue;
+                String ritualPath = path.substring("rituals.".length());
+                ritual.set(ritualPath, copyYamlValue(legacy.get(path)));
+            }
+            save(ritual, ritualFile);
+            migratedAny = true;
+        }
+        if (migratedAny) {
+            for (String path : legacyPaths) {
+                legacy.set(path, null);
+            }
+            save(legacy, legacyFile);
+            logger.get().info("Migrated legacy culture ritual settings into per-ritual files.");
+        }
     }
 
     private void loadRegistryDirectory(FileConfiguration aggregate, String type, File directory) {
@@ -163,7 +277,8 @@ final class ConfigurationFiles {
         if (aggregate == null || settingsFile == null) return;
         FileConfiguration settings = new YamlConfiguration();
         for (String key : aggregate.getKeys(false)) {
-            if (!"memes".equals(key) && !"doctrines".equals(key)) {
+            if (!"memes".equals(key) && !"doctrines".equals(key)
+                    && !"ritualTypes".equals(key)) {
                 settings.set(key, copyYamlValue(aggregate.get(key)));
             }
         }

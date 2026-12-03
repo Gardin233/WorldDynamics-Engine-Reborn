@@ -43,4 +43,15 @@ public interface NationGovernmentRegistry {
      * @return 政体定义列表
      */
     List<NationGovernment> getGovernments();
+
+    /**
+     * 查询政体文件中配置的职位席位上限。
+     *
+     * @param governmentId 政体 ID
+     * @param positionId 职位 ID
+     * @return 已配置上限；未配置时返回 -1
+     */
+    default int getConfiguredPositionMaximumMembers(String governmentId, String positionId) {
+        return -1;
+    }
 }

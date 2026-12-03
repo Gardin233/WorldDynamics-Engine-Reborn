@@ -93,6 +93,7 @@ public final class MoodCommand implements CommandExecutor {
 
     private void sendExpectation(CommandSender sender, MoodManager.ExpectationBreakdown expectation) {
         send(sender, "mood_details_expectation_new_player",
+                String.format(Locale.ROOT, "%.2f", expectation.townWealth()),
                 expectationTierName(expectation), formatSigned(expectation.newPlayerBonus()));
         send(sender, "mood_details_expectation_town_mayor",
                 formatSigned(expectation.configuredTownMayorAdjustment()),

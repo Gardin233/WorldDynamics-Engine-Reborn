@@ -9,7 +9,7 @@ import java.util.Set;
  * @param id 稳定、仅含小写字母数字和下划线的职位标识
  * @param displayName 面向玩家显示的职位名称
  * @param defaultMaximum 未被配置覆盖时的席位上限
- * @param capabilities 职位提供的能力标识
+ * @param capabilities 职位提供的能力标识或 Bukkit 权限节点
  */
 public record GovernmentPosition(String id, String displayName, int defaultMaximum,
                                  Set<String> capabilities) {
@@ -32,12 +32,29 @@ public record GovernmentPosition(String id, String displayName, int defaultMaxim
     }
 
     /**
-     * 判断该职位是否具备指定能力。
+     * 判断该职位是否配置了对应权限节点。
      *
-     * @param capability 能力标识
+     * @param capability 旧能力标识或权限节点
      * @return 具备时返回 true
      */
     public boolean hasCapability(String capability) {
-        return capability != null && capabilities.contains(capability.toLowerCase(Locale.ROOT));
+        if (capability == null) {
+            return false;
+        }
+        String normalized = capability.trim().toLowerCase(Locale.ROOT);
+        return capabilities.contains(normalized)
+                || permissionNodes().contains(GovernmentPositionRegistry.permissionNodeFor(normalized));
+    }
+
+    /**
+     * 获取职位配置实际授予的 Bukkit 权限节点。
+     *
+     * @return 不可变权限节点集合
+     */
+    public Set<String> permissionNodes() {
+        return capabilities.stream()
+                .map(GovernmentPositionRegistry::permissionNodeFor)
+                .filter(node -> !node.isBlank())
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 }

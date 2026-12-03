@@ -1,0 +1,5 @@
+id: state_minister
+displayName: 国教大臣
+defaultMaximum: 1
+permissions:
+  - wde.nation.religion.manage

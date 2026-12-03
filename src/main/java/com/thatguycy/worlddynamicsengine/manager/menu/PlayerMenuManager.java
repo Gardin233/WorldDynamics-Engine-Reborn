@@ -579,7 +579,8 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
             case "executive" -> plugin.getNationManager().hasNationExecutiveAuthority(name, player.getName());
             case "leader_change" -> plugin.getNationManager()
                     .hasNationLeaderChangeAuthority(name, player.getName());
-            case "regime_change" -> plugin.getNationManager().isNationLeader(name, player.getName());
+            case "regime_change" -> plugin.getNationManager()
+                    .hasNationGovernmentChangeAuthority(name, player.getName());
             case "authority" -> nationRole(player, name, "executive") || nationRole(player, name, "government")
                     || nationRole(player, name, "army");
             default -> false;
@@ -760,8 +761,12 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
         if (executive.getAsBoolean()) {
             if (plugin.armyEnabled) managementPlayerAction(menu, 21, player, name, "appointarmycommander", "management.appoint_commander",
                     nationResidents(name), () -> executive.getAsBoolean() && plugin.armyEnabled, refresh);
-            managementPlayerAction(menu, 22, player, name, "addgovmember", "management.add_government", nationResidents(name), executive, refresh);
-            managementPlayerAction(menu, 23, player, name, "kickgovmember", "management.remove_government", nation.getGovernmentMembers(), executive, refresh);
+            if (!plugin.getNationManager().requiresGovernmentPositionElection(nation)) {
+                managementPlayerAction(menu, 22, player, name, "addgovmember", "management.add_government",
+                        nationResidents(name), executive, refresh);
+                managementPlayerAction(menu, 23, player, name, "kickgovmember", "management.remove_government",
+                        nation.getGovernmentMembers(), executive, refresh);
+            }
         }
         if (regimeChange.getAsBoolean()) {
             button(menu, 19, Material.COMMAND_BLOCK, text("management.setgov"), List.of(), () -> managementChoices(player,

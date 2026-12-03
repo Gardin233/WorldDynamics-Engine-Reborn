@@ -7,54 +7,18 @@ history:
   clock: REAL_TIME
   world: world
 
-# 插件内允许设置的国家政体列表。
-validGovernmentTypes:
-  - DICTATORSHIP
-  - DEMOCRACY
-  - NOBLE_COUNCIL
-  - MONARCHIC_PARLIAMENT
-
-# 政府职位席位上限；未在此配置的职位默认只有 1 个席位。
+# 君主议会制议员规则；其他职位席位上限按政体分别配置于 governments/<政体>.yml。
 government:
   parliament:
     # 君主议会制必须至少拥有的议员人数。
     minimumMembers: 3
     # 议员席位按全国居民总人口比例计算，向上取整。
     maximumPopulationRatio: 0.2
-  positions:
-    dictatorship:
-      diplomat: 1
-      marshal: 1
-      regent: 1
-      treasurer: 1
-      state_minister: 1
-      chronicler: 1
-    democracy:
-      diplomat: 1
-      marshal: 1
-      regent: 1
-      treasurer: 1
-      state_minister: 1
-      chronicler: 1
-    noble_council:
-      diplomat: 1
-      marshal: 1
-      regent: 1
-      treasurer: 1
-      state_minister: 1
-      chronicler: 1
-    monarchic_parliament:
-      diplomat: 1
-      marshal: 1
-      regent: 1
-      treasurer: 1
-      state_minister: 1
-      chronicler: 1
 
 # 国家民主制的自动换届周期（现实日）。
 nationElectionIntervalDays: 7
 
-# 国家民主制单轮领袖投票持续时长（现实日）。
+# 国家民主制单轮领袖投票及政府职位选举持续时长（现实日）。
 nationElectionDurationDays: 2
 
 # 全国征召兵和各城镇镇长主动传送到当前军队统帅的实时位置。

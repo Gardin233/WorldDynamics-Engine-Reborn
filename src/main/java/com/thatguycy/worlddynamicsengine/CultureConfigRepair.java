@@ -304,8 +304,14 @@ final class CultureConfigRepair {
                 changed = true;
             }
         }
+        String obsoleteStepHours = "mood.expectations.newPlayer.stepHours";
+        if (ideologyConfig.contains(obsoleteStepHours)) {
+            ideologyConfig.set(obsoleteStepHours, null);
+            changed = true;
+        }
         Map<String, Object> expectationDefaults = Map.of(
-                "mood.expectations.newPlayer.stepHours", 2,
+                "mood.expectations.newPlayer.wealthThresholds",
+                        List.of(0, 10000, 25000, 50000, 100000, 250000),
                 "mood.expectations.newPlayer.moodBonuses", List.of(30, 24, 18, 12, 6, 0),
                 "mood.expectations.roles.townMayor", -8,
                 "mood.expectations.roles.nationKing", -12
@@ -475,6 +481,7 @@ final class CultureConfigRepair {
                 "comfort",
                 "pain",
                 "proselytizing",
+                "war",
                 "ranching",
                 "roughing_it",
                 "indoors")) {
@@ -489,7 +496,7 @@ final class CultureConfigRepair {
         supremacistRule.put("supremacist", supremacistValue);
         warMemeRules.add(supremacistRule);
 
-        changed |= ensureDoctrineDefinition("namespace:wde/war", "战争", "对于国家之间战争的渴望", List.of(
+        changed |= ensureDoctrineDefinition("gardin233:wder/war", "战争", "对于国家之间战争的渴望", List.of(
                 createDoctrineAttitudeEntry("neutral", "中立", "战争作为政治上的最后手段，我们不会滥用也不会放弃"),
                 createDoctrineAttitudeEntry("hate", "厌恶", "除了毫无意义的牺牲，战争还能带来什么?"),
                 createDoctrineAttitudeEntry("want", "渴望", "只有鲜血才能实现生命的意义")
@@ -700,6 +707,7 @@ final class CultureConfigRepair {
                 "comfort",
                 "pain",
                 "proselytizing",
+                "war",
                 "ranching",
                 "roughing_it",
                 "indoors")) {

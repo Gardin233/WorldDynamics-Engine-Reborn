@@ -1,0 +1,5 @@
+id: marshal
+displayName: 元帅
+defaultMaximum: 1
+permissions:
+  - wde.nation.marshal.teleport

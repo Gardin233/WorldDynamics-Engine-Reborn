@@ -7,11 +7,9 @@ import com.palmergames.bukkit.towny.object.Resident;
 import com.palmergames.bukkit.towny.object.Town;
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import com.thatguycy.worlddynamicsengine.manager.governance.NationManager;
-import com.thatguycy.worlddynamicsengine.manager.governance.ResidentManager;
 import com.thatguycy.worlddynamicsengine.manager.governance.TownManager;
 import com.thatguycy.worlddynamicsengine.model.ContractRecord;
 import com.thatguycy.worlddynamicsengine.model.WDEnation;
-import com.thatguycy.worlddynamicsengine.model.WDEresident;
 import com.thatguycy.worlddynamicsengine.model.WDEtown;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -312,7 +310,6 @@ public final class ContractManager {
 
     private boolean hasNationAuthority(Player player, String nationName, boolean nationToNationInitiation) {
         NationManager nationManager = plugin.getNationManager();
-        ResidentManager residentManager = plugin.getResidentManager();
         WDEnation data = nationManager == null ? null : nationManager.getNation(nationName);
         Nation townyNation;
         try {
@@ -324,10 +321,10 @@ public final class ContractManager {
         Nation playerNation = nationOf(player);
         if (playerNation == null || !playerNation.getName().equalsIgnoreCase(nationName)) return false;
 
-        WDEresident residentData = residentManager == null ? null : residentManager.getResident(player.getUniqueId());
         var positions = plugin.getGovernmentPositionRegistry();
-        boolean diplomat = residentData != null && residentData.hasFlag("diplomat")
-                || positions != null && positions.hasPosition(nationName, player.getName(), "diplomat");
+        boolean diplomat = positions != null && positions.hasCapability(nationName, player.getName(),
+                com.thatguycy.worlddynamicsengine.api.government.GovernmentPositionRegistry
+                        .CAPABILITY_DIPLOMATIC_LETTER);
         if (nationToNationInitiation && "DEMOCRACY".equalsIgnoreCase(data.getGovernmentType())) {
             return diplomat;
         }

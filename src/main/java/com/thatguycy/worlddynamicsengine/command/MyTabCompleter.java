@@ -362,8 +362,11 @@ public class MyTabCompleter implements TabCompleter {
                 }
             } else if (rootArg.equals("ideology") && args.length == 5
                     && args[1].equalsIgnoreCase("ritual") && args[2].equalsIgnoreCase("register")) {
-                completions.addAll(Arrays.asList("speech", "duel", "激励演讲", "荣耀对决"));
-            } else if (rootArg.equals("ideology") && (args.length == 6 || args.length == 7)
+                if (WorldDynamicsEngine.getInstance().getIdeologyRitualManager() != null) {
+                    completions.addAll(WorldDynamicsEngine.getInstance()
+                            .getIdeologyRitualManager().getTemplateTokens());
+                }
+            } else if (rootArg.equals("ideology") && args.length >= 6 && args.length <= 21
                     && args[1].equalsIgnoreCase("ritual") && args[2].equalsIgnoreCase("start")) {
                 completions.addAll(onlinePlayerNames);
             } else if (rootArg.equals("ideology") && args.length == 6
@@ -433,7 +436,7 @@ public class MyTabCompleter implements TabCompleter {
             } else if (args[0].equalsIgnoreCase("nation") && args.length == 3) {
                 completions.addAll(Arrays.asList("menu", "setgovtype", "setgovleader", "startelection", "addgovmember", "kickgovmember",
                         "appointposition", "dismissposition", "withdraw", "historyadd", "historyedit",
-                        "appointarmycommander", "votearmycommander", "enlistarmymember", "dischargearmymember", "tpconscript", "tpchaircommander", "settowntax", "voteleader",
+                        "appointarmycommander", "votearmycommander", "voteposition", "enlistarmymember", "dischargearmymember", "tpconscript", "tpchaircommander", "settowntax", "voteleader",
                         "adddiplomat", "removediplomat"));
             } else if (args[0].equalsIgnoreCase("nation") && args.length == 4) {
                 switch (args[2].toLowerCase()) {
@@ -455,6 +458,18 @@ public class MyTabCompleter implements TabCompleter {
                             completions.addAll(armyVoteNation.getArmyCommanderCandidates());
                         } else {
                             completions.addAll(Arrays.asList("yes", "no"));
+                        }
+                        break;
+                    case "voteposition":
+                        var votePositionNation = WorldDynamicsEngine.getInstance()
+                                .getNationManager().getNation(args[1]);
+                        var votePositions = WorldDynamicsEngine.getInstance().getGovernmentPositionRegistry();
+                        if (votePositionNation != null && votePositions != null) {
+                            votePositions.getPositions().stream()
+                                    .filter(position -> WorldDynamicsEngine.getInstance().getNationManager()
+                                            .getGovernmentPositionElectionCandidate(
+                                                    votePositionNation, position.id()) != null)
+                                    .forEach(position -> completions.add(position.id()));
                         }
                         break;
                     case "setgovleader":
@@ -494,9 +509,11 @@ public class MyTabCompleter implements TabCompleter {
             } else if (args[0].equalsIgnoreCase("nation") && args.length == 5
                     && (args[2].equalsIgnoreCase("settowntax")
                             || args[2].equalsIgnoreCase("appointposition")
-                            || args[2].equalsIgnoreCase("dismissposition"))) {
+                            || args[2].equalsIgnoreCase("dismissposition")
+                            || args[2].equalsIgnoreCase("voteposition"))) {
                 if (args[2].equalsIgnoreCase("settowntax")) completions.addAll(Arrays.asList("fixed", "定额"));
                 else if (args[2].equalsIgnoreCase("appointposition")) completions.addAll(onlinePlayerNames);
+                else if (args[2].equalsIgnoreCase("voteposition")) completions.addAll(Arrays.asList("yes", "no", "是", "否"));
                 else {
                     var registry = WorldDynamicsEngine.getInstance().getGovernmentPositionRegistry();
                     if (registry != null) completions.addAll(registry.getMembers(args[1], args[3]));

@@ -24,11 +24,13 @@ class WarMoodDoctrineCalculatorTest {
     }
 
     @Test
-    void acceptsNamespacedAttitudeIds() {
+    void acceptsCurrentAndLegacyNamespacedAttitudeIds() {
+        assertEquals(Boolean.TRUE, WarMoodDoctrineCalculator.assessWarEntry(
+                "gardin233:wder/war/want"));
+        assertEquals(Boolean.FALSE, WarMoodDoctrineCalculator.assessWarEntry(
+                "gardin233:wder/war/hate"));
         assertEquals(Boolean.TRUE, WarMoodDoctrineCalculator.assessWarEntry(
                 "namespace:wde/war/want"));
-        assertEquals(Boolean.FALSE, WarMoodDoctrineCalculator.assessWarEntry(
-                "namespace:wde/war/hate"));
     }
 
     @Test

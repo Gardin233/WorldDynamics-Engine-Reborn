@@ -1,0 +1,5 @@
+id: chronicler
+displayName: 史官
+defaultMaximum: 1
+permissions:
+  - wde.nation.history.custom

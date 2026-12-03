@@ -536,7 +536,7 @@ public class ReligionCommand implements CommandExecutor {
             sender.sendMessage(TextColors.GOLD + msg("ritual_list_header", args[3], rituals.size()));
             for (IdeologyRitualDefinition ritual : rituals) {
                 IdeologyRitualManager.RitualTemplate template =
-                        IdeologyRitualManager.RitualTemplate.resolve(ritual.getTemplateId());
+                        ritualManager.resolveTemplate(ritual.getTemplateId());
                 sender.sendMessage(TextColors.YELLOW + ritual.getRitualName() + TextColors.GRAY
                         + " [" + ritual.getRitualUuid() + "] "
                         + msg("ritual_list_template", template == null
@@ -558,17 +558,15 @@ public class ReligionCommand implements CommandExecutor {
                             definition.getRitualName(), economyBridge.format(definition.getCreationCost())));
                 }
                 case "start" -> {
-                    if (args.length != 5 && args.length != 7) throw new IllegalArgumentException("usage");
+                    if (args.length < 5 || args.length > 21) throw new IllegalArgumentException("usage");
                     List<Player> duelists = new ArrayList<>();
-                    if (args.length == 7) {
-                        Player first = Bukkit.getPlayerExact(args[5]);
-                        Player second = Bukkit.getPlayerExact(args[6]);
-                        if (first == null || second == null) {
+                    for (int index = 5; index < args.length; index++) {
+                        Player duelist = Bukkit.getPlayerExact(args[index]);
+                        if (duelist == null) {
                             sender.sendMessage(TextColors.RED + msg("player_not_found"));
                             return true;
                         }
-                        duelists.add(first);
-                        duelists.add(second);
+                        duelists.add(duelist);
                     }
                     UUID sessionUuid = ritualManager.startRitual(player, args[3], args[4], duelists);
                     sender.sendMessage(TextColors.GREEN + msg("ritual_started", args[4], sessionUuid.toString()));

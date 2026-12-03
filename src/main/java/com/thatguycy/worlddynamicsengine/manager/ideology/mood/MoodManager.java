@@ -18,7 +18,6 @@ import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
-import org.bukkit.Statistic;
 import org.bukkit.entity.Player;
 import com.thatguycy.worlddynamicsengine.manager.ideology.religion.ReligionManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.inspiration.InspirationManager;
@@ -29,7 +28,8 @@ public final class MoodManager {
     /**
      * 保存心情期望的组成部分及其加成明细。
      */
-    public record ExpectationBreakdown(boolean exempt, int newPlayerTier, int newPlayerBonus,
+    public record ExpectationBreakdown(boolean exempt, int newPlayerTier, double townWealth,
+                                       int newPlayerBonus,
                                        int configuredTownMayorAdjustment, int townMayorAdjustment,
                                        boolean townMayor, int configuredNationKingAdjustment,
                                        int nationKingAdjustment, boolean nationKing,
@@ -173,40 +173,50 @@ public final class MoodManager {
 
     public ExpectationBreakdown getExpectationBreakdown(Player player) {
         if (player == null) {
-            return new ExpectationBreakdown(true, -1, 0, 0, 0, false, 0, 0, false, 0);
+            return new ExpectationBreakdown(true, -1, 0D, 0, 0, 0, false, 0, 0, false, 0);
         }
         var config = plugin.getIdeologyConfig();
         if (config == null) {
-            return new ExpectationBreakdown(false, -1, 0, 0, 0, false, 0, 0, false, 0);
+            return new ExpectationBreakdown(false, -1, 0D, 0, 0, 0, false, 0, 0, false, 0);
         }
 
         boolean exempt = isMoodExempt(player);
         int configuredMayorAdjustment = config.getInt("mood.expectations.roles.townMayor", -8);
         int configuredKingAdjustment = config.getInt("mood.expectations.roles.nationKing", -12);
-        int stepHours = Math.max(1, Math.min(24,
-                config.getInt("mood.expectations.newPlayer.stepHours", 2)));
         List<Integer> moodBonuses = config.getIntegerList("mood.expectations.newPlayer.moodBonuses");
-        long playedTicks = exempt ? -1L : player.getStatistic(Statistic.PLAY_ONE_MINUTE);
-        int tier = getNewPlayerExpectationTier(playedTicks, stepHours, moodBonuses.size());
-        int beginnerBonus = exempt ? 0 : getNewPlayerExpectationBonus(playedTicks, stepHours, moodBonuses);
+        List<Double> wealthThresholds =
+                config.getDoubleList("mood.expectations.newPlayer.wealthThresholds");
+        double townWealth = 0D;
 
         boolean townMayor = false;
         boolean nationKing = false;
         Resident townyResident = TownyAPI.getInstance().getResident(player);
-        if (!exempt && townyResident != null && townyResident.hasTown() && townyResident.getTownOrNull() != null) {
+        if (townyResident != null && townyResident.hasTown() && townyResident.getTownOrNull() != null) {
             var town = townyResident.getTownOrNull();
-            townMayor = town.getMayor() != null && town.getMayor().getUUID().equals(player.getUniqueId());
-            var nation = town.getNationOrNull();
-            nationKing = nation != null && nation.getKing() != null
-                    && nation.getKing().getUUID().equals(player.getUniqueId());
+            if (plugin.getTownManager() != null) {
+                var townRecord = plugin.getTownManager().getTown(town.getName());
+                if (townRecord != null && Double.isFinite(townRecord.getWealth())) {
+                    townWealth = Math.max(0D, townRecord.getWealth());
+                }
+            }
+            if (!exempt) {
+                townMayor = town.getMayor() != null && town.getMayor().getUUID().equals(player.getUniqueId());
+                var nation = town.getNationOrNull();
+                nationKing = nation != null && nation.getKing() != null
+                        && nation.getKing().getUUID().equals(player.getUniqueId());
+            }
         }
+        int tier = exempt ? -1 : getTownWealthExpectationTier(
+                townWealth, wealthThresholds, moodBonuses.size());
+        int beginnerBonus = exempt ? 0 : getTownWealthExpectationBonus(
+                townWealth, wealthThresholds, moodBonuses);
         int mayorAdjustment = !exempt && townMayor && !nationKing ? configuredMayorAdjustment : 0;
         int kingAdjustment = !exempt && nationKing ? configuredKingAdjustment : 0;
         int roleAdjustment = exempt ? 0 : selectRoleExpectationAdjustment(
                 townMayor, configuredMayorAdjustment, nationKing, configuredKingAdjustment);
         int total = exempt ? 0 : clampMoodModifier(
                 (long) beginnerBonus + roleAdjustment);
-        return new ExpectationBreakdown(exempt, tier, beginnerBonus,
+        return new ExpectationBreakdown(exempt, tier, townWealth, beginnerBonus,
                 configuredMayorAdjustment, mayorAdjustment, townMayor,
                 configuredKingAdjustment, kingAdjustment, nationKing, total);
     }
@@ -217,17 +227,34 @@ public final class MoodManager {
         return townMayor ? townMayorAdjustment : 0;
     }
 
-    private static int getNewPlayerExpectationTier(long playedTicks, int stepHours, int tierCount) {
-        if (playedTicks < 0L || tierCount <= 0) return -1;
-        long stepTicks = Math.max(1, stepHours) * 72_000L;
-        return (int) Math.min(tierCount - 1, playedTicks / stepTicks);
+    /** 根据城镇财富所达到的最高有效阈值选择心情期望档位。 */
+    static int getTownWealthExpectationTier(double townWealth,
+            List<Double> wealthThresholds, int tierCount) {
+        if (tierCount <= 0) return -1;
+        if (wealthThresholds == null || wealthThresholds.isEmpty()) return 0;
+        double wealth = Double.isFinite(townWealth) ? Math.max(0D, townWealth) : 0D;
+        int tier = 0;
+        double previousThreshold = Double.NEGATIVE_INFINITY;
+        for (int index = 0; index < Math.min(tierCount, wealthThresholds.size()); index++) {
+            Double thresholdValue = wealthThresholds.get(index);
+            if (thresholdValue == null || !Double.isFinite(thresholdValue)
+                    || thresholdValue < previousThreshold) {
+                break;
+            }
+            double threshold = Math.max(0D, thresholdValue);
+            if (wealth < threshold) break;
+            tier = index;
+            previousThreshold = threshold;
+        }
+        return tier;
     }
 
-    public static int getNewPlayerExpectationBonus(long playedTicks, int stepHours, List<Integer> moodBonuses) {
-        if (playedTicks < 0 || moodBonuses == null || moodBonuses.isEmpty()) return 0;
-        long stepTicks = Math.max(1, stepHours) * 72_000L;
-        long tier = playedTicks / stepTicks;
-        return tier >= moodBonuses.size() ? 0 : moodBonuses.get((int) tier);
+    /** 返回城镇财富对应档位的心情期望修正。 */
+    public static int getTownWealthExpectationBonus(double townWealth,
+            List<Double> wealthThresholds, List<Integer> moodBonuses) {
+        if (moodBonuses == null || moodBonuses.isEmpty()) return 0;
+        int tier = getTownWealthExpectationTier(townWealth, wealthThresholds, moodBonuses.size());
+        return tier < 0 ? 0 : moodBonuses.get(tier);
     }
 
     /** 应用按态度权重计算的心情变化；即时行为可使用各自的配置值。 */

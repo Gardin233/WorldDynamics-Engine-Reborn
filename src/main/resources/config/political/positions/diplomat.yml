@@ -1,0 +1,5 @@
+id: diplomat
+displayName: 外交官
+defaultMaximum: 1
+permissions:
+  - wde.nation.diplomacy.letter

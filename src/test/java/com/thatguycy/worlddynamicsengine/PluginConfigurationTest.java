@@ -35,6 +35,19 @@ class PluginConfigurationTest {
 
         assertTrue(exported.contains("config/political/nation.yml"));
         assertTrue(exported.contains("config/political/town.yml"));
+        assertTrue(exported.contains("config/political/positions/diplomat.yml"));
+        assertTrue(exported.contains("config/political/positions/parliamentarian.yml"));
+        assertTrue(exported.contains("config/political/positions/marshal.yml"));
+        assertTrue(exported.contains("config/political/positions/regent.yml"));
+        assertTrue(exported.contains("config/political/positions/treasurer.yml"));
+        assertTrue(exported.contains("config/political/positions/state_minister.yml"));
+        assertTrue(exported.contains("config/political/positions/chronicler.yml"));
+        assertTrue(exported.contains("config/political/governments/dictatorship.yml"));
+        assertTrue(exported.contains("config/political/governments/democracy.yml"));
+        assertTrue(exported.contains("config/political/governments/noble_council.yml"));
+        assertTrue(exported.contains("config/political/governments/monarchic_parliament.yml"));
+        assertTrue(exported.contains("config/culture/doctrines/gardin233/wder/war.yml"));
+        assertFalse(exported.contains("config/culture/doctrines/namespace/wde/war.yml"));
         assertTrue(exported.contains("lang/en/messages.yml"));
         assertTrue(exported.contains("config/background/stages.yml"));
         assertTrue(exported.contains("lang/zh_cn/message.yml"));
@@ -81,6 +94,127 @@ class PluginConfigurationTest {
         assertFalse(Files.exists(folder.resolve("event.yml")));
         assertEquals("town:\n  title: legacy-event\n",
                 Files.readString(folder.resolve("lang/zh_cn/history.yml")));
+    }
+
+    @Test
+    void movesLegacyWarDoctrineFileAndMigratesItsIdAndCustomValues() throws Exception {
+        writeConfig("config/culture/doctrines/namespace/wde/war.yml", """
+                id: "namespace:wde/war"
+                title: "自定义战争"
+                color: "&6"
+                attitudes:
+                  - neutral:
+                      title: "中立"
+                """);
+        var files = new ConfigurationFiles(
+                folder::toFile, (path, replace) -> { }, () -> Logger.getLogger("PluginConfigurationTest"));
+        files.ensureResources();
+        var target = folder.resolve("config/culture/doctrines/gardin233/wder/war.yml");
+
+        assertFalse(Files.exists(folder.resolve("config/culture/doctrines/namespace/wde/war.yml")));
+        assertEquals("gardin233:wder/war",
+                YamlConfiguration.loadConfiguration(target.toFile()).getString("id"));
+        assertEquals("自定义战争",
+                YamlConfiguration.loadConfiguration(target.toFile()).getString("title"));
+
+        var culture = files.loadCultureConfig(folder.resolve("config/culture/settings.yml").toFile());
+        files.saveCultureConfig(culture, folder.resolve("config/culture/settings.yml").toFile());
+
+        assertTrue(Files.exists(target));
+        assertFalse(Files.exists(folder.resolve("config/culture/doctrines/namespace/wde/war.yml")));
+        assertEquals("自定义战争",
+                YamlConfiguration.loadConfiguration(target.toFile()).getString("title"));
+    }
+
+    @Test
+    void loadsRitualDefinitionsFromIndependentFiles() throws Exception {
+        writeConfig("config/culture/settings.yml", "rituals:\n  creationCost: '2500.00'\n");
+        writeConfig("config/culture/rituals/community_feast.yml", """
+                id: community_feast
+                displayName: Community Feast
+                aliases:
+                  - feast
+                requiredParticipants: 1
+                durationSeconds: 600
+                rangeBlocks: 32
+                weights:
+                  follower: 0.03
+                """);
+        var files = new ConfigurationFiles(
+                folder::toFile, (path, replace) -> { }, () -> Logger.getLogger("PluginConfigurationTest"));
+
+        var culture = files.loadCultureConfig(folder.resolve("config/culture/settings.yml").toFile());
+
+        assertEquals("Community Feast",
+                culture.getString("ritualTypes.community_feast.displayName"));
+        assertEquals(List.of("feast"),
+                culture.getStringList("ritualTypes.community_feast.aliases"));
+        assertEquals(1, culture.getInt("ritualTypes.community_feast.requiredParticipants"));
+        assertEquals(600L, culture.getLong("ritualTypes.community_feast.durationSeconds"));
+        assertFalse(culture.contains("ritualTypes.community_feast.id"));
+    }
+
+    @Test
+    void migratesLegacyRitualRuntimeSettingsIntoNewTemplateFiles() throws Exception {
+        writeConfig("config/culture/settings.yml", """
+                rituals:
+                  creationCost: "2500.00"
+                  durationSeconds: 1200
+                  rangeBlocks: 64
+                  weights:
+                    follower: 0.03
+                    cardinal: 0.06
+                    ideologyLeader: 0.25
+                    synodalChurchHead: 0.24
+                """);
+        var files = new ConfigurationFiles(folder::toFile, (resource, replace) -> {
+            if (!resource.startsWith("config/culture/rituals/")) return;
+            String defaults = """
+                    id: %s
+                    displayName: Ritual
+                    requiredParticipants: 0
+                    durationSeconds: 900
+                    rangeBlocks: 48
+                    weights:
+                      follower: 0.02
+                      cardinal: 0.05
+                      ideologyLeader: 0.20
+                      synodalChurchHead: 0.20
+                    """.formatted(resource.endsWith("honor_duel.yml")
+                    ? "honor_duel" : "inspiring_speech");
+            try {
+                Path target = folder.resolve(resource);
+                Files.createDirectories(target.getParent());
+                Files.writeString(target, defaults);
+            } catch (IOException exception) {
+                throw new IllegalStateException(exception);
+            }
+        }, () -> Logger.getLogger("PluginConfigurationTest"));
+
+        files.ensureResources();
+
+        var migrated = YamlConfiguration.loadConfiguration(
+                folder.resolve("config/culture/rituals/inspiring_speech.yml").toFile());
+        assertEquals(1200L, migrated.getLong("durationSeconds"));
+        assertEquals(64D, migrated.getDouble("rangeBlocks"), 0D);
+        assertEquals(0.03D, migrated.getDouble("weights.follower"), 0D);
+        assertEquals(0.06D, migrated.getDouble("weights.cardinal"), 0D);
+        var legacy = YamlConfiguration.loadConfiguration(
+                folder.resolve("config/culture/settings.yml").toFile());
+        assertFalse(legacy.contains("rituals.durationSeconds"));
+        assertTrue(legacy.contains("rituals.creationCost"));
+    }
+
+    @Test
+    void keepsGovernmentWideRulesButDoesNotRecreatePerGovernmentSeatSettings() throws Exception {
+        var configs = configuration(folder);
+        configs.loadAndMigrate();
+
+        var nation = configs.getNationConfig();
+        assertEquals(3, nation.getInt("government.parliament.minimumMembers"));
+        assertEquals(0.2D, nation.getDouble("government.parliament.maximumPopulationRatio"), 0.0D);
+        assertFalse(nation.contains("government.positions"));
+        assertFalse(nation.contains("validGovernmentTypes"));
     }
 
     @Test
@@ -214,7 +348,8 @@ class PluginConfigurationTest {
         assertFalse(configs.readConfigSettings().religionEnabled());
         assertFalse(root.contains("validGovernmentTypes"));
         assertFalse(root.contains("religionEnabled"));
-        assertEquals(List.of("custom"), configs.getValidGovernmentTypes());
+        assertTrue(configs.getValidGovernmentTypes().isEmpty());
+        assertFalse(configs.getNationConfig().contains("validGovernmentTypes"));
         assertEquals("42.00", configs.getTownConfig().getString("rally.cost"));
         assertTrue(configs.getTownConfig().getBoolean("rally.enabled"));
         assertFalse(configs.getTownConfig().getBoolean("history.enabled", true));
@@ -471,6 +606,34 @@ class PluginConfigurationTest {
     }
 
     @Test
+    void replacesOnlineTimeExpectationSettingWithTownWealthThresholds() {
+        var culture = new YamlConfiguration();
+        culture.set("mood.expectations.newPlayer.stepHours", 3);
+
+        new CultureConfigRepair(culture, "default").apply();
+
+        assertFalse(culture.contains("mood.expectations.newPlayer.stepHours"));
+        assertEquals(List.of(0, 10_000, 25_000, 50_000, 100_000, 250_000),
+                culture.getIntegerList("mood.expectations.newPlayer.wealthThresholds"));
+    }
+
+    @Test
+    void migratesLegacyWarDoctrineDefinitionToCurrentId() {
+        var culture = new YamlConfiguration();
+        culture.set("doctrines.registry.namespace:wde/war.title", "Custom war doctrine");
+        culture.set("doctrines.registry.namespace:wde/war.lore", "Custom war lore");
+
+        new CultureConfigRepair(culture, "default").apply();
+
+        assertEquals("Custom war doctrine",
+                culture.getString("doctrines.registry.gardin233:wder/war.title"));
+        assertEquals("Custom war lore",
+                culture.getString("doctrines.registry.gardin233:wder/war.lore"));
+        assertFalse(culture.contains("doctrines.registry.namespace:wde/war"));
+        assertTrue(culture.contains("doctrines.registry.gardin233:wder/war"));
+    }
+
+    @Test
     void hotReadsOnlyMoodExpectationsAndLeavesLastValuesOnInvalidYaml() throws Exception {
         var configs = configuration(folder);
         configs.loadAndMigrate();
@@ -481,6 +644,10 @@ class PluginConfigurationTest {
         assertFalse(configs.reloadMoodExpectationSettingsFromDisk());
         assertEquals(-25, configs.getIdeologyConfig().getInt("mood.expectations.roles.townMayor"));
         assertTrue(configs.getIdeologyConfig().getBoolean("religionEnabled"));
+        assertEquals(List.of(0, 10_000, 25_000, 50_000, 100_000, 250_000),
+                configs.getIdeologyConfig().getIntegerList(
+                        "mood.expectations.newPlayer.wealthThresholds"));
+        assertFalse(configs.getIdeologyConfig().contains("mood.expectations.newPlayer.stepHours"));
         Files.writeString(ideology, "mood: [");
 
         assertFalse(configs.reloadMoodExpectationSettingsFromDisk());

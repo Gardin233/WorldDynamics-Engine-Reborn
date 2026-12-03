@@ -4,16 +4,27 @@ import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import com.thatguycy.worlddynamicsengine.api.government.GovernmentPosition;
 import com.thatguycy.worlddynamicsengine.api.government.GovernmentPositionRegistry;
 import com.thatguycy.worlddynamicsengine.model.WDEnation;
+import java.io.File;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import org.bukkit.plugin.Plugin;
+import java.util.UUID;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.server.PluginDisableEvent;
+import org.bukkit.permissions.PermissionAttachment;
+import org.bukkit.plugin.Plugin;
 
 /**
  * 管理内置及扩展提供的国家政府职位，并将成员名册保存到国家数据。
@@ -26,30 +37,230 @@ public final class GovernmentPositionRegistryImpl implements GovernmentPositionR
     public static final String TREASURER = "treasurer";
     public static final String STATE_MINISTER = "state_minister";
     public static final String CHRONICLER = "chronicler";
+    private static final List<BuiltInPosition> BUILT_IN_POSITIONS = List.of(
+            new BuiltInPosition(DIPLOMAT, "外交官", 1),
+            new BuiltInPosition(PARLIAMENTARIAN, "议员", 3),
+            new BuiltInPosition(MARSHAL, "元帅", 1),
+            new BuiltInPosition(REGENT, "摄政", 1),
+            new BuiltInPosition(TREASURER, "财务总管", 1),
+            new BuiltInPosition(STATE_MINISTER, "国教大臣", 1),
+            new BuiltInPosition(CHRONICLER, "史官", 1));
 
     private final WorldDynamicsEngine plugin;
     private final NationManager nations;
     private final Map<String, GovernmentPosition> positions = new LinkedHashMap<>();
     private final Map<String, Plugin> owners = new LinkedHashMap<>();
+    private final Map<UUID, PermissionAttachment> permissionAttachments = new LinkedHashMap<>();
 
     public GovernmentPositionRegistryImpl(WorldDynamicsEngine plugin, NationManager nations) {
         this.plugin = plugin;
         this.nations = nations;
-        registerBuiltIn(new GovernmentPosition(DIPLOMAT, "外交官", 1, Set.of(CAPABILITY_DIPLOMATIC_LETTER)));
-        registerBuiltIn(new GovernmentPosition(PARLIAMENTARIAN, "议员", 3, Set.of(CAPABILITY_PARLIAMENT_VOTE)));
-        registerBuiltIn(new GovernmentPosition(MARSHAL, "元帅", 1, Set.of(CAPABILITY_MARSHAL_TELEPORT)));
-        registerBuiltIn(new GovernmentPosition(REGENT, "摄政", 1,
-                Set.of(CAPABILITY_ALL_EXCEPT_LEADER_CHANGE)));
-        registerBuiltIn(new GovernmentPosition(TREASURER, "财务总管", 1, Set.of(CAPABILITY_TREASURY_WITHDRAW)));
-        registerBuiltIn(new GovernmentPosition(STATE_MINISTER, "国教大臣", 1, Set.of(CAPABILITY_STATE_RELIGION)));
-        registerBuiltIn(new GovernmentPosition(CHRONICLER, "史官", 1, Set.of(CAPABILITY_CUSTOM_HISTORY)));
+        reloadBuiltInDefinitions();
+        registerLifecycleEvents();
+        refreshAllOnlinePermissions();
+    }
+
+    /**
+     * 从每个内置职位的独立 YAML 文件重新读取职位元数据与权限。
+     */
+    public void reloadBuiltInDefinitions() {
+        for (BuiltInPosition builtIn : BUILT_IN_POSITIONS) {
+            Plugin owner = owners.get(builtIn.id());
+            if (owner != null && owner != plugin) {
+                continue;
+            }
+            GovernmentPosition position = loadBuiltInDefinition(builtIn);
+            positions.put(position.id(), position);
+            owners.put(position.id(), plugin);
+        }
+        refreshAllOnlinePermissions();
+    }
+
+    /**
+     * 在插件启用和运行时重载后重新注册职位生命周期事件。
+     */
+    public void registerLifecycleEvents() {
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
     }
 
-    private void registerBuiltIn(GovernmentPosition position) {
-        positions.put(position.id(), position);
-        owners.put(position.id(), plugin);
+    /**
+     * 为所有在线玩家重新计算政府职位权限节点。
+     */
+    public void refreshAllOnlinePermissions() {
+        if (!plugin.getServer().isPrimaryThread()) {
+            plugin.getServer().getScheduler().runTask(plugin, this::refreshAllOnlinePermissions);
+            return;
+        }
+        for (Player player : plugin.getServer().getOnlinePlayers()) {
+            refreshPlayerPermissions(player);
+        }
     }
+
+    /**
+     * 根据玩家担任的职位向 Bukkit 分配权限节点。
+     *
+     * @param player 在线玩家
+     */
+    public void refreshPlayerPermissions(Player player) {
+        if (player == null) {
+            return;
+        }
+        if (!plugin.getServer().isPrimaryThread()) {
+            plugin.getServer().getScheduler().runTask(plugin, () -> refreshPlayerPermissions(player));
+            return;
+        }
+        if (!player.isOnline()) {
+            return;
+        }
+        Set<String> permissionNodes = new LinkedHashSet<>();
+        var residentManager = plugin.getResidentManager();
+        var residentData = residentManager == null ? null : residentManager.getResident(player.getUniqueId());
+        try {
+            var townyResident = com.palmergames.bukkit.towny.TownyUniverse.getInstance()
+                    .getResident(player.getUniqueId());
+            if (townyResident != null && townyResident.hasTown() && townyResident.getTown().hasNation()) {
+                String nationName = townyResident.getTown().getNation().getName();
+                WDEnation nation = nations.getNation(nationName);
+                if (nation != null && nations.isNationLeader(nationName, player.getName())) {
+                    permissionNodes.add(GovernmentPositionRegistry.PERMISSION_NATION_EXECUTIVE);
+                    permissionNodes.add(GovernmentPositionRegistry.PERMISSION_LEADER_CHANGE);
+                    permissionNodes.add(GovernmentPositionRegistry.PERMISSION_GOVERNMENT_CHANGE);
+                    positions.values().forEach(position -> permissionNodes.addAll(position.permissionNodes()));
+                } else if (nation != null) {
+                    if (residentData != null && residentData.hasFlag("diplomat")) {
+                        permissionNodes.add(GovernmentPositionRegistry.PERMISSION_DIPLOMATIC_LETTER);
+                    }
+                    for (GovernmentPosition position : positions.values()) {
+                        if (hasPosition(nationName, player.getName(), position.id())) {
+                            Set<String> roleNodes = position.permissionNodes();
+                            permissionNodes.addAll(roleNodes);
+                            if (roleNodes.contains(GovernmentPositionRegistry.PERMISSION_NATION_EXECUTIVE)) {
+                                positions.values().stream()
+                                        .flatMap(registered -> registered.permissionNodes().stream())
+                                        .filter(node -> !isProtectedExecutiveNode(node))
+                                        .forEach(permissionNodes::add);
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        clearPlayerPermissions(player);
+        if (permissionNodes.isEmpty()) {
+            return;
+        }
+        PermissionAttachment attachment = player.addAttachment(plugin);
+        permissionNodes.forEach(node -> attachment.setPermission(node, true));
+        permissionAttachments.put(player.getUniqueId(), attachment);
+    }
+
+    /**
+     * 移除玩家本插件分配的职位权限节点。
+     *
+     * @param player 离线或在线玩家对象
+     */
+    public void clearPlayerPermissions(Player player) {
+        if (player == null) {
+            return;
+        }
+        PermissionAttachment attachment = permissionAttachments.remove(player.getUniqueId());
+        if (attachment != null) {
+            attachment.remove();
+        }
+    }
+
+    /**
+     * 清理所有在线玩家的职位权限附件。
+     */
+    public void clearAllPermissionAttachments() {
+        for (Player player : plugin.getServer().getOnlinePlayers()) {
+            clearPlayerPermissions(player);
+        }
+        permissionAttachments.clear();
+    }
+
+    @EventHandler
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        plugin.getServer().getScheduler().runTask(plugin,
+                () -> refreshPlayerPermissions(event.getPlayer()));
+    }
+
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        clearPlayerPermissions(event.getPlayer());
+    }
+
+    private GovernmentPosition loadBuiltInDefinition(BuiltInPosition builtIn) {
+        String resourcePath = "config/political/positions/" + builtIn.id() + ".yml";
+        File file = new File(plugin.getDataFolder(), resourcePath);
+        if (!file.exists()) {
+            try {
+                plugin.saveResource(resourcePath, false);
+            } catch (IllegalArgumentException exception) {
+                plugin.getLogger().warning("Missing bundled government position resource: " + resourcePath);
+            }
+        }
+
+        YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+        try (InputStream input = plugin.getResource(resourcePath)) {
+            if (input != null) {
+                YamlConfiguration defaults = YamlConfiguration.loadConfiguration(
+                        new InputStreamReader(input, StandardCharsets.UTF_8));
+                boolean changed = false;
+                for (String key : List.of("id", "displayName", "defaultMaximum", "permissions")) {
+                    if (!config.contains(key) && defaults.contains(key)) {
+                        config.set(key, defaults.get(key));
+                        changed = true;
+                    }
+                }
+                if (changed) {
+                    config.save(file);
+                }
+            }
+        } catch (Exception exception) {
+            plugin.getLogger().warning("Could not merge defaults for " + resourcePath + ": "
+                    + exception.getMessage());
+        }
+
+        String configuredId = config.getString("id", builtIn.id());
+        if (!builtIn.id().equalsIgnoreCase(configuredId)) {
+            plugin.getLogger().warning("Ignoring mismatched ID in " + resourcePath + "; expected "
+                    + builtIn.id() + ".");
+        }
+        String displayName = config.getString("displayName", builtIn.displayName());
+        if (displayName == null || displayName.isBlank()) {
+            plugin.getLogger().warning("Empty displayName in " + resourcePath + "; using the built-in name.");
+            displayName = builtIn.displayName();
+        }
+        int defaultMaximum = Math.max(1, config.getInt("defaultMaximum", builtIn.defaultMaximum()));
+        List<String> configuredPermissions = config.getStringList("permissions");
+        Set<String> permissionNodes = configuredPermissions.stream()
+                .map(GovernmentPositionRegistry::permissionNodeFor)
+                .filter(node -> !node.isBlank())
+                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+        if (!new ArrayList<>(permissionNodes).equals(configuredPermissions)) {
+            config.set("permissions", new ArrayList<>(permissionNodes));
+            try {
+                config.save(file);
+            } catch (Exception exception) {
+                plugin.getLogger().warning("Could not migrate permission nodes in " + resourcePath + ": "
+                        + exception.getMessage());
+            }
+        }
+        Set<String> capabilities = permissionNodes.stream()
+                .map(GovernmentPositionRegistry::capabilityForPermissionNode)
+                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+        try {
+            return new GovernmentPosition(builtIn.id(), displayName, defaultMaximum, capabilities);
+        } catch (IllegalArgumentException exception) {
+            plugin.getLogger().warning("Invalid government position definition in " + resourcePath + ": "
+                    + exception.getMessage());
+            return new GovernmentPosition(builtIn.id(), builtIn.displayName(), builtIn.defaultMaximum(), Set.of());
+        }
+    }
+
+    private record BuiltInPosition(String id, String displayName, int defaultMaximum) {}
 
     @Override
     public boolean register(Plugin owner, GovernmentPosition position) {
@@ -58,6 +269,7 @@ public final class GovernmentPositionRegistryImpl implements GovernmentPositionR
         }
         positions.put(position.id(), position);
         owners.put(position.id(), owner);
+        refreshAllOnlinePermissions();
         return true;
     }
 
@@ -108,9 +320,12 @@ public final class GovernmentPositionRegistryImpl implements GovernmentPositionR
                     plugin.getNationConfig().getDouble("government.parliament.maximumPopulationRatio", 0.2D)));
             return calculateParliamentSeatLimit(nations.getNationPopulation(nationName), minimum, ratio);
         }
-        String path = "government.positions." + nation.getGovernmentType().toLowerCase(Locale.ROOT)
-                + "." + position.id();
-        return Math.max(0, plugin.getNationConfig().getInt(path, position.defaultMaximum()));
+        var governmentRegistry = plugin.getNationGovernmentRegistry();
+        int configuredMaximum = governmentRegistry == null ? -1
+                : governmentRegistry.getConfiguredPositionMaximumMembers(
+                        nation.getGovernmentType(), position.id());
+        return configuredMaximum >= 0
+                ? configuredMaximum : Math.max(0, position.defaultMaximum());
     }
 
     @Override
@@ -131,22 +346,51 @@ public final class GovernmentPositionRegistryImpl implements GovernmentPositionR
         if (nations.isNationLeader(nationName, playerName)) {
             return true;
         }
-        if (!CAPABILITY_LEADER_CHANGE.equalsIgnoreCase(capability)
-                && hasPositionCapability(nationName, playerName, CAPABILITY_ALL_EXCEPT_LEADER_CHANGE)) {
-            return true;
+        String permissionNode = GovernmentPositionRegistry.permissionNodeFor(capability);
+        Player player = plugin.getServer().getPlayerExact(playerName);
+        if (player != null) {
+            WDEnation nation = nations.getNation(nationName);
+            return nation != null && nations.isNationResidentCandidate(nation, playerName)
+                    && player.hasPermission(permissionNode);
         }
-        return hasPositionCapability(nationName, playerName, capability);
+        return hasPositionPermission(nationName, playerName, permissionNode);
     }
 
-    private boolean hasPositionCapability(String nationName, String playerName, String capability) {
+    private boolean hasPositionPermission(String nationName, String playerName, String permissionNode) {
         return positions.values().stream()
-                .filter(position -> position.hasCapability(capability))
+                .filter(position -> position.permissionNodes().contains(permissionNode)
+                        || position.permissionNodes().contains(GovernmentPositionRegistry.PERMISSION_NATION_EXECUTIVE)
+                                && !isProtectedExecutiveNode(permissionNode))
                 .anyMatch(position -> hasPosition(nationName, playerName, position.id()));
+    }
+
+    private boolean isProtectedExecutiveNode(String permissionNode) {
+        return GovernmentPositionRegistry.PERMISSION_LEADER_CHANGE.equals(permissionNode)
+                || GovernmentPositionRegistry.PERMISSION_GOVERNMENT_CHANGE.equals(permissionNode);
     }
 
     @Override
     public boolean appoint(String nationName, String positionId, String playerName) {
         WDEnation nation = nations.getNation(nationName);
+        if (nations.requiresGovernmentPositionElection(nation)) {
+            return false;
+        }
+        return appointPositionMember(nation, positionId, playerName);
+    }
+
+    /**
+     * 完成职位选举后任命当选者；仅供投票结算流程调用。
+     *
+     * @param nationName 国家名称
+     * @param positionId 职位 ID
+     * @param playerName 当选者名称
+     * @return 任命成功时返回 true
+     */
+    boolean appointAfterElection(String nationName, String positionId, String playerName) {
+        return appointPositionMember(nations.getNation(nationName), positionId, playerName);
+    }
+
+    private boolean appointPositionMember(WDEnation nation, String positionId, String playerName) {
         GovernmentPosition position = getPosition(positionId);
         if (nation == null || position == null || playerName == null || playerName.isBlank()
                 || !nations.isNationResidentCandidate(nation, playerName)) {
@@ -156,7 +400,7 @@ public final class GovernmentPositionRegistryImpl implements GovernmentPositionR
         if (members.stream().anyMatch(name -> name.equalsIgnoreCase(playerName))) {
             return false;
         }
-        if (activeMemberCount(nation, members) >= getMaximumMembers(nationName, position.id())) {
+        if (activeMemberCount(nation, members) >= getMaximumMembers(nation.getNationName(), position.id())) {
             return false;
         }
         members.add(playerName);
@@ -223,12 +467,14 @@ public final class GovernmentPositionRegistryImpl implements GovernmentPositionR
             for (String positionId : new ArrayList<>(nation.getGovernmentPositionMembers().keySet())) {
                 if (getPosition(positionId) == null) {
                     nation.getGovernmentPositionMembers().remove(positionId);
+                    nations.cancelGovernmentPositionElection(nation, positionId);
                     changed = true;
                 }
             }
         }
         if (changed) {
             nations.saveNations();
+            refreshAllOnlinePermissions();
         }
     }
 
@@ -246,6 +492,7 @@ public final class GovernmentPositionRegistryImpl implements GovernmentPositionR
         });
         if (removed) {
             reconcileMissingDefinitions();
+            refreshAllOnlinePermissions();
         }
     }
 

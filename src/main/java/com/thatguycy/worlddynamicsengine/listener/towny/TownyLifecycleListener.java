@@ -128,6 +128,10 @@ public final class TownyLifecycleListener implements Listener {
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             towns.syncConscriptData(town);
             towns.saveTowns();
+            if (plugin.getGovernmentPositionRegistry()
+                    instanceof com.thatguycy.worlddynamicsengine.manager.governance.GovernmentPositionRegistryImpl positions) {
+                positions.refreshAllOnlinePermissions();
+            }
         });
     }
 }

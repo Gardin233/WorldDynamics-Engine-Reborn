@@ -11,15 +11,17 @@ import org.junit.jupiter.api.Test;
  */
 class MoodExpectationTest {
     @Test
-    void newPlayerExpectationStepsDownEveryTwoHours() {
+    void newPlayerExpectationStepsDownAtTownWealthThresholds() {
         List<Integer> bonuses = List.of(30, 24, 18, 12, 6, 0);
-        long twoHoursInTicks = 2L * 60L * 60L * 20L;
+        List<Double> thresholds = List.of(0D, 10_000D, 25_000D, 50_000D, 100_000D, 250_000D);
 
-        assertEquals(30, MoodManager.getNewPlayerExpectationBonus(0, 2, bonuses));
-        assertEquals(30, MoodManager.getNewPlayerExpectationBonus(twoHoursInTicks - 1, 2, bonuses));
-        assertEquals(24, MoodManager.getNewPlayerExpectationBonus(twoHoursInTicks, 2, bonuses));
-        assertEquals(18, MoodManager.getNewPlayerExpectationBonus(twoHoursInTicks * 2, 2, bonuses));
-        assertEquals(0, MoodManager.getNewPlayerExpectationBonus(twoHoursInTicks * 5, 2, bonuses));
-        assertEquals(0, MoodManager.getNewPlayerExpectationBonus(twoHoursInTicks * 8, 2, bonuses));
+        assertEquals(30, MoodManager.getTownWealthExpectationBonus(0D, thresholds, bonuses));
+        assertEquals(30, MoodManager.getTownWealthExpectationBonus(9_999D, thresholds, bonuses));
+        assertEquals(24, MoodManager.getTownWealthExpectationBonus(10_000D, thresholds, bonuses));
+        assertEquals(18, MoodManager.getTownWealthExpectationBonus(25_000D, thresholds, bonuses));
+        assertEquals(12, MoodManager.getTownWealthExpectationBonus(50_000D, thresholds, bonuses));
+        assertEquals(6, MoodManager.getTownWealthExpectationBonus(100_000D, thresholds, bonuses));
+        assertEquals(0, MoodManager.getTownWealthExpectationBonus(250_000D, thresholds, bonuses));
+        assertEquals(30, MoodManager.getTownWealthExpectationBonus(Double.NaN, thresholds, bonuses));
     }
 }

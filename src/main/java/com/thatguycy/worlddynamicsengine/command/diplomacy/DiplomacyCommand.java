@@ -365,11 +365,11 @@ public class DiplomacyCommand implements CommandExecutor {
 
     private boolean hasDiplomaticLetterAuthority(Player player, Nation nation) {
         var registry = WorldDynamicsEngine.getInstance().getGovernmentPositionRegistry();
-        var resident = residentManager.getResident(player.getUniqueId());
         return hasDiplomaticAuthority(player)
-                || resident != null && resident.hasFlag("diplomat")
-                || registry != null && registry.hasCapability(nation.getName(), player.getName(),
-                        com.thatguycy.worlddynamicsengine.api.government.GovernmentPositionRegistry.CAPABILITY_DIPLOMATIC_LETTER);
+                || registry != null && registry.hasCapability(
+                        nation.getName(), player.getName(),
+                        com.thatguycy.worlddynamicsengine.api.government.GovernmentPositionRegistry
+                                .CAPABILITY_DIPLOMATIC_LETTER);
     }
 
     private boolean handleViewTradingRelations(CommandSender sender, String nationName, JavaPlugin plugin) {

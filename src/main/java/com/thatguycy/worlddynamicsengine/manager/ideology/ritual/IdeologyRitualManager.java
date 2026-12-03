@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
@@ -30,48 +31,13 @@ public final class IdeologyRitualManager {
     private static final String RELIGIONS_CATEGORY = "religions";
     private static final int MONEY_SCALE = 2;
 
-    /**
-     * 保存仪式名称、描述、材料要求及参加资格等模板信息。
-     */
-    public enum RitualTemplate {
-        INSPIRING_SPEECH("inspiring_speech", "激励演讲", 0),
-        HONOR_DUEL("honor_duel", "荣耀对决", 2);
-
-        private final String id;
-        private final String displayName;
-        private final int requiredDuelists;
-
-        RitualTemplate(String id, String displayName, int requiredDuelists) {
-            this.id = id;
-            this.displayName = displayName;
-            this.requiredDuelists = requiredDuelists;
-        }
-
-        public String id() {
-            return id;
-        }
-
-        public String displayName() {
-            return displayName;
-        }
-
-        public int requiredDuelists() {
-            return requiredDuelists;
-        }
-
-        public static RitualTemplate resolve(String raw) {
-            if (raw == null) return null;
-            String normalized = raw.trim().toLowerCase(Locale.ROOT);
-            for (RitualTemplate template : values()) {
-                if (template.id.equals(normalized)
-                        || template.name().equalsIgnoreCase(normalized)
-                        || template.displayName.equalsIgnoreCase(raw)) {
-                    return template;
-                }
-            }
-            if ("speech".equals(normalized) || "演讲".equals(raw)) return INSPIRING_SPEECH;
-            if ("duel".equals(normalized) || "对决".equals(raw)) return HONOR_DUEL;
-            return null;
+    /** 保存从单个仪式 YAML 加载的执行参数和识别别名。 */
+    public record RitualTemplate(String id, String displayName, List<String> aliases,
+            int requiredParticipants, long durationSeconds, double rangeBlocks,
+            double followerWeight, double cardinalWeight,
+            double ideologyLeaderWeight, double synodalChurchHeadWeight) {
+        public RitualTemplate {
+            aliases = aliases == null ? List.of() : List.copyOf(aliases);
         }
     }
 
@@ -105,13 +71,111 @@ public final class IdeologyRitualManager {
     private final WorldDynamicsEngine plugin;
     private final DataStorageManager storage;
     private final Map<UUID, IdeologyRitualDefinition> definitions = new LinkedHashMap<>();
+    private final Map<String, RitualTemplate> templates = new LinkedHashMap<>();
     private final Map<UUID, ActiveRitual> activeBySession = new LinkedHashMap<>();
     private final Map<UUID, UUID> activeSessionByCoreParticipant = new LinkedHashMap<>();
 
     public IdeologyRitualManager(WorldDynamicsEngine plugin) {
         this.plugin = plugin;
         this.storage = plugin.getDataStorageManager();
+        loadTemplates();
         loadAll();
+    }
+
+    /** 从文化仪式目录聚合配置中构建可用模板注册表。 */
+    private void loadTemplates() {
+        templates.clear();
+        ConfigurationSection configured = plugin.getIdeologyConfig()
+                .getConfigurationSection("ritualTypes");
+        if (configured == null) {
+            addTemplate(defaultTemplate("inspiring_speech", "激励演讲",
+                    List.of("speech", "演讲"), 0));
+            addTemplate(defaultTemplate("honor_duel", "荣耀对决",
+                    List.of("duel", "对决"), 2));
+            return;
+        }
+        for (String key : configured.getKeys(false)) {
+            ConfigurationSection section = configured.getConfigurationSection(key);
+            if (section == null) continue;
+            String id = section.getString("id", key).trim().toLowerCase(Locale.ROOT);
+            if (!id.matches("[a-z0-9_.-]+")) {
+                plugin.getLogger().warning("Ignoring ritual type with invalid id: " + id);
+                continue;
+            }
+            int requiredParticipants = section.getInt("requiredParticipants", 0);
+            if (requiredParticipants < 0 || requiredParticipants > 16) {
+                plugin.getLogger().warning("Ignoring ritual type with invalid requiredParticipants: " + id);
+                continue;
+            }
+            double defaultWeight = 0.02D;
+            ConfigurationSection weights = section.getConfigurationSection("weights");
+            RitualTemplate template = new RitualTemplate(
+                    id,
+                    section.getString("displayName", id),
+                    section.getStringList("aliases"),
+                    requiredParticipants,
+                    Math.max(1L, section.getLong("durationSeconds", 900L)),
+                    finiteAtLeast(section.getDouble("rangeBlocks", 48D), 1D, 48D),
+                    readWeight(weights, "follower", defaultWeight),
+                    readWeight(weights, "cardinal", 0.05D),
+                    readWeight(weights, "ideologyLeader", 0.20D),
+                    readWeight(weights, "synodalChurchHead", 0.20D));
+            addTemplate(template);
+        }
+    }
+
+    /** 在未加载到任何分模块配置时保留旧版内置模板行为。 */
+    private RitualTemplate defaultTemplate(String id, String displayName,
+            List<String> aliases, int requiredDuelists) {
+        return new RitualTemplate(id, displayName, aliases, requiredDuelists,
+                900L, 48D, 0.02D, 0.05D, 0.20D, 0.20D);
+    }
+
+    /** 按规范化 ID 注册一个仪式模板。 */
+    private void addTemplate(RitualTemplate template) {
+        templates.put(template.id().toLowerCase(Locale.ROOT), template);
+    }
+
+    /** 读取并限制单个身份权重到有效区间。 */
+    private double readWeight(ConfigurationSection section, String key, double fallback) {
+        if (section == null) return fallback;
+        return Math.min(1D, finiteAtLeast(section.getDouble(key, fallback), 0D, fallback));
+    }
+
+    /** 将无效数值替换为默认值，并应用最小值约束。 */
+    private double finiteAtLeast(double value, double minimum, double fallback) {
+        return Double.isFinite(value) ? Math.max(minimum, value) : fallback;
+    }
+
+    /** 按模板 ID、显示名称或别名查找仪式模板。 */
+    public synchronized RitualTemplate resolveTemplate(String token) {
+        if (token == null) return null;
+        String normalized = token.trim();
+        for (RitualTemplate template : templates.values()) {
+            if (template.id().equalsIgnoreCase(normalized)
+                    || template.displayName().equalsIgnoreCase(normalized)
+                    || template.aliases().stream().anyMatch(alias -> alias.equalsIgnoreCase(normalized))) {
+                return template;
+            }
+        }
+        return null;
+    }
+
+    /** 返回命令补全可用的模板 ID、别名和显示名称。 */
+    public synchronized List<String> getTemplateTokens() {
+        LinkedHashSet<String> tokens = new LinkedHashSet<>();
+        for (RitualTemplate template : templates.values()) {
+            tokens.add(template.id());
+            template.aliases().stream()
+                    .filter(alias -> !alias.isBlank()
+                            && alias.chars().noneMatch(Character::isWhitespace))
+                    .forEach(tokens::add);
+            if (!template.displayName().isBlank()
+                    && template.displayName().chars().noneMatch(Character::isWhitespace)) {
+                tokens.add(template.displayName());
+            }
+        }
+        return List.copyOf(tokens);
     }
 
     public synchronized void loadAll() {
@@ -120,6 +184,12 @@ public final class IdeologyRitualManager {
                 : storage.loadUuidKeyed(STORAGE_CATEGORY, IdeologyRitualDefinition.class).entrySet()) {
             definitions.put(entry.getKey(), entry.getValue());
         }
+    }
+
+    /** 热重载仪式模板及已注册仪式定义。 */
+    public synchronized void reload() {
+        loadTemplates();
+        loadAll();
     }
 
     public synchronized List<IdeologyRitualDefinition> getRituals(String ideologyName) {
@@ -135,7 +205,7 @@ public final class IdeologyRitualManager {
             Player actor, String ideologyName, String templateToken, String ritualName) {
         if (actor == null) throw new IllegalArgumentException("A player is required.");
         WDEreligion ideology = requireIdeology(ideologyName);
-        RitualTemplate template = RitualTemplate.resolve(templateToken);
+        RitualTemplate template = resolveTemplate(templateToken);
         if (template == null) throw new IllegalArgumentException("Unknown ritual template.");
         validateRitualName(ritualName);
         if (getRituals(ideology.getReligionName()).stream()
@@ -174,20 +244,20 @@ public final class IdeologyRitualManager {
         }
         IdeologyRitualDefinition definition = findRitual(ideology, ritualToken);
         if (definition == null) throw new IllegalArgumentException("Ritual not found.");
-        RitualTemplate template = RitualTemplate.resolve(definition.getTemplateId());
+        RitualTemplate template = resolveTemplate(definition.getTemplateId());
         if (template == null) throw new IllegalStateException("Ritual template is no longer available.");
         if (activeSessionByCoreParticipant.containsKey(host.getUniqueId())) {
             throw new IllegalArgumentException("The host is already part of an active ritual.");
         }
 
         List<Player> requiredDuelists = duelists == null ? List.of() : duelists;
-        if (requiredDuelists.size() != template.requiredDuelists()) {
+        if (requiredDuelists.size() != template.requiredParticipants()) {
             throw new IllegalArgumentException("Invalid ritual participant count.");
         }
         List<UUID> duelistUuids = new ArrayList<>();
         Set<UUID> uniqueDuelists = new LinkedHashSet<>();
         for (Player duelist : requiredDuelists) {
-            validateDuelist(ideology, host, duelist, uniqueDuelists);
+            validateDuelist(ideology, host, duelist, uniqueDuelists, template);
             duelistUuids.add(duelist.getUniqueId());
         }
 
@@ -195,14 +265,14 @@ public final class IdeologyRitualManager {
         UUID sessionUuid = UUID.randomUUID();
         ActiveRitual session = new ActiveRitual(sessionUuid, definition, template,
                 host.getUniqueId(), host.getName(), duelistUuids, now,
-                Math.addExact(now, Math.multiplyExact(durationSeconds(), 1000L)));
+                Math.addExact(now, Math.multiplyExact(template.durationSeconds(), 1000L)));
         activeBySession.put(sessionUuid, session);
         activeSessionByCoreParticipant.put(host.getUniqueId(), sessionUuid);
         for (UUID duelistUuid : duelistUuids) {
             activeSessionByCoreParticipant.put(duelistUuid, sessionUuid);
         }
         Bukkit.getScheduler().runTaskLater(plugin, () -> completeIfActive(sessionUuid),
-                Math.max(1L, durationSeconds() * 20L));
+                Math.max(1L, template.durationSeconds() * 20L));
         return sessionUuid;
     }
 
@@ -323,7 +393,7 @@ public final class IdeologyRitualManager {
         }
 
         List<Player> participants = collectParticipants(session, host);
-        double weight = calculateWeight(session.definition(), participants);
+        double weight = calculateWeight(session.template(), session.definition(), participants);
         RitualResult result = rollResult(weight);
         applyRitualRewards(session, result, participants);
         synchronized (this) {
@@ -339,7 +409,7 @@ public final class IdeologyRitualManager {
     private List<Player> collectParticipants(ActiveRitual session, Player host) {
         WDEreligion ideology = plugin.getReligionManager().getReligion(session.definition().getIdeologyName());
         if (ideology == null) return List.of(host);
-        double rangeSquared = Math.pow(rangeBlocks(), 2D);
+        double rangeSquared = Math.pow(session.template().rangeBlocks(), 2D);
         Location center = host.getLocation();
         List<Player> participants = new ArrayList<>();
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -356,25 +426,25 @@ public final class IdeologyRitualManager {
         return participants;
     }
 
-    private double calculateWeight(IdeologyRitualDefinition definition, Collection<Player> participants) {
+    /** 根据模板权重和参与者最高身份计算评级判定权重。 */
+    private double calculateWeight(RitualTemplate template, IdeologyRitualDefinition definition,
+            Collection<Player> participants) {
         WDEreligion ideology = plugin.getReligionManager().getReligion(definition.getIdeologyName());
         if (ideology == null || participants == null || participants.isEmpty()) return 0D;
-        double followerWeight = configWeight("rituals.weights.follower", 0.02D);
-        double cardinalWeight = configWeight("rituals.weights.cardinal", 0.05D);
-        double ideologyLeaderWeight = configWeight("rituals.weights.ideologyLeader", 0.20D);
-        double churchHeadWeight = configWeight("rituals.weights.synodalChurchHead", 0.20D);
         double weight = 0D;
         for (Player participant : participants) {
             UUID uuid = participant.getUniqueId();
-            double participantWeight = followerWeight;
-            if (ideology.isCardinal(uuid)) participantWeight = Math.max(participantWeight, cardinalWeight);
+            double participantWeight = template.followerWeight();
+            if (ideology.isCardinal(uuid)) {
+                participantWeight = Math.max(participantWeight, template.cardinalWeight());
+            }
             if (uuid.equals(ideology.getPontiffUuid())
                     && ideology.getGovernanceMode() != WDEreligion.GovernanceMode.SYNODAL) {
-                participantWeight = Math.max(participantWeight, ideologyLeaderWeight);
+                participantWeight = Math.max(participantWeight, template.ideologyLeaderWeight());
             }
             if (ideology.getGovernanceMode() == WDEreligion.GovernanceMode.SYNODAL
                     && plugin.getIdeologyChurchManager().isChurchHead(uuid)) {
-                participantWeight = Math.max(participantWeight, churchHeadWeight);
+                participantWeight = Math.max(participantWeight, template.synodalChurchHeadWeight());
             }
             weight += participantWeight;
         }
@@ -404,7 +474,8 @@ public final class IdeologyRitualManager {
         }
     }
 
-    private void validateDuelist(WDEreligion ideology, Player host, Player duelist, Set<UUID> uniqueDuelists) {
+    private void validateDuelist(WDEreligion ideology, Player host, Player duelist,
+            Set<UUID> uniqueDuelists, RitualTemplate template) {
         if (duelist == null || !duelist.isOnline() || duelist.getUniqueId().equals(host.getUniqueId())
                 || !uniqueDuelists.add(duelist.getUniqueId())
                 || activeSessionByCoreParticipant.containsKey(duelist.getUniqueId())) {
@@ -416,7 +487,8 @@ public final class IdeologyRitualManager {
             throw new IllegalArgumentException("Duelists must follow this ideology.");
         }
         if (!duelist.getWorld().equals(host.getWorld())
-                || duelist.getLocation().distanceSquared(host.getLocation()) > Math.pow(rangeBlocks(), 2D)) {
+                || duelist.getLocation().distanceSquared(host.getLocation())
+                > Math.pow(template.rangeBlocks(), 2D)) {
             throw new IllegalArgumentException("Duelists must stand inside the ritual range.");
         }
     }
@@ -485,19 +557,6 @@ public final class IdeologyRitualManager {
         } catch (NumberFormatException ex) {
             throw new IllegalStateException("Invalid ritual creation cost.", ex);
         }
-    }
-
-    private long durationSeconds() {
-        return Math.max(1L, plugin.getIdeologyConfig().getLong("rituals.durationSeconds", 900L));
-    }
-
-    private double rangeBlocks() {
-        return Math.max(1D, plugin.getIdeologyConfig().getDouble("rituals.rangeBlocks", 48D));
-    }
-
-    private double configWeight(String path, double fallback) {
-        double value = plugin.getIdeologyConfig().getDouble(path, fallback);
-        return Double.isFinite(value) ? Math.max(0D, Math.min(1D, value)) : fallback;
     }
 
     private void cancelSession(UUID sessionUuid, String reason) {

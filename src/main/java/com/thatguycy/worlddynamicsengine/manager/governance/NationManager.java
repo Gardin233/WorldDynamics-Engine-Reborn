@@ -27,6 +27,27 @@ import org.bukkit.plugin.java.JavaPlugin;
  */
 public class NationManager {
     private static final String STORAGE_CATEGORY = "nations";
+    private static final String POSITION_ELECTIONS_SETTING = "governmentPositionElections";
+
+    /** 政府职位选举的处理结果。 */
+    public enum GovernmentPositionElectionStatus {
+        INVALID,
+        STARTED,
+        ALREADY_ACTIVE,
+        RECORDED,
+        ELECTED,
+        REJECTED,
+        EXPIRED
+    }
+
+    /**
+     * 政府职位选举操作结果。
+     *
+     * @param status 选举状态
+     * @param candidateName 候选人名称
+     */
+    public record GovernmentPositionElectionResult(GovernmentPositionElectionStatus status,
+                                                    String candidateName) {}
 
     private final JavaPlugin plugin;
     private final TownManager townManager;
@@ -49,6 +70,11 @@ public class NationManager {
 
     public void saveNations() {
         dataStorageManager.saveStringKeyed(STORAGE_CATEGORY, nations);
+        var positionRegistry = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin)
+                .getGovernmentPositionRegistry();
+        if (positionRegistry instanceof GovernmentPositionRegistryImpl registry) {
+            registry.refreshAllOnlinePermissions();
+        }
         var history = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin).getNationHistoryManager();
         if (history != null) nations.values().forEach(history::observe);
         var ideologyHistory = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin)
@@ -343,7 +369,10 @@ public class NationManager {
                     case TOWN_LEADERS -> isTownLeaderVoter(nation, resident);
                     case POSITION_HOLDERS -> isNationLeader(nation.getNationName(), resident.getName())
                             || hasGovernmentPosition(nation.getNationName(), resident.getName(),
-                                    government.voterPositionId());
+                                    government.voterPositionId())
+                            && hasGovernmentPositionCapability(nation.getNationName(), resident.getName(),
+                                    com.thatguycy.worlddynamicsengine.api.government.GovernmentPositionRegistry
+                                            .CAPABILITY_PARLIAMENT_VOTE);
                 };
             } catch (Exception ignored) {
                 return false;
@@ -362,6 +391,242 @@ public class NationManager {
         }
 
         return false;
+    }
+
+    /**
+     * 判断当前政体是否要求政府职位通过选举产生。
+     *
+     * @param nation 国家
+     * @return 独裁制和君主议会制之外的政体返回 true
+     */
+    public boolean requiresGovernmentPositionElection(WDEnation nation) {
+        if (nation == null || nation.getGovernmentType() == null) {
+            return false;
+        }
+        String governmentType = nation.getGovernmentType();
+        return !"DICTATORSHIP".equalsIgnoreCase(governmentType)
+                && !"MONARCHIC_PARLIAMENT".equalsIgnoreCase(governmentType);
+    }
+
+    /**
+     * 发起政府职位候选人的赞成/反对选举。
+     *
+     * @param nation 国家
+     * @param positionId 职位 ID
+     * @param candidateName 候选人名称
+     * @return 本次选举状态
+     */
+    public GovernmentPositionElectionResult startGovernmentPositionElection(
+            WDEnation nation, String positionId, String candidateName) {
+        if (!requiresGovernmentPositionElection(nation) || positionId == null || candidateName == null
+                || candidateName.isBlank()) {
+            return new GovernmentPositionElectionResult(GovernmentPositionElectionStatus.INVALID, candidateName);
+        }
+        var positions = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin)
+                .getGovernmentPositionRegistry();
+        String normalizedId = positionId.trim().toLowerCase(java.util.Locale.ROOT);
+        if (positions == null || positions.getPosition(normalizedId) == null
+                || !isNationResidentCandidate(nation, candidateName)
+                || positions.hasPosition(nation.getNationName(), candidateName, normalizedId)
+                || positions.getMembers(nation.getNationName(), normalizedId).size()
+                        >= positions.getMaximumMembers(nation.getNationName(), normalizedId)) {
+            return new GovernmentPositionElectionResult(GovernmentPositionElectionStatus.INVALID, candidateName);
+        }
+
+        Map<String, Map<String, Object>> elections = readGovernmentPositionElections(nation);
+        Map<String, Object> current = elections.get(normalizedId);
+        if (current != null && readElectionEndAt(current) > System.currentTimeMillis()) {
+            return new GovernmentPositionElectionResult(GovernmentPositionElectionStatus.ALREADY_ACTIVE,
+                    String.valueOf(current.getOrDefault("candidate", candidateName)));
+        }
+
+        Map<String, Object> election = new LinkedHashMap<>();
+        election.put("candidate", candidateName);
+        election.put("endAt", System.currentTimeMillis() + getNationElectionDurationMillis());
+        election.put("votes", new LinkedHashMap<String, Boolean>());
+        elections.put(normalizedId, election);
+        writeGovernmentPositionElections(nation, elections);
+        saveNations();
+        return new GovernmentPositionElectionResult(GovernmentPositionElectionStatus.STARTED, candidateName);
+    }
+
+    /**
+     * 为正在进行的政府职位选举记录一票，并在达到多数时任命候选人。
+     *
+     * @param nation 国家
+     * @param positionId 职位 ID
+     * @param voterUuid 投票者 UUID
+     * @param support 是否赞成
+     * @return 本次投票状态
+     */
+    public GovernmentPositionElectionResult castGovernmentPositionVote(
+            WDEnation nation, String positionId, UUID voterUuid, boolean support) {
+        if (!requiresGovernmentPositionElection(nation) || positionId == null || voterUuid == null
+                || !isEligibleNationVoter(nation, voterUuid)) {
+            return new GovernmentPositionElectionResult(GovernmentPositionElectionStatus.INVALID, null);
+        }
+
+        String normalizedId = positionId.trim().toLowerCase(java.util.Locale.ROOT);
+        Map<String, Map<String, Object>> elections = readGovernmentPositionElections(nation);
+        Map<String, Object> election = elections.get(normalizedId);
+        if (election == null) {
+            return new GovernmentPositionElectionResult(GovernmentPositionElectionStatus.INVALID, null);
+        }
+        String candidateName = String.valueOf(election.getOrDefault("candidate", ""));
+        if (candidateName.isBlank() || readElectionEndAt(election) <= System.currentTimeMillis()) {
+            elections.remove(normalizedId);
+            writeGovernmentPositionElections(nation, elections);
+            saveNations();
+            return new GovernmentPositionElectionResult(GovernmentPositionElectionStatus.EXPIRED, candidateName);
+        }
+
+        Map<String, Boolean> votes = readElectionVotes(election);
+        votes.put(voterUuid.toString(), support);
+        election.put("votes", votes);
+        elections.put(normalizedId, election);
+
+        int eligibleVoters = countEligibleNationVoters(nation);
+        int requiredVotes = eligibleVoters / 2 + 1;
+        long yesVotes = votes.values().stream().filter(Boolean::booleanValue).count();
+        long noVotes = votes.values().stream().filter(vote -> !vote).count();
+        GovernmentPositionElectionStatus status = GovernmentPositionElectionStatus.RECORDED;
+        if (eligibleVoters > 0 && yesVotes >= requiredVotes) {
+            var positions = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin)
+                    .getGovernmentPositionRegistry();
+            boolean elected = positions instanceof GovernmentPositionRegistryImpl registry
+                    && registry.appointAfterElection(nation.getNationName(), normalizedId, candidateName);
+            elections.remove(normalizedId);
+            status = elected ? GovernmentPositionElectionStatus.ELECTED
+                    : GovernmentPositionElectionStatus.REJECTED;
+        } else if (eligibleVoters > 0 && noVotes >= requiredVotes) {
+            elections.remove(normalizedId);
+            status = GovernmentPositionElectionStatus.REJECTED;
+        }
+
+        writeGovernmentPositionElections(nation, elections);
+        saveNations();
+        return new GovernmentPositionElectionResult(status, candidateName);
+    }
+
+    /**
+     * 获取当前职位选举的候选人。
+     *
+     * @param nation 国家
+     * @param positionId 职位 ID
+     * @return 候选人名称；没有有效选举时返回 null
+     */
+    public String getGovernmentPositionElectionCandidate(WDEnation nation, String positionId) {
+        if (nation == null || positionId == null) {
+            return null;
+        }
+        Map<String, Object> election = readGovernmentPositionElections(nation)
+                .get(positionId.trim().toLowerCase(java.util.Locale.ROOT));
+        if (election == null || readElectionEndAt(election) <= System.currentTimeMillis()) {
+            return null;
+        }
+        String candidate = String.valueOf(election.getOrDefault("candidate", ""));
+        return candidate.isBlank() ? null : candidate;
+    }
+
+    /**
+     * 取消国家全部职位选举，供政体切换等流程清理旧选民规则下的投票。
+     *
+     * @param nation 国家
+     */
+    public void cancelGovernmentPositionElections(WDEnation nation) {
+        if (nation == null || nation.getSetting(POSITION_ELECTIONS_SETTING) == null) {
+            return;
+        }
+        nation.getSettings().remove(POSITION_ELECTIONS_SETTING);
+    }
+
+    /**
+     * 取消指定职位正在进行的选举。
+     *
+     * @param nation 国家
+     * @param positionId 职位 ID
+     */
+    public void cancelGovernmentPositionElection(WDEnation nation, String positionId) {
+        if (nation == null || positionId == null) {
+            return;
+        }
+        Map<String, Map<String, Object>> elections = readGovernmentPositionElections(nation);
+        if (elections.remove(positionId.trim().toLowerCase(java.util.Locale.ROOT)) != null) {
+            writeGovernmentPositionElections(nation, elections);
+        }
+    }
+
+    private boolean expireGovernmentPositionElections(WDEnation nation, long now) {
+        Map<String, Map<String, Object>> elections = readGovernmentPositionElections(nation);
+        boolean changed = elections.entrySet().removeIf(entry ->
+                readElectionEndAt(entry.getValue()) <= now
+                        || !isNationResidentCandidate(nation,
+                                String.valueOf(entry.getValue().getOrDefault("candidate", ""))));
+        if (changed) {
+            writeGovernmentPositionElections(nation, elections);
+        }
+        return changed;
+    }
+
+    private Map<String, Map<String, Object>> readGovernmentPositionElections(WDEnation nation) {
+        Map<String, Map<String, Object>> elections = new LinkedHashMap<>();
+        Object raw = nation == null ? null : nation.getSetting(POSITION_ELECTIONS_SETTING);
+        if (!(raw instanceof Map<?, ?> rawElections)) {
+            return elections;
+        }
+        for (Map.Entry<?, ?> entry : rawElections.entrySet()) {
+            if (!(entry.getKey() instanceof String positionId) || !(entry.getValue() instanceof Map<?, ?> rawState)) {
+                continue;
+            }
+            Map<String, Object> state = new LinkedHashMap<>();
+            Object candidate = rawState.get("candidate");
+            if (candidate != null) {
+                state.put("candidate", String.valueOf(candidate));
+            }
+            Object endAt = rawState.get("endAt");
+            if (endAt instanceof Number number) {
+                state.put("endAt", number.longValue());
+            }
+            Object rawVotes = rawState.get("votes");
+            Map<String, Boolean> votes = new LinkedHashMap<>();
+            if (rawVotes instanceof Map<?, ?> voteEntries) {
+                for (Map.Entry<?, ?> vote : voteEntries.entrySet()) {
+                    if (vote.getKey() != null && vote.getValue() instanceof Boolean value) {
+                        votes.put(String.valueOf(vote.getKey()), value);
+                    }
+                }
+            }
+            state.put("votes", votes);
+            elections.put(positionId, state);
+        }
+        return elections;
+    }
+
+    private Map<String, Boolean> readElectionVotes(Map<String, Object> election) {
+        Map<String, Boolean> votes = new LinkedHashMap<>();
+        Object rawVotes = election.get("votes");
+        if (rawVotes instanceof Map<?, ?> entries) {
+            for (Map.Entry<?, ?> entry : entries.entrySet()) {
+                if (entry.getKey() != null && entry.getValue() instanceof Boolean value) {
+                    votes.put(String.valueOf(entry.getKey()), value);
+                }
+            }
+        }
+        return votes;
+    }
+
+    private long readElectionEndAt(Map<String, Object> election) {
+        Object value = election.get("endAt");
+        return value instanceof Number number ? number.longValue() : 0L;
+    }
+
+    private void writeGovernmentPositionElections(
+            WDEnation nation, Map<String, Map<String, Object>> elections) {
+        if (elections.isEmpty()) {
+            nation.getSettings().remove(POSITION_ELECTIONS_SETTING);
+        } else {
+            nation.setSetting(POSITION_ELECTIONS_SETTING, elections);
+        }
     }
 
     private NationGovernment getNationGovernment(WDEnation nation) {
@@ -392,6 +657,10 @@ public class NationManager {
                 .getGovernmentPositionRegistry();
         if (positions != null) {
             positions.getMembers(nation.getNationName(), positionId)
+                    .stream()
+                    .filter(member -> hasGovernmentPositionCapability(nation.getNationName(), member,
+                            com.thatguycy.worlddynamicsengine.api.government.GovernmentPositionRegistry
+                                    .CAPABILITY_PARLIAMENT_VOTE))
                     .forEach(member -> eligible.add(member.toLowerCase(java.util.Locale.ROOT)));
         }
         if (nation.getGovernmentLeader() != null
@@ -421,6 +690,12 @@ public class NationManager {
         var positions = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin)
                 .getGovernmentPositionRegistry();
         return positions != null && positions.hasPosition(nationName, playerName, positionId);
+    }
+
+    private boolean hasGovernmentPositionCapability(String nationName, String playerName, String capability) {
+        var positions = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin)
+                .getGovernmentPositionRegistry();
+        return positions != null && positions.hasCapability(nationName, playerName, capability);
     }
 
     public void startNationLeadershipVote(WDEnation nation, String candidateName) {
@@ -702,6 +977,27 @@ public class NationManager {
                         .CAPABILITY_LEADER_CHANGE);
     }
 
+    /**
+     * 判断玩家是否拥有切换国家政体的权限节点。
+     *
+     * @param nationName 国家名称
+     * @param playerName 玩家名称
+     * @return 国家领袖或被授予政体管理节点时返回 true
+     */
+    public boolean hasNationGovernmentChangeAuthority(String nationName, String playerName) {
+        if (nationName == null || playerName == null) {
+            return false;
+        }
+        if (isNationLeader(nationName, playerName)) {
+            return true;
+        }
+        var positions = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin)
+                .getGovernmentPositionRegistry();
+        return positions != null && positions.hasCapability(nationName, playerName,
+                com.thatguycy.worlddynamicsengine.api.government.GovernmentPositionRegistry
+                        .PERMISSION_GOVERNMENT_CHANGE);
+    }
+
     public String findTownLedByCandidate(WDEnation nation, String candidateName) {
         if (nation == null || candidateName == null || candidateName.isBlank()) {
             return null;
@@ -739,6 +1035,9 @@ public class NationManager {
         long now = System.currentTimeMillis();
         boolean changed = false;
         for (WDEnation nation : nations.values()) {
+            if (expireGovernmentPositionElections(nation, now)) {
+                changed = true;
+            }
             NationGovernment government = getNationGovernment(nation);
             if (government == null
                     || government.leaderSelection() != NationGovernment.LeaderSelection.SCHEDULED_ELECTION) {
@@ -943,6 +1242,7 @@ public class NationManager {
             long durationDays, String clockName, String worldName) {
         if (nation == null || leaderName == null || leaderName.isBlank()) return false;
         if (!applyDemocracyLeadershipToTowny(nation, leaderName)) return false;
+        cancelGovernmentPositionElections(nation);
         nation.setGovernmentType("DEMOCRACY");
         nation.setGovernmentLeader(leaderName);
         nation.setPendingGovernmentLeader("None");

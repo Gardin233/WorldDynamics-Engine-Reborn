@@ -68,3 +68,30 @@ permissions:
   wde.reload:
     description: Reload WDER configuration.
     default: op
+  wde.nation.executive:
+    description: Exercise nation executive authority assigned by government office.
+    default: false
+  wde.nation.government.change:
+    description: Change the nation's government type.
+    default: false
+  wde.nation.leader.change:
+    description: Change the nation's government leader.
+    default: false
+  wde.nation.diplomacy.letter:
+    description: Send official diplomatic letters for a nation.
+    default: false
+  wde.nation.parliament.vote:
+    description: Participate in parliament position voting.
+    default: false
+  wde.nation.marshal.teleport:
+    description: Use nation marshal teleportation powers.
+    default: false
+  wde.nation.treasury.withdraw:
+    description: Withdraw funds from the national treasury.
+    default: false
+  wde.nation.religion.manage:
+    description: Manage the nation's state religion.
+    default: false
+  wde.nation.history.custom:
+    description: Add and edit custom nation history entries.
+    default: false

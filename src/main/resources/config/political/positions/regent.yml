@@ -1,0 +1,11 @@
+id: regent
+displayName: 摄政
+defaultMaximum: 1
+permissions:
+  - wde.nation.executive
+  - wde.nation.diplomacy.letter
+  - wde.nation.parliament.vote
+  - wde.nation.marshal.teleport
+  - wde.nation.treasury.withdraw
+  - wde.nation.religion.manage
+  - wde.nation.history.custom

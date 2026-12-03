@@ -1,0 +1,5 @@
+id: parliamentarian
+displayName: 议员
+defaultMaximum: 3
+permissions:
+  - wde.nation.parliament.vote

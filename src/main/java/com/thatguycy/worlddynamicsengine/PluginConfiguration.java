@@ -4,6 +4,7 @@ import java.io.File;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
@@ -41,6 +42,7 @@ final class PluginConfiguration {
     void loadAndMigrate() {
         loadModuleConfigs();
         migrateLegacyConfigIfNeeded();
+        ensureNationGovernmentDefaults();
         migrateDefaultPrices();
     }
 
@@ -439,7 +441,6 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
         dropsConfigFile = files.resolve("config/gameplay/drops.yml");
         nationConfig = files.load(nationConfigFile);
         townConfig = files.load(townConfigFile);
-        ensureNationGovernmentDefaults();
         ensureRallyDefaults(nationConfig, nationConfigFile, "250.00", "62.50");
         ensureRallyDefaults(townConfig, townConfigFile, "100.00", "25.00");
         ensureTownHistoryDefaults();
@@ -465,28 +466,13 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
 
     private void ensureNationGovernmentDefaults() {
         boolean changed = false;
-        List<String> validTypes = new java.util.ArrayList<>(nationConfig.getStringList("validGovernmentTypes"));
-        List<String> defaultTypes = nationConfig.contains("validGovernmentTypes")
-                ? List.of("MONARCHIC_PARLIAMENT")
-                : List.of("DICTATORSHIP", "DEMOCRACY", "NOBLE_COUNCIL", "MONARCHIC_PARLIAMENT");
-        for (String defaultType : defaultTypes) {
-            if (validTypes.stream().noneMatch(type -> defaultType.equalsIgnoreCase(type))) {
-                validTypes.add(defaultType);
-                changed = true;
-            }
-        }
-        if (changed) {
-            nationConfig.set("validGovernmentTypes", validTypes);
+        if (nationConfig.contains("validGovernmentTypes")) {
+            nationConfig.set("validGovernmentTypes", null);
+            changed = true;
         }
         Map<String, Object> defaults = new java.util.LinkedHashMap<>();
         defaults.put("government.parliament.minimumMembers", 3);
         defaults.put("government.parliament.maximumPopulationRatio", 0.2D);
-        List<String> positions = List.of("diplomat", "marshal", "regent", "treasurer", "state_minister", "chronicler");
-        for (String government : List.of("dictatorship", "democracy", "noble_council", "monarchic_parliament")) {
-            for (String position : positions) {
-                defaults.put("government.positions." + government + "." + position, 1);
-            }
-        }
         for (Map.Entry<String, Object> entry : defaults.entrySet()) {
             if (!nationConfig.contains(entry.getKey())) {
                 nationConfig.set(entry.getKey(), entry.getValue());
@@ -496,6 +482,70 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
         if (changed) {
             files.save(nationConfig, nationConfigFile);
         }
+    }
+
+    /**
+     * 移除已迁入政体文件的内置职位席位旧配置。
+     */
+    void clearMigratedBuiltInGovernmentPositionLimits() {
+        List<String> governments = List.of(
+                "dictatorship", "democracy", "noble_council", "monarchic_parliament");
+        for (String government : governments) {
+            File governmentFile = files.resolve(
+                    "config/political/governments/" + government + ".yml");
+            if (!governmentFile.isFile()
+                    || files.load(governmentFile).getInt("seatMigrationVersion", 0) < 1) {
+                return;
+            }
+        }
+
+        boolean changed = false;
+        for (String government : governments) {
+            changed |= clearLegacyGovernmentPositionLimitPath(government);
+        }
+        ConfigurationSection positions = nationConfig.getConfigurationSection("government.positions");
+        if (positions != null && positions.getKeys(false).isEmpty()) {
+            nationConfig.set("government.positions", null);
+            changed = true;
+        }
+        if (changed) {
+            files.save(nationConfig, nationConfigFile);
+        }
+    }
+
+    /**
+     * 移除已迁移至政体文件的单个政体旧席位配置。
+     *
+     * @param governmentId 政体 ID
+     */
+    void clearMigratedGovernmentPositionLimits(String governmentId) {
+        if (governmentId == null
+                || !governmentId.trim().matches("(?i)[a-z][a-z0-9_]{1,47}")) {
+            return;
+        }
+        String normalizedId = governmentId.trim().toLowerCase(Locale.ROOT);
+        File governmentFile = files.resolve(
+                "config/political/governments/" + normalizedId + ".yml");
+        if (!governmentFile.isFile()
+                || files.load(governmentFile).getInt("seatMigrationVersion", 0) < 1) {
+            return;
+        }
+        if (clearLegacyGovernmentPositionLimitPath(normalizedId)) {
+            ConfigurationSection positions = nationConfig.getConfigurationSection("government.positions");
+            if (positions != null && positions.getKeys(false).isEmpty()) {
+                nationConfig.set("government.positions", null);
+            }
+            files.save(nationConfig, nationConfigFile);
+        }
+    }
+
+    private boolean clearLegacyGovernmentPositionLimitPath(String governmentId) {
+        String path = "government.positions." + governmentId;
+        if (!nationConfig.contains(path)) {
+            return false;
+        }
+        nationConfig.set(path, null);
+        return true;
     }
 
     private void ensureRallyDefaults(FileConfiguration config, File file,
@@ -1197,8 +1247,14 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
             return false;
         }
         boolean changed = false;
+        String obsoleteStepHours = "mood.expectations.newPlayer.stepHours";
+        if (ideologyConfig.contains(obsoleteStepHours)) {
+            ideologyConfig.set(obsoleteStepHours, null);
+            changed = true;
+        }
         Map<String, Object> defaults = Map.of(
-                "mood.expectations.newPlayer.stepHours", 2,
+                "mood.expectations.newPlayer.wealthThresholds",
+                        List.of(0, 10000, 25000, 50000, 100000, 250000),
                 "mood.expectations.newPlayer.moodBonuses", List.of(30, 24, 18, 12, 6, 0),
                 "mood.expectations.roles.townMayor", -8,
                 "mood.expectations.roles.nationKing", -12);

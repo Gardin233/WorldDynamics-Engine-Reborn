@@ -28,7 +28,7 @@ boolean registered = governments.register(this, tradeRepublic);
 
 政体 ID 会规范化为大写，限制为 2 至 48 个字母、数字或下划线，且首位必须是字母。显示名称不能为空。已注册 ID 全局唯一，不能覆盖 WDER 内置政体。注册与注销必须在服务端主线程执行。
 
-`POSITION_HOLDERS` 选民规则引用的职位必须先通过 `GovernmentPositionRegistry` 注册。注册与注销必须在服务端主线程执行。外部政体无需加入 `validGovernmentTypes` 配置列表；注册成功后即可在 `/wde nation <国家> setgovtype`、管理菜单和管理员命令中选择。
+`POSITION_HOLDERS` 选民规则引用的职位必须先通过 `GovernmentPositionRegistry` 注册。注册与注销必须在服务端主线程执行。可用政体列表直接取自已注册定义；注册成功后即可在 `/wde nation <国家> setgovtype`、管理菜单和管理员命令中选择。
 
 ## 可配置规则
 
@@ -47,9 +47,9 @@ boolean registered = governments.register(this, tradeRepublic);
 | --- | --- |
 | `ALL_NATION_RESIDENTS` | 国家下属城镇的所有居民。 |
 | `TOWN_LEADERS` | 各下属城镇的 WDER 城镇领袖。 |
-| `POSITION_HOLDERS` | 指定政府职位的在籍成员，以及国家领袖。 |
+| `POSITION_HOLDERS` | 具有 `wde.nation.parliament.vote` 节点的指定职位在籍成员，以及国家领袖。 |
 
-`POSITION_HOLDERS` 必须提供 `voterPositionId`。其他选民规则会忽略该参数。上述选民规则同时用于政体的国家领袖表决和军队统帅表决。
+`POSITION_HOLDERS` 必须提供 `voterPositionId`，且该职位配置必须分配 `wde.nation.parliament.vote` 节点；其他选民规则会忽略该参数。上述选民规则同时用于政体的国家领袖表决和军队统帅表决。
 
 ## 查询与注销
 
@@ -73,6 +73,10 @@ WDER 自己也使用相同注册机制描述内置规则：
 | `DEMOCRACY` | `SCHEDULED_ELECTION` | `ALL_NATION_RESIDENTS` |
 | `NOBLE_COUNCIL` | `APPROVAL_VOTE` | `TOWN_LEADERS` |
 | `MONARCHIC_PARLIAMENT` | `LIFELONG` | `POSITION_HOLDERS`（`parliamentarian`） |
+
+内置政体配置按文件拆分，路径为 `config/political/governments/<政体ID小写>.yml`，例如 `monarchic_parliament.yml`。文件字段包括 `id`、`displayName`、`leaderSelection`、`voterEligibility`、`voterPositionId` 和 `positions`；职位席位写在 `positions.<职位ID>` 下。议员席位数不在政体文件中配置，仍由 `config/political/nation.yml -> government.parliament` 的最低人数和人口比例决定。通过 Java 注册的第三方政体也可在相同目录放置同名 YAML 文件配置职位席位。
+
+升级时，旧 `nation.yml -> government.positions.<政体小写名>` 中已注册政体的席位值会迁入对应政体文件；迁移完成后旧条目会被清理。全局议员规则、选举周期和选举持续时间继续保留在 `nation.yml`。
 
 ## 扩展边界
 

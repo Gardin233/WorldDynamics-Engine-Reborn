@@ -1,0 +1,13 @@
+id: honor_duel
+displayName: "荣耀对决"
+aliases:
+  - duel
+  - 对决
+requiredParticipants: 2
+durationSeconds: 900
+rangeBlocks: 48.0
+weights:
+  follower: 0.02
+  cardinal: 0.05
+  ideologyLeader: 0.20
+  synodalChurchHead: 0.20

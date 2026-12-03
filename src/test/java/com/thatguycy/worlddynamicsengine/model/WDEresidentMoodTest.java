@@ -137,6 +137,28 @@ class WDEresidentMoodTest {
     }
 
     @Test
+    void migratesLegacyWarDoctrineMoodSources() {
+        long now = System.currentTimeMillis();
+        String oldTemporarySource = "doctrine|namespace:wde/war|namespace:wde/war/want|compliant";
+        String oldPersistentSource = "doctrine|namespace:wde/war|namespace:wde/war/hate|violation";
+        WDEresident resident = WDEresident.deserialize(Map.of(
+                "userUUID", UUID.randomUUID().toString(),
+                "username", "Player",
+                "moodChanges", List.of(Map.of(
+                        "source", oldTemporarySource,
+                        "delta", 3,
+                        "expiresAt", now + 60_000L)),
+                "persistentMoodChanges", Map.of(oldPersistentSource, -5)));
+
+        List<WDEresident.MoodChangeEntry> entries = resident.getActiveMoodChanges(now);
+
+        assertTrue(entries.stream().anyMatch(entry -> entry.source().equals(
+                "doctrine|gardin233:wder/war|gardin233:wder/war/want|compliant")));
+        assertTrue(entries.stream().anyMatch(entry -> entry.source().equals(
+                "doctrine|gardin233:wder/war|gardin233:wder/war/hate|violation")));
+    }
+
+    @Test
     void alchemyDependencyAndSatisfactionDecaySurviveSerialization() {
         WDEresident resident = new WDEresident(UUID.randomUUID(), "Player");
         long now = System.currentTimeMillis();

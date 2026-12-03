@@ -21,7 +21,7 @@ import com.thatguycy.worlddynamicsengine.ideology.mood.DoctrineMoodEntry;
 
 /** 维护各城镇的战争及长期和平心情状态。 */
 public final class WarMoodDoctrineManager {
-    private static final String DOCTRINE_ID = "namespace:wde/war";
+    private static final String DOCTRINE_ID = "gardin233:wder/war";
     private static final String RAIDING_DOCTRINE_ID = "gardin233:wder/raiding";
     private static final String CONFIG_PATH = "mood.doctrineActions.war.";
     private static final String RAIDING_CONFIG_PATH = "mood.doctrineActions.raiding.";

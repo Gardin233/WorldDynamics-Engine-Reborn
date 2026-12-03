@@ -220,7 +220,7 @@ public final class CultureModule {
         if (miningDoctrineManager != null) miningDoctrineManager.reload();
         if (loggingTreesDoctrineManager != null) loggingTreesDoctrineManager.reload();
         if (potionDoctrineManager != null) potionDoctrineManager.reload();
-        if (ideologyRitualManager != null) ideologyRitualManager.loadAll();
+        if (ideologyRitualManager != null) ideologyRitualManager.reload();
     }
 
     public void evaluateOnlinePlayersNow() {

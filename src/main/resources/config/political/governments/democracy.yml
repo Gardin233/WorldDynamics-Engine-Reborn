@@ -1,0 +1,13 @@
+id: DEMOCRACY
+displayName: 民主制
+leaderSelection: SCHEDULED_ELECTION
+voterEligibility: ALL_NATION_RESIDENTS
+voterPositionId: ""
+seatMigrationVersion: 0
+positions:
+  diplomat: 1
+  marshal: 1
+  regent: 1
+  treasurer: 1
+  state_minister: 1
+  chronicler: 1

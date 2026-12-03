@@ -101,6 +101,11 @@ public class NationCommand implements CommandExecutor {
                         sender.sendMessage(TextColors.RED + WorldDynamicsEngine.getInstance().getLocaleMessage(WorldDynamicsEngine.getInstance().userLang, "unknownsub"));
                         return true;
                     }
+                case "voteposition":
+                    if (WorldDynamicsEngine.getInstance().govEnabled) {
+                        return handleVoteGovernmentPosition(sender, nation, args);
+                    }
+                    return unavailable(sender);
                 case "addgovmember":
                     if (WorldDynamicsEngine.getInstance().govEnabled) {
                         return handleAddGovMember(sender, nation, args, WorldDynamicsEngine.getInstance());
@@ -246,6 +251,11 @@ public class NationCommand implements CommandExecutor {
                             + TextColors.WHITE + String.join(", ", holders) + TextColors.GRAY
                             + " (" + holders.size() + "/" + positionRegistry.getMaximumMembers(nationName, position.id()) + ")");
                 }
+                String positionCandidate = nationManager.getGovernmentPositionElectionCandidate(nation, position.id());
+                if (positionCandidate != null) {
+                    sender.sendMessage(TextColors.YELLOW + msg("nation_info_position_election",
+                            formatGovernmentPositionName(position), positionCandidate));
+                }
             }
         }
 
@@ -300,7 +310,7 @@ public class NationCommand implements CommandExecutor {
         }
 
         // 切换政体会重置投票状态，仅国家领袖可执行，避免摄政借此绕开现行投票规则。
-        if (!nationManager.isNationLeader(nation.getNationName(), sender.getName())) {
+        if (!nationManager.hasNationGovernmentChangeAuthority(nation.getNationName(), sender.getName())) {
             sender.sendMessage(TextColors.RED + msg("nation_must_be_leader"));
             return true;
         }
@@ -329,6 +339,10 @@ public class NationCommand implements CommandExecutor {
         if (nationManager.isNationRegimeLocked(nation)) {
             sender.sendMessage(TextColors.RED + msg("nation_regime_locked"));
             return true;
+        }
+
+        if (!nation.getGovernmentType().equalsIgnoreCase(govType)) {
+            nationManager.cancelGovernmentPositionElections(nation);
         }
 
         // 设置政府类型
@@ -504,6 +518,58 @@ public class NationCommand implements CommandExecutor {
         return true;
     }
 
+    private boolean handleVoteGovernmentPosition(CommandSender sender, WDEnation nation, String[] args) {
+        if (nation == null || args.length < 5) {
+            sender.sendMessage(TextColors.RED + msg("nation_usage_voteposition"));
+            return true;
+        }
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(TextColors.RED + msg("nation_only_players_vote"));
+            return true;
+        }
+
+        String positionId = normalizeGovernmentPositionId(args[3]);
+        var positions = WorldDynamicsEngine.getInstance().getGovernmentPositionRegistry();
+        if (positions == null || positions.getPosition(positionId) == null) {
+            sender.sendMessage(TextColors.RED + msg("nation_position_not_found"));
+            return true;
+        }
+        if (nationManager.getGovernmentPositionElectionCandidate(nation, positionId) == null) {
+            sender.sendMessage(TextColors.RED + msg("nation_position_no_active_election"));
+            return true;
+        }
+        if (!nationManager.isEligibleNationVoter(nation, player.getUniqueId())) {
+            sender.sendMessage(TextColors.RED + msg("nation_not_eligible_vote"));
+            return true;
+        }
+
+        boolean support;
+        if ("yes".equalsIgnoreCase(args[4]) || "是".equals(args[4])) {
+            support = true;
+        } else if ("no".equalsIgnoreCase(args[4]) || "否".equals(args[4])) {
+            support = false;
+        } else {
+            sender.sendMessage(TextColors.RED + msg("common_vote_yes_no"));
+            return true;
+        }
+
+        var result = nationManager.castGovernmentPositionVote(
+                nation, positionId, player.getUniqueId(), support);
+        String positionName = formatGovernmentPositionName(positions.getPosition(positionId));
+        switch (result.status()) {
+            case RECORDED -> sender.sendMessage(TextColors.GREEN + msg(
+                    "nation_position_vote_recorded", positionName));
+            case ELECTED -> sender.sendMessage(TextColors.GREEN + msg(
+                    "nation_position_election_approved", result.candidateName(), positionName));
+            case REJECTED -> sender.sendMessage(TextColors.YELLOW + msg(
+                    "nation_position_election_rejected", result.candidateName(), positionName));
+            case EXPIRED -> sender.sendMessage(TextColors.YELLOW + msg(
+                    "nation_position_election_expired", positionName));
+            default -> sender.sendMessage(TextColors.RED + msg("nation_position_no_active_election"));
+        }
+        return true;
+    }
+
     private boolean handleAppointGovernmentPosition(CommandSender sender, WDEnation nation, String[] args) {
         if (nation == null || args.length < 5) {
             sender.sendMessage(TextColors.RED + msg("nation_usage_appoint_position"));
@@ -521,6 +587,29 @@ public class NationCommand implements CommandExecutor {
             return true;
         }
         int maximum = registry.getMaximumMembers(nation.getNationName(), positionId);
+        if (nationManager.requiresGovernmentPositionElection(nation)) {
+            var result = nationManager.startGovernmentPositionElection(nation, positionId, args[4]);
+            if (result.status() == NationManager.GovernmentPositionElectionStatus.ALREADY_ACTIVE) {
+                sender.sendMessage(TextColors.RED + msg("nation_position_election_already_active",
+                        result.candidateName(), formatGovernmentPositionName(position)));
+                return true;
+            }
+            if (result.status() != NationManager.GovernmentPositionElectionStatus.STARTED) {
+                sender.sendMessage(TextColors.RED + msg("nation_position_appointment_failed",
+                        formatGovernmentPositionName(position), maximum));
+                return true;
+            }
+            sender.sendMessage(TextColors.GREEN + msg("nation_position_election_started",
+                    result.candidateName(), formatGovernmentPositionName(position)));
+            for (Player voter : WorldDynamicsEngine.getInstance().getServer().getOnlinePlayers()) {
+                if (nationManager.isEligibleNationVoter(nation, voter.getUniqueId())) {
+                    voter.sendMessage(TextColors.YELLOW + msg("nation_position_election_notice",
+                            nation.getNationName(), result.candidateName(),
+                            formatGovernmentPositionName(position)));
+                }
+            }
+            return true;
+        }
         if (!registry.appoint(nation.getNationName(), positionId, args[4])) {
             sender.sendMessage(TextColors.RED + msg("nation_position_appointment_failed",
                     formatGovernmentPositionName(position), maximum));
@@ -752,6 +841,10 @@ public class NationCommand implements CommandExecutor {
         if (!nationManager.hasNationExecutiveAuthority(nation.getNationName(), sender.getName())
                 && !sender.getName().equalsIgnoreCase(nation.getGovernmentLeader())) {
             sender.sendMessage(TextColors.RED + msg("nation_must_be_government_leader"));
+            return true;
+        }
+        if (nationManager.requiresGovernmentPositionElection(nation)) {
+            sender.sendMessage(TextColors.RED + msg("nation_legacy_gov_member_use_position"));
             return true;
         }
 
@@ -1043,6 +1136,10 @@ public class NationCommand implements CommandExecutor {
 
         resident.addFlag("diplomat");
         residentManager.saveResidents(); // 保存更改
+        var positions = WorldDynamicsEngine.getInstance().getGovernmentPositionRegistry();
+        if (positions instanceof com.thatguycy.worlddynamicsengine.manager.governance.GovernmentPositionRegistryImpl registry) {
+            registry.refreshAllOnlinePermissions();
+        }
         sender.sendMessage(TextColors.GREEN + msg("nation_diplomat_added", username));
         return true;
     }
@@ -1064,6 +1161,10 @@ public class NationCommand implements CommandExecutor {
 
         resident.removeFlag("diplomat");
         residentManager.saveResidents(); // 保存更改
+        var positions = WorldDynamicsEngine.getInstance().getGovernmentPositionRegistry();
+        if (positions instanceof com.thatguycy.worlddynamicsengine.manager.governance.GovernmentPositionRegistryImpl registry) {
+            registry.refreshAllOnlinePermissions();
+        }
         sender.sendMessage(TextColors.GREEN + msg("nation_diplomat_removed", username));
         return true;
     }

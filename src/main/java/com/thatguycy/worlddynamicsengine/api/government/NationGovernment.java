@@ -8,7 +8,7 @@ import java.util.Locale;
  * @param id 政体唯一标识，规范化为大写
  * @param displayName 面向玩家显示的政体名称
  * @param leaderSelection 领袖任命、更替或选举方式
- * @param voterEligibility 领袖表决与军队统帅表决的选民来源
+ * @param voterEligibility 领袖、军队统帅及政府职位表决的选民来源
  * @param voterPositionId 选民来源为职位成员时所使用的职位 ID
  */
 public record NationGovernment(String id, String displayName,
@@ -37,7 +37,7 @@ public record NationGovernment(String id, String displayName,
         ALL_NATION_RESIDENTS,
         /** 每个下属城镇的 WDER 城镇领袖。 */
         TOWN_LEADERS,
-        /** 指定政府职位的在籍成员，并包括国家领袖。 */
+        /** 指定职位中拥有国家投票权限节点的在籍成员，并包括国家领袖。 */
         POSITION_HOLDERS
     }
 
