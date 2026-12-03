@@ -49,6 +49,7 @@ class PluginConfigurationTest {
         assertTrue(exported.contains("config/culture/doctrines/gardin233/wder/war.yml"));
         assertFalse(exported.contains("config/culture/doctrines/namespace/wde/war.yml"));
         assertTrue(exported.contains("config/culture/inspirations/arrow_armor_piercing.yml"));
+        assertTrue(exported.contains("config/culture/inspirations/loyalty_trade.yml"));
         assertTrue(exported.contains("config/culture/collapses/wild_outburst.yml"));
         assertTrue(exported.contains("lang/en/messages.yml"));
         assertFalse(exported.contains("lang/es/messages.yml"));
@@ -720,12 +721,27 @@ class PluginConfigurationTest {
 
         assertEquals(1.0D,
                 culture.getDouble("mood.inspiration.effects.arrowArmorPiercing.weight"), 0D);
+        assertTrue(culture.getBoolean("mood.inspiration.effects.loyaltyTrade.enabled"));
+        assertEquals(1.0D,
+                culture.getDouble("mood.inspiration.effects.loyaltyTrade.weight"), 0D);
         assertEquals(1.0D,
                 culture.getDouble("mood.collapse.effects.darkVision.weight"), 0D);
         assertEquals("moderate",
                 culture.getString("mood.collapse.effects.darkVision.severity"));
         assertEquals("severe",
                 culture.getString("mood.collapse.effects.wildOutburst.severity"));
+    }
+
+    @Test
+    void addsLoyaltyTradeInspirationToExistingLoyaltyMeme() {
+        var culture = new YamlConfiguration();
+        culture.set("memes.registry.loyalty.title", "赤胆忠心");
+        culture.set("memes.registry.loyalty.moodEffects.inspiration", List.of("custom_effect"));
+
+        new CultureConfigRepair(culture, "default").apply();
+
+        assertEquals(List.of("custom_effect", "loyalty_trade"),
+                culture.getStringList("memes.registry.loyalty.moodEffects.inspiration"));
     }
 
     @Test

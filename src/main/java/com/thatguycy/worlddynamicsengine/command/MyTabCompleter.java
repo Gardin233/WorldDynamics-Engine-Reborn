@@ -69,6 +69,7 @@ public class MyTabCompleter implements TabCompleter {
                 completions.add("org"); // Added 'org'
                 completions.add("ideology");
                 completions.add("mood");
+                completions.add("health");
                 // 按需添加更多一级选项
             } else if (rootArg.equals("gift")) {
                 if (args.length == 2) completions.addAll(onlinePlayerNames);

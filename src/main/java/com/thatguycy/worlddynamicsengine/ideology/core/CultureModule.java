@@ -255,6 +255,7 @@ public final class CultureModule {
     public RitualMoodDoctrineManager getRitualMoodDoctrineManager() { return ritualMoodDoctrineManager; }
     public IdeologyTreasuryManager getIdeologyTreasuryManager() { return ideologyTreasuryManager; }
     public FoodDoctrineManager getFoodDoctrineManager() { return foodDoctrineManager; }
+    public PotionDoctrineManager getPotionDoctrineManager() { return potionDoctrineManager; }
     public RelicManager getRelicManager() { return relicManager; }
     public DoctrineBuffManager getDoctrineBuffManager() { return doctrineBuffManager; }
     public MoodManager getMoodManager() { return moodManager; }

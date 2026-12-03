@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Random;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TranslatableComponent;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -22,6 +24,21 @@ class RandomTextRewardPoolTest {
     @BeforeAll
     static void startMockServer() {
         MockBukkit.mock();
+    }
+
+    @Test
+    void rewardItemNamesRemainClientLocalizedTranslatableComponents() {
+        RandomTextRewardPool.Reward reward = new RandomTextRewardPool.Reward(
+                BigDecimal.ZERO, new org.bukkit.inventory.ItemStack(Material.DIAMOND, 3));
+
+        String encodedName = reward.itemName();
+        Component rendered = RandomTextItemText.component(encodedName);
+
+        assertTrue(rendered.children().stream()
+                .filter(TranslatableComponent.class::isInstance)
+                .map(TranslatableComponent.class::cast)
+                .anyMatch(component -> Material.DIAMOND.translationKey().equals(component.key())));
+        assertFalse(encodedName.contains("Diamond"));
     }
 
     @AfterAll

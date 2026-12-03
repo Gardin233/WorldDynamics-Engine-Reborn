@@ -2,15 +2,38 @@ package com.thatguycy.worlddynamicsengine.manager.ideology.doctrine;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.thatguycy.worlddynamicsengine.model.WDEresident;
 import java.util.Map;
+import java.util.UUID;
+import org.bukkit.Material;
 import org.junit.jupiter.api.Test;
 
 /**
  * 验证 {@code FoodDoctrineManager} 的预期行为及关键边界条件。
  */
 class FoodDoctrineManagerTest {
+    @Test
+    void configuredFoodMaterialsIgnoreSurroundingWhitespace() {
+        assertEquals(Material.RABBIT, FoodDoctrineManager.matchConfiguredMaterial(" RABBIT  "));
+        assertEquals(Material.GOLDEN_CARROT,
+                FoodDoctrineManager.matchConfiguredMaterial("  GOLDEN_CARROT "));
+        assertNull(FoodDoctrineManager.matchConfiguredMaterial("   "));
+    }
+
+    @Test
+    void dehumanizedResidentsAreUnaffectedByFoodMoodRules() {
+        WDEresident resident = new WDEresident(UUID.randomUUID(), "Player");
+        assertTrue(FoodDoctrineManager.shouldApplyFoodMoodChange(resident));
+
+        resident.setDehumanized(true);
+
+        assertFalse(FoodDoctrineManager.shouldApplyFoodMoodChange(resident));
+        assertFalse(FoodDoctrineManager.shouldApplyFoodMoodChange(null));
+    }
+
     @Test
     void tierMoodChangeIsAllowedWhenNoDietaryDoctrineApplies() {
         FoodDoctrineManager.Assessment assessment = FoodDoctrineManager.evaluate(

@@ -102,18 +102,15 @@ public final class MoodManager {
 
     public boolean isMoodExempt(Player player) {
         if (player == null) return false;
-        if (player.isOp() || player.getGameMode() == GameMode.CREATIVE) return true;
-        WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
-        return resident != null && resident.isDehumanized();
+        return player.isOp() || player.getGameMode() == GameMode.CREATIVE;
     }
 
     private boolean shouldRecordExemptMoodPreview(Player player) {
         if (player == null || (!player.isOp() && player.getGameMode() != GameMode.CREATIVE)) return false;
-        WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
-        return resident == null || !resident.isDehumanized();
+        return true;
     }
 
-    /** 允许豁免测试模式计算仅用于显示的结果，同时继续排除非人化玩家。 */
+    /** 允许豁免测试模式计算仅用于显示的结果。 */
     public boolean shouldProcessMoodAction(Player player) {
         return player != null && (!isMoodExempt(player) || shouldRecordExemptMoodPreview(player));
     }
@@ -351,7 +348,7 @@ public final class MoodManager {
     public boolean applyTemporaryMoodChange(UUID residentUuid, String source, int delta, long durationMillis) {
         if (residentUuid == null || delta == 0 || !plugin.religionEnabled) return false;
         WDEresident resident = plugin.getResidentManager().getResident(residentUuid);
-        if (resident == null || resident.isDehumanized()) return false;
+        if (resident == null) return false;
         Player player = Bukkit.getPlayer(residentUuid);
         if (player != null ? isMoodExempt(player) : Bukkit.getOfflinePlayer(residentUuid).isOp()) {
             if (shouldRecordExemptMoodPreview(player)) {
@@ -381,12 +378,12 @@ public final class MoodManager {
         boolean exempt = player != null ? isMoodExempt(player) : Bukkit.getOfflinePlayer(residentUuid).isOp();
         if (exempt && shouldRecordExemptMoodPreview(player)) {
             replaceExemptPersistentPreview(residentUuid, sourcePrefix,
-                    plugin.religionEnabled && !resident.isDehumanized() ? source : null,
-                    plugin.religionEnabled && !resident.isDehumanized() ? delta : 0);
+                    plugin.religionEnabled ? source : null,
+                    plugin.religionEnabled ? delta : 0);
         } else {
             clearExemptPersistentPreview(residentUuid, sourcePrefix);
         }
-        String appliedSource = plugin.religionEnabled && !exempt && !resident.isDehumanized()
+        String appliedSource = plugin.religionEnabled && !exempt
                 ? source : null;
         int appliedDelta = appliedSource == null ? 0 : delta;
         if (!resident.replacePersistentMoodChanges(sourcePrefix, appliedSource, appliedDelta)) return false;

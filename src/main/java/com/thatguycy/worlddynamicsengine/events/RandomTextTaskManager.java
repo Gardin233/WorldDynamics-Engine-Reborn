@@ -16,7 +16,6 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
@@ -306,7 +305,7 @@ public final class RandomTextTaskManager {
     }
 
     private Component component(String text) {
-        return LegacyComponentSerializer.legacySection().deserialize(text == null ? "" : text);
+        return RandomTextItemText.component(text);
     }
 
     /**

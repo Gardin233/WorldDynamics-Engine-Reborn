@@ -1,0 +1,46 @@
+# 单项疾病配置；新增疾病时复制本文件并用文件名作为疾病 ID。
+enabled: true
+name:
+  zh_cn: 疟疾
+  en: Malaria
+
+# 首次由管理员添加时写入居民档案的百分比。
+initial:
+  severity: 1.0
+  immunity: 0.0
+
+# 每个在线分钟增加的基础百分比。治疗效率只放大免疫值增长。
+progression:
+  severityPerMinute: 0.14
+  immunityPerMinute: 0.1
+
+# 满血时达到该治疗效率；生命值为 1 时效率为 0。
+treatment:
+  maximumEfficiency: 50.0
+
+# 严重度阶段区间为闭区间；严重度显示保留一位小数。
+stages:
+  mild:
+    name:
+      zh_cn: 轻度
+      en: Mild
+    minimumSeverity: 0.0
+    maximumSeverity: 24.9
+  moderate:
+    name:
+      zh_cn: 中度
+      en: Moderate
+    minimumSeverity: 25.0
+    maximumSeverity: 49.9
+  severe:
+    name:
+      zh_cn: 重度
+      en: Severe
+    minimumSeverity: 50.0
+    maximumSeverity: 74.9
+  critical:
+    name:
+      zh_cn: 危重
+      en: Critical
+    minimumSeverity: 75.0
+    maximumSeverity: 100.0

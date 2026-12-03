@@ -56,6 +56,11 @@ public final class AdminTabCompleter {
             case "town" -> plugin.getTownManager().getAllTowns().forEach(t -> values.add(t.getTownName()));
             case "org" -> values.addAll(plugin.getOrgManager().getAllOrganizationNames());
             case "ideology" -> values.addAll(plugin.getReligionManager().getAllReligionNames());
+            case "disease" -> {
+                if (plugin.getBodyConditionManager() != null) {
+                    values.addAll(plugin.getBodyConditionManager().getDiseaseIds());
+                }
+            }
             case "player", "founderPlayer", "candidate" -> {
                 plugin.getResidentManager().getAllResidents().forEach(r -> values.add(r.getUsername()));
                 com.palmergames.bukkit.towny.TownyUniverse.getInstance().getResidents().forEach(r -> values.add(r.getName()));

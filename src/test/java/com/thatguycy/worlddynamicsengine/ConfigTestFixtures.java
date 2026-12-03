@@ -22,7 +22,8 @@ public final class ConfigTestFixtures {
             Map.entry("consolation", "consolation"),
             Map.entry("action_incentive", "actionIncentive"),
             Map.entry("mining_incentive", "miningIncentive"),
-            Map.entry("stretch", "stretch"));
+            Map.entry("stretch", "stretch"),
+            Map.entry("loyalty_trade", "loyaltyTrade"));
     private static final Map<String, String> COLLAPSE_CONFIG_KEYS = Map.ofEntries(
             Map.entry("sad_wander", "sadWander"),
             Map.entry("dark_vision", "darkVision"),

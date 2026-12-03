@@ -305,6 +305,7 @@ public class HelpCommand implements CommandExecutor {
         }
         lines.add(TextColors.YELLOW + "/wde background status" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_background_status"));
         lines.add(TextColors.YELLOW + "/wde mood" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_mood_details"));
+        lines.add(TextColors.YELLOW + "/wde health" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_health"));
         lines.add(TextColors.YELLOW + "/wde rally <nation|town>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_rally"));
         lines.add(TextColors.YELLOW + "/wde gift <player> <amount> [currency]" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_gift"));
         lines.add(TextColors.YELLOW + "/wde alms <player|accept|reject> ..." + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_alms"));

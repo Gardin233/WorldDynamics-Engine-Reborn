@@ -928,6 +928,9 @@ public final class MentalCollapseManager implements Listener {
         boolean dehumanizedByCollapse = effect == CollapseEffect.HUMANITY_COLLAPSE;
         if (dehumanizedByCollapse) {
             resident.setDehumanized(true);
+            if (plugin.getNonhumanizationMoodManager() != null) {
+                plugin.getNonhumanizationMoodManager().refreshResident(uuid);
+            }
             if (player != null && plugin.getInspirationManager() != null) {
                 plugin.getInspirationManager().clearStretchInspiration(player);
             }

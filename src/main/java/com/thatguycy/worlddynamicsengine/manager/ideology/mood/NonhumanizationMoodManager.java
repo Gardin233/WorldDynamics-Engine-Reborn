@@ -11,13 +11,16 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.scheduler.BukkitTask;
 
-/** 维护非人化戒律所需的永久羞耻心情修正。 */
+/** 维护非人化戒律的永久心情修正。 */
 public final class NonhumanizationMoodManager implements Listener {
     private static final String DOCTRINE_ID = "gardin233:wder/nonhumanization";
     private static final String REQUIRED_ATTITUDE = DOCTRINE_ID + "/required";
     private static final String SOURCE_PREFIX = "nonhumanization_shame|";
     private static final String SOURCE = SOURCE_PREFIX + "permanent";
+    private static final String VOID_DELIGHT_PREFIX = "void_delight|";
+    private static final String VOID_DELIGHT_SOURCE = VOID_DELIGHT_PREFIX + "permanent";
     private static final int SHAME_PENALTY = -15;
+    private static final int VOID_DELIGHT_BONUS = 8;
     private static final long REFRESH_PERIOD_TICKS = 100L;
 
     private final WorldDynamicsEngine plugin;
@@ -69,6 +72,10 @@ public final class NonhumanizationMoodManager implements Listener {
         int delta = source == null ? 0 : SHAME_PENALTY;
         plugin.getMoodManager().replacePersistentMoodModifier(
                 residentUuid, SOURCE_PREFIX, source, delta);
+        String delightSource = resident.isDehumanized() ? VOID_DELIGHT_SOURCE : null;
+        int delightDelta = delightSource == null ? 0 : VOID_DELIGHT_BONUS;
+        plugin.getMoodManager().replacePersistentMoodModifier(
+                residentUuid, VOID_DELIGHT_PREFIX, delightSource, delightDelta);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

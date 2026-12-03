@@ -21,7 +21,6 @@ import java.util.Set;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -378,13 +377,13 @@ abstract class RandomTextEvent implements GameEvent {
                 player.getInventory().addItem(item).values().forEach(overflow ->
                         player.getWorld().dropItemNaturally(player.getLocation(), overflow));
             }
-            player.sendMessage(plugin.formatLocaleMessage(player.getLocale(),
-                    "random_text_event_reward_item", reward.itemName()));
+            player.sendMessage(component(plugin.formatLocaleMessage(player.getLocale(),
+                    "random_text_event_reward_item", reward.itemName())));
         }
     }
 
     private Component component(String text) {
-        return LegacyComponentSerializer.legacySection().deserialize(text == null ? "" : text);
+        return RandomTextItemText.component(text);
     }
 
     /**

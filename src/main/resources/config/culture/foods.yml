@@ -67,6 +67,8 @@ quality:
     moodBonus: 5
     vanilla:
       - GOLDEN_APPLE
+      - GOLDEN_CARROT
+      - RABBIT_STEW
     craftengine: []
   luxury:
     moodBonus: 10
@@ -76,8 +78,16 @@ quality:
   disgusting:
     moodPenalty: 5
     vanilla:
-      - ROTTEN_FLESH
-      - POISONOUS_POTATO
-      - SPIDER_EYE
       - PUFFERFISH
+      - COD
+      - SALMON
+      - TROPICAL_FISH
+      - ROTTEN_FLESH
+      - SPIDER_EYE
+      - POISONOUS_POTATO
+      - BEEF
+      - CHICKEN
+      - MUTTON
+      - PORKCHOP
+      - RABBIT
     craftengine: []

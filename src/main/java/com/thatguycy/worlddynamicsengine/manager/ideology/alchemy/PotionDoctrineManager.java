@@ -71,6 +71,20 @@ public final class PotionDoctrineManager implements Listener {
         reload();
     }
 
+    public AlchemyDependencyStatus getDependencyStatus(WDEresident resident, long now) {
+        if (resident == null || resident.getAlchemyDependencyPercent() <= 0) return null;
+        double satisfaction = resident.getAlchemySatisfactionAt(
+                now, satisfactionDecayPerHour, maxDependencyDecayAccelerationPercent);
+        AlchemyDependencyCalculator.Stage stage = AlchemyDependencyCalculator.stageAt(
+                satisfaction, satisfiedMinimum, deficientMinimum, cravingMinimum);
+        return new AlchemyDependencyStatus(
+                resident.getAlchemyDependencyPercent(), satisfaction, stage.id());
+    }
+
+    public record AlchemyDependencyStatus(int dependencyPercent, double satisfaction,
+                                          String stageId) {
+    }
+
     public void reload() {
         var config = plugin.getIdeologyConfig();
         enabled = config == null || config.getBoolean(CONFIG_PATH + "enabled", true);

@@ -4,6 +4,7 @@ import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
 import com.thatguycy.worlddynamicsengine.util.TextColors;
 import com.thatguycy.worlddynamicsengine.util.WeightedSelector;
+import io.papermc.paper.event.player.PlayerTradeEvent;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -36,6 +37,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.Location;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
@@ -52,6 +54,7 @@ public final class InspirationManager implements Listener {
     public static final String ACTION_INCENTIVE = "action_incentive";
     public static final String MINING_INCENTIVE = "mining_incentive";
     public static final String STRETCH = "stretch";
+    public static final String LOYALTY_TRADE = "loyalty_trade";
     private static final String STRETCH_BLOCK_MODIFIER = "stretch_block_interaction_range";
     private static final String STRETCH_ENTITY_MODIFIER = "stretch_entity_interaction_range";
 
@@ -72,7 +75,10 @@ public final class InspirationManager implements Listener {
         if (config == null || config.getBoolean(path + "meleeArmorPiercing.enabled", true)) {
             effects.add(MELEE_ARMOR_PIERCING);
         }
-        if (isEffectEnabled(ANIMAL_TAMING) && hasMemeInspiration(player, ANIMAL_TAMING)) {
+        WDEresident resident = plugin.getResidentManager() == null ? null
+                : plugin.getResidentManager().getResident(player.getUniqueId());
+        if (isEffectEnabled(ANIMAL_TAMING) && hasMemeInspiration(player, ANIMAL_TAMING)
+                && canReceiveInspiration(resident, ANIMAL_TAMING)) {
             effects.add(ANIMAL_TAMING);
         }
         if (isEffectEnabled(NIGHTINGALE) && hasMemeInspiration(player, NIGHTINGALE)) {
@@ -89,6 +95,9 @@ public final class InspirationManager implements Listener {
         }
         if (isEffectEnabled(STRETCH) && hasMemeInspiration(player, STRETCH)) {
             effects.add(STRETCH);
+        }
+        if (isEffectEnabled(LOYALTY_TRADE) && hasMemeInspiration(player, LOYALTY_TRADE)) {
+            effects.add(LOYALTY_TRADE);
         }
         return List.copyOf(effects);
     }
@@ -113,6 +122,7 @@ public final class InspirationManager implements Listener {
             case ACTION_INCENTIVE -> "actionIncentive";
             case MINING_INCENTIVE -> "miningIncentive";
             case STRETCH -> "stretch";
+            case LOYALTY_TRADE -> "loyaltyTrade";
             default -> null;
         };
         return configKey == null ? 0D
@@ -125,7 +135,7 @@ public final class InspirationManager implements Listener {
             return false;
         }
         WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
-        if (resident == null || resident.isDehumanized() || resident.hasPendingInspiration()) {
+        if (!canReceiveInspiration(resident, effectId) || resident.hasPendingInspiration()) {
             return false;
         }
         if (NIGHTINGALE.equals(effectId)) {
@@ -151,6 +161,11 @@ public final class InspirationManager implements Listener {
         return true;
     }
 
+    static boolean canReceiveInspiration(WDEresident resident, String effectId) {
+        return resident != null
+                && !(resident.isDehumanized() && ANIMAL_TAMING.equals(effectId));
+    }
+
     private boolean isEffectEnabled(String effectId) {
         var config = plugin.getIdeologyConfig();
         String path = "mood.inspiration.effects.";
@@ -171,6 +186,8 @@ public final class InspirationManager implements Listener {
                     || config.getBoolean(path + "miningIncentive.enabled", true);
             case STRETCH -> config == null
                     || config.getBoolean(path + "stretch.enabled", true);
+            case LOYALTY_TRADE -> config == null
+                    || config.getBoolean(path + "loyaltyTrade.enabled", true);
             default -> false;
         };
     }
@@ -259,7 +276,7 @@ public final class InspirationManager implements Listener {
         removeStretchModifiers(player);
 
         WDEresident resident = plugin.getResidentManager().getResident(uuid);
-        if (resident == null || resident.isDehumanized()) return;
+        if (resident == null) return;
         long expiresAt = resident.getStretchInspirationExpiresAt();
         if (expiresAt <= System.currentTimeMillis()) {
             if (expiresAt > 0L) {
@@ -380,13 +397,52 @@ public final class InspirationManager implements Listener {
         return false;
     }
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlayerTrade(PlayerTradeEvent event) {
+        Player player = event.getPlayer();
+        if (player.isOp() || player.getGameMode() == GameMode.CREATIVE
+                || !isEffectEnabled(LOYALTY_TRADE)
+                || plugin.getResidentManager() == null) {
+            return;
+        }
+        WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
+        if (resident == null || resident.getInspirationCharges(LOYALTY_TRADE) <= 0) {
+            return;
+        }
+
+        List<ItemStack> refund = LoyaltyTradeRefund.calculate(event.getTrade());
+        if (!resident.consumeInspirationCharge(LOYALTY_TRADE)) return;
+        plugin.getResidentManager().saveResident(resident);
+
+        Location tradeLocation = player.getLocation().clone();
+        if (!refund.isEmpty()) {
+            Bukkit.getScheduler().runTask(plugin, () -> returnTradeItems(player, tradeLocation, refund));
+        }
+        String effectName = plugin.getLocaleMessage("mood_inspiration_effect_" + LOYALTY_TRADE);
+        player.sendMessage(TextColors.translateAlternateColorCodes('&',
+                plugin.formatLocaleMessage("mood_inspiration_consumed", effectName)));
+    }
+
+    private void returnTradeItems(Player player, Location tradeLocation, List<ItemStack> refund) {
+        if (player.isOnline()) {
+            Map<Integer, ItemStack> leftovers = player.getInventory().addItem(
+                    refund.stream().map(ItemStack::clone).toArray(ItemStack[]::new));
+            Location dropLocation = player.getLocation();
+            leftovers.values().forEach(item -> dropLocation.getWorld().dropItemNaturally(dropLocation, item));
+            return;
+        }
+        if (tradeLocation.getWorld() != null) {
+            refund.forEach(item -> tradeLocation.getWorld().dropItemNaturally(tradeLocation, item.clone()));
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEntityInteract(PlayerInteractEntityEvent event) {
         EquipmentSlot hand = event.getHand() == null ? EquipmentSlot.HAND : event.getHand();
         Player player = event.getPlayer();
         if (player.isOp() || player.getGameMode() == GameMode.CREATIVE) return;
         WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
-        if (resident == null || resident.isDehumanized()) return;
+        if (resident == null) return;
         if (grantConsolation(event, player, resident)) return;
         if (!isEffectEnabled(ANIMAL_TAMING)
                 || resident.getInspirationCharges(ANIMAL_TAMING) <= 0) return;
@@ -395,6 +451,7 @@ public final class InspirationManager implements Listener {
         ItemStack held = getHandItem(player, hand);
         if (target instanceof Tameable tameable && !tameable.isTamed()
                 && isTamingItem(tameable, held)) {
+            if (resident.isDehumanized()) return;
             event.setCancelled(true);
             EntityTameEvent tameEvent = new EntityTameEvent((LivingEntity) target, player);
             Bukkit.getPluginManager().callEvent(tameEvent);
@@ -421,6 +478,15 @@ public final class InspirationManager implements Listener {
             return;
         }
         if (breedFromSingleAnimal(player, resident, animal, hand)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void preventDehumanizedTaming(EntityTameEvent event) {
+        if (!(event.getOwner() instanceof Player player)) return;
+        WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
+        if (resident != null && resident.isDehumanized()) {
             event.setCancelled(true);
         }
     }
@@ -558,7 +624,7 @@ public final class InspirationManager implements Listener {
     private void applyInspiration(EntityDamageByEntityEvent event, Player player, String effectId) {
         WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
         if (player.isOp() || !isEffectEnabled(effectId)
-                || resident == null || resident.isDehumanized() || resident.getInspirationCharges(effectId) <= 0
+                || resident == null || resident.getInspirationCharges(effectId) <= 0
                 || !event.isApplicable(EntityDamageEvent.DamageModifier.ARMOR)) {
             return;
         }

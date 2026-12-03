@@ -219,7 +219,7 @@ class WDEresidentMoodTest {
     }
 
     @Test
-    void dehumanizedStatusLocksMoodAtFiftyAndBlocksAllChanges() {
+    void dehumanizedStatusKeepsMoodChangesAndPersistentModifiersActive() {
         WDEresident resident = new WDEresident(UUID.randomUUID(), "Player");
         long now = System.currentTimeMillis();
         resident.addMoodChange("relief", 40, now + 60_000L);
@@ -232,18 +232,21 @@ class WDEresidentMoodTest {
         assertTrue(resident.getActiveMoodChanges(now).isEmpty());
         assertEquals(0, resident.getInspirationCharges("arrow_armor_piercing"));
         assertEquals(0, resident.getInspirationCharges("animal_taming"));
-        assertEquals(50, resident.addMoodChange("manual", -25, now + 60_000L));
+        assertEquals(25, resident.addMoodChange("manual", -25, now + 60_000L));
+        assertTrue(resident.replacePersistentMoodChanges(
+                "void_delight|", "void_delight|permanent", 8));
+        assertEquals(33, resident.getMoodAt(now));
 
         WDEresident restored = WDEresident.deserialize(resident.serialize());
         assertTrue(restored.isDehumanized());
-        assertEquals(50, restored.getMood());
-        assertTrue(restored.getActiveMoodChanges(now).isEmpty());
-        assertFalse(restored.replacePersistentMoodChanges("doctrine|armor|",
+        assertEquals(33, restored.getMood());
+        assertEquals(2, restored.getActiveMoodChanges(now).size());
+        assertTrue(restored.replacePersistentMoodChanges("doctrine|armor|",
                 "doctrine|armor|attitude|violation", -20));
-        assertEquals(50, restored.getMood());
+        assertEquals(13, restored.getMood());
         restored.setDehumanized(false);
         assertFalse(restored.isDehumanized());
-        assertEquals(60, restored.addMoodChange("manual", 10, now + 60_000L));
+        assertEquals(23, restored.addMoodChange("manual", 10, now + 60_000L));
     }
 
     @Test

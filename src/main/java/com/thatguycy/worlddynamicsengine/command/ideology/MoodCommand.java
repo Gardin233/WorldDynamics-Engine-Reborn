@@ -39,14 +39,16 @@ public final class MoodCommand implements CommandExecutor {
         send(sender, "mood_details_header", moods.getMood(player));
         WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
         sendInspirationStatus(sender, resident);
+        if (resident != null && resident.isDehumanized()) {
+            send(sender, "mood_details_dehumanized");
+        }
         long now = System.currentTimeMillis();
         moods.pruneExemptMoodPreviews();
         MoodManager.ExpectationBreakdown expectation = moods.getExpectationBreakdown(player);
         if (moods.isMoodExempt(player)) {
             sendExpectation(sender, expectation);
-            String exemptionMessage = resident != null && resident.isDehumanized()
-                    ? "mood_details_dehumanized"
-                    : player.isOp() ? "mood_details_op_exempt" : "mood_details_creative_exempt";
+            String exemptionMessage = player.isOp()
+                    ? "mood_details_op_exempt" : "mood_details_creative_exempt";
             send(sender, exemptionMessage);
             sendMoodEntries(sender, moods.getExemptMoodPreviews(player, now), now);
             return true;
@@ -161,6 +163,9 @@ public final class MoodCommand implements CommandExecutor {
         }
         if (source.startsWith("nonhumanization_shame|")) {
             return message("mood_details_source_humanity_shame");
+        }
+        if (source.startsWith("void_delight|")) {
+            return message("mood_details_source_void_delight");
         }
         String[] doctrineParts = parseDoctrineSource(source);
         if (doctrineParts != null) {

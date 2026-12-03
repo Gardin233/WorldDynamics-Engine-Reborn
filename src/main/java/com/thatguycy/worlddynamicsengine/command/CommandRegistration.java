@@ -4,6 +4,7 @@ import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import com.thatguycy.worlddynamicsengine.manager.inn.InnManager;
 import com.thatguycy.worlddynamicsengine.command.admin.AdminCommand;
 import com.thatguycy.worlddynamicsengine.command.background.BackgroundCommand;
+import com.thatguycy.worlddynamicsengine.command.HealthCommand;
 import com.thatguycy.worlddynamicsengine.command.diplomacy.ContractCommand;
 import com.thatguycy.worlddynamicsengine.command.diplomacy.DiplomacyCommand;
 import com.thatguycy.worlddynamicsengine.command.economy.GiftCommand;
@@ -57,6 +58,7 @@ public final class CommandRegistration {
                 nations, towns, residents, religions, economy,
                 plugin.getIdeologyChurchManager(), plugin.getIdeologyRitualManager()));
         handler.registerSubCommand("mood", new MoodCommand(plugin));
+        handler.registerSubCommand("health", new HealthCommand(plugin));
         handler.registerSubCommand("diplomacy", new DiplomacyCommand(nations, residents, economy, organizations));
         handler.registerSubCommand("contract", new ContractCommand(plugin, plugin.getContractManager()));
         var giftCommand = new GiftCommand(plugin, plugin.getPlayerGiftManager());

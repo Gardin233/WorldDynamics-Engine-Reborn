@@ -348,15 +348,7 @@ final class RandomTextRewardPool {
                 if (meta != null && meta.hasDisplayName() && !meta.getDisplayName().isBlank()) {
                     name = meta.getDisplayName();
                 } else {
-                    String[] words = item.getType().name().toLowerCase(Locale.ROOT).split("_");
-                    StringBuilder materialName = new StringBuilder();
-                    for (String word : words) {
-                        if (materialName.length() > 0) {
-                            materialName.append(' ');
-                        }
-                        materialName.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
-                    }
-                    name = materialName.toString();
+                    name = RandomTextItemText.translatableName(item.getType().translationKey());
                 }
                 names.add(item.getAmount() + "x " + name);
             }

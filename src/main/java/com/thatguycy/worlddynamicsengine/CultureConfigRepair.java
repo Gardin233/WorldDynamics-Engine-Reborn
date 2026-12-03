@@ -150,6 +150,7 @@ final class CultureConfigRepair {
                 Map.entry("mood.inspiration.effects.miningIncentive.durationMinutes", 15),
                 Map.entry("mood.inspiration.effects.stretch.enabled", true),
                 Map.entry("mood.inspiration.effects.stretch.durationMinutes", 15),
+                Map.entry("mood.inspiration.effects.loyaltyTrade.enabled", true),
                 Map.entry("mood.instantActions.animalKilling.compliant", 1),
                 Map.entry("mood.instantActions.animalKilling.violation", 1),
                 Map.entry("mood.instantActions.humanMeat.compliant", 1),
@@ -277,6 +278,7 @@ final class CultureConfigRepair {
                 Map.entry("mood.inspiration.effects.actionIncentive.weight", 1.0D),
                 Map.entry("mood.inspiration.effects.miningIncentive.weight", 1.0D),
                 Map.entry("mood.inspiration.effects.stretch.weight", 1.0D),
+                Map.entry("mood.inspiration.effects.loyaltyTrade.weight", 1.0D),
                 Map.entry("mood.collapse.effects.sadWander.severity", "mild"),
                 Map.entry("mood.collapse.effects.sadWander.weight", 1.0D),
                 Map.entry("mood.collapse.effects.darkVision.severity", "moderate"),
@@ -422,6 +424,7 @@ final class CultureConfigRepair {
         changed |= ensureProselytizerConsolationInspirationMigration();
         changed |= ensureNudistActionIncentiveInspirationMigration();
         changed |= ensureTunnelerMiningIncentiveInspirationMigration();
+        changed |= ensureLoyaltyTradeInspirationMigration();
         changed |= ensurePainVirtueMoodEffectMigration();
 
         return changed;
@@ -1084,6 +1087,16 @@ final class CultureConfigRepair {
         return true;
     }
 
+    private boolean ensureLoyaltyTradeInspirationMigration() {
+        String migrationPath = "internalMigrations.loyaltyTradeInspirationV1";
+        if (ideologyConfig.getBoolean(migrationPath, false)) return false;
+        if (ideologyConfig.contains("memes.registry.loyalty")) {
+            ensureMemeOutcomeEffect("loyalty", "inspiration", "loyalty_trade");
+        }
+        ideologyConfig.set(migrationPath, true);
+        return true;
+    }
+
     private void ensureMemeOutcomeEffect(String memeId, String outcome, String effectId) {
         String effectsPath = "memes.registry." + memeId + ".moodEffects." + outcome;
         Object configuredEffects = ideologyConfig.get(effectsPath);
@@ -1092,7 +1105,7 @@ final class CultureConfigRepair {
         } else if (configuredEffects instanceof Collection<?> effects) {
             boolean alreadyPresent = effects.stream()
                     .anyMatch(effect -> effectId.equalsIgnoreCase(String.valueOf(effect)));
-            if (!alreadyPresent && !effects.isEmpty()) {
+            if (!alreadyPresent) {
                 List<Object> updated = new ArrayList<>(effects);
                 updated.add(effectId);
                 ideologyConfig.set(effectsPath, updated);

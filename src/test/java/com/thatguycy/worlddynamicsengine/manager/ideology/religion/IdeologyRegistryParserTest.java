@@ -26,6 +26,8 @@ class IdeologyRegistryParserTest {
         assertEquals(List.of("animal_taming"),
                 config.getStringList("memes.registry.nature_primacy.moodEffects.inspiration"),
                 String.valueOf(config.get("memes.registry.nature_primacy")));
+        assertEquals(List.of("loyalty_trade"),
+                config.getStringList("memes.registry.loyalty.moodEffects.inspiration"));
         Map<String, IdeologyMemeDefinition> memes = new LinkedHashMap<>();
         Map<String, IdeologyDoctrineDefinition> doctrines = new LinkedHashMap<>();
         var warnings = new ArrayList<String>();
@@ -46,6 +48,7 @@ class IdeologyRegistryParserTest {
         assertTrue(doctrines.get("gardin233:wder/armor_wearing")
                 .getMemeConstraint("nudist").blocks("gardin233:wder/armor_wearing/fully_covered"));
         assertTrue(memes.get("nature_primacy").getOutcomeEffects("inspiration").contains("animal_taming"));
+        assertTrue(memes.get("loyalty").getOutcomeEffects("inspiration").contains("loyalty_trade"));
         assertTrue(memes.get("ritualist").getOutcomeEffects("collapse").contains("dark_vision"));
     }
 

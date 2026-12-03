@@ -86,6 +86,8 @@ public final class AdminCommand implements CommandExecutor {
             new Entry("background", "set", "<player> <role|childhood|adulthood> <id> confirm"),
             new Entry("background", "reset", "<player> <role|childhood|adulthood|all> confirm"),
             new Entry("economy", "orgbalance", "<org> <amount>"),
+            new Entry("health", "add", "<onlinePlayer> <disease>"),
+            new Entry("health", "remove", "<onlinePlayer> <disease>"),
             new Entry("event", "trigger", "<eventId> <town> [onlinePlayer]"),
             new Entry("event", "close", "<eventIdOrAll> <town> confirm")
     );
@@ -94,6 +96,7 @@ public final class AdminCommand implements CommandExecutor {
             Map.entry("<nation>", "<国家>"),
             Map.entry("<player>", "<玩家>"),
             Map.entry("<onlinePlayer>", "<在线玩家>"),
+            Map.entry("<disease>", "<疾病ID>"),
             Map.entry("<org>", "<集团>"),
             Map.entry("<town>", "<城镇>"),
             Map.entry("<target>", "<目标>"),
@@ -209,6 +212,8 @@ public final class AdminCommand implements CommandExecutor {
             Map.entry("background.set", "设置玩家背景"),
             Map.entry("background.reset", "重置玩家背景"),
             Map.entry("economy.orgbalance", "设置集团余额"),
+            Map.entry("health.add", "为在线玩家添加疾病记录"),
+            Map.entry("health.remove", "移除在线玩家的疾病记录"),
             Map.entry("event.trigger", "强制触发随机事件，包括文本事件 mislead_enemies"),
             Map.entry("event.close", "强制关闭城镇内指定类型或全部正在进行的事件"));
 
@@ -254,6 +259,7 @@ public final class AdminCommand implements CommandExecutor {
                 case "war" -> war(action, args);
                 case "ideology" -> ideology(action, args);
                 case "background" -> background(sender, action, args);
+                case "health" -> bodyCondition(sender, action, args);
                 case "event" -> event(sender, action, args);
                 case "economy" -> {
                     size(args, 5);
@@ -278,6 +284,18 @@ public final class AdminCommand implements CommandExecutor {
             audit.record(sender, args, "FAILED");
         }
         return true;
+    }
+
+    private void bodyCondition(CommandSender sender, String action, String[] args) {
+        size(args, 5);
+        Player target = org.bukkit.Bukkit.getPlayerExact(args[3]);
+        require(target != null, "admin_not_found");
+        var manager = plugin.getBodyConditionManager();
+        require(manager != null, "admin_operation_blocked");
+        boolean changed = action.equals("add")
+                ? manager.addDisease(target.getUniqueId(), args[4])
+                : manager.removeDisease(target.getUniqueId(), args[4]);
+        require(changed, "admin_operation_blocked");
     }
 
     private void help(CommandSender sender, int page) {
@@ -686,6 +704,7 @@ public final class AdminCommand implements CommandExecutor {
                 require(target != null, "admin_not_found");
                 WDEresident resident = plugin.getResidentManager().getResident(target.getUniqueId());
                 require(resident != null, "admin_not_found");
+                boolean wasDehumanized = resident.isDehumanized();
                 switch (a[4].toLowerCase(Locale.ROOT)) {
                     case "all" -> {
                         if (plugin.getMentalCollapseManager() != null) {
@@ -712,6 +731,12 @@ public final class AdminCommand implements CommandExecutor {
                         resident.clearInspirationCharges();
                     }
                     default -> throw new AdminFailure("admin_invalid_argument");
+                }
+                if (wasDehumanized || resident.isDehumanized()) {
+                    var nonhumanizationManager = plugin.getNonhumanizationMoodManager();
+                    if (nonhumanizationManager != null) {
+                        nonhumanizationManager.refreshResident(resident.getUserUUID());
+                    }
                 }
                 plugin.getResidentManager().saveResident(resident);
             }

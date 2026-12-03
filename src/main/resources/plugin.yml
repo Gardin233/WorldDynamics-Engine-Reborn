@@ -29,6 +29,7 @@ permissions:
       wde.admin.ideology: true
       wde.admin.background: true
       wde.admin.economy: true
+      wde.admin.health: true
       wde.admin.event: true
       wde.debug: true
       wde.reload: true
@@ -58,6 +59,9 @@ permissions:
     default: op
   wde.admin.economy:
     description: Manage organization balances.
+    default: op
+  wde.admin.health:
+    description: Manage player disease records.
     default: op
   wde.admin.event:
     description: Force random events in towns.

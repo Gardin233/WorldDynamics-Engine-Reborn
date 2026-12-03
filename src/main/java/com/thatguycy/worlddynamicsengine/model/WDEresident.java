@@ -59,6 +59,7 @@ public class WDEresident implements ConfigurationSerializable {
     private final List<MoodChange> moodChanges = new ArrayList<>();
     private final Map<String, Integer> persistentMoodChanges = new LinkedHashMap<>();
     private final Map<String, Integer> inspirationCharges = new LinkedHashMap<>();
+    private final Map<String, DiseaseStatus> diseases = new LinkedHashMap<>();
     private String activeCollapseId;
     private long activeCollapseExpiresAt;
     private Set<String> appliedBackgroundBonusIds;
@@ -240,12 +241,21 @@ public class WDEresident implements ConfigurationSerializable {
                 break;
             }
         }
-        if (isDehumanized()) {
-            moodChanges.clear();
-            persistentMoodChanges.clear();
-            inspirationCharges.clear();
-            stretchInspirationExpiresAt = 0L;
-            mood = 50;
+        Object rawDiseases = map.get("diseases");
+        if (rawDiseases instanceof Map<?, ?> diseaseEntries) {
+            for (Map.Entry<?, ?> entry : diseaseEntries.entrySet()) {
+                String diseaseId = normalizeDiseaseId(entry.getKey());
+                if (diseaseId.isBlank() || !(entry.getValue() instanceof Map<?, ?> diseaseData)) continue;
+                Object rawSeverity = diseaseData.get("severity");
+                Object rawImmunity = diseaseData.get("immunity");
+                Object rawTreatmentEfficiency = diseaseData.get("treatmentEfficiency");
+                if (rawSeverity instanceof Number severity && rawImmunity instanceof Number immunity) {
+                    double treatmentEfficiency = rawTreatmentEfficiency instanceof Number efficiency
+                            ? efficiency.doubleValue() : 50.0D;
+                    diseases.put(diseaseId, new DiseaseStatus(
+                            severity.doubleValue(), immunity.doubleValue(), treatmentEfficiency));
+                }
+            }
         }
         refreshMood(System.currentTimeMillis());
         this.activeCollapseId = normalizeStringValue(map.get("activeCollapseId"));
@@ -304,6 +314,11 @@ public class WDEresident implements ConfigurationSerializable {
         map.put("moodChanges", serializedMoodChanges);
         map.put("persistentMoodChanges", new LinkedHashMap<>(persistentMoodChanges));
         map.put("inspirationCharges", new LinkedHashMap<>(inspirationCharges));
+        Map<String, Object> serializedDiseases = new LinkedHashMap<>();
+        diseases.forEach((diseaseId, status) -> serializedDiseases.put(diseaseId,
+                Map.of("severity", status.severity(), "immunity", status.immunity(),
+                        "treatmentEfficiency", status.treatmentEfficiency())));
+        map.put("diseases", serializedDiseases);
         map.put("activeCollapseId", activeCollapseId);
         map.put("activeCollapseExpiresAt", activeCollapseExpiresAt);
         map.put("appliedBackgroundBonusIds", appliedBackgroundBonusIds);
@@ -565,14 +580,6 @@ public class WDEresident implements ConfigurationSerializable {
     }
 
     public void setMood(int mood) {
-        if (isDehumanized()) {
-            moodChanges.clear();
-            persistentMoodChanges.clear();
-            inspirationCharges.clear();
-            stretchInspirationExpiresAt = 0L;
-            this.mood = 50;
-            return;
-        }
         this.mood = clampMood(mood);
         moodChanges.clear();
         int delta = this.mood - 50;
@@ -600,7 +607,6 @@ public class WDEresident implements ConfigurationSerializable {
 
     /** 居民的灵感间隔到期时推进其灵感计时。 */
     public boolean advanceInspirationCheckIfDue(long now, long intervalMillis) {
-        if (isDehumanized()) return false;
         if (lastInspirationCheckAt <= 0L) {
             lastInspirationCheckAt = now;
             return false;
@@ -611,7 +617,7 @@ public class WDEresident implements ConfigurationSerializable {
     }
 
     public boolean addInspirationCharge(String effectId) {
-        if (isDehumanized() || effectId == null || effectId.isBlank()) return false;
+        if (effectId == null || effectId.isBlank()) return false;
         if (hasPendingInspiration()) return false;
         String normalizedId = effectId.trim().toLowerCase(java.util.Locale.ROOT);
         inspirationCharges.put(normalizedId, 1);
@@ -793,7 +799,6 @@ public class WDEresident implements ConfigurationSerializable {
     }
 
     public int addMoodChange(String source, int delta, long expiresAt) {
-        if (isDehumanized()) return 50;
         long now = System.currentTimeMillis();
         refreshMood(now);
         int boundedDelta = Math.max(-100, Math.min(100, delta));
@@ -808,7 +813,6 @@ public class WDEresident implements ConfigurationSerializable {
 
     /** 用当前值替换同一来源类别的所有持久心情变化。 */
     public boolean replacePersistentMoodChanges(String sourcePrefix, String source, int delta) {
-        if (isDehumanized()) return false;
         String normalizedPrefix = normalizeStringValue(sourcePrefix);
         if (normalizedPrefix.isBlank()) return false;
         String normalizedSource = normalizeStringValue(source);
@@ -841,15 +845,6 @@ public class WDEresident implements ConfigurationSerializable {
     /** 移除已过期的变化值，并从中立基准重新计算心情。 */
     public boolean refreshMood(long now) {
         int previous = mood;
-        if (isDehumanized()) {
-            boolean changed = !moodChanges.isEmpty() || !persistentMoodChanges.isEmpty() || mood != 50;
-            moodChanges.clear();
-            persistentMoodChanges.clear();
-            inspirationCharges.clear();
-            stretchInspirationExpiresAt = 0L;
-            mood = 50;
-            return changed;
-        }
         boolean removed = moodChanges.removeIf(change -> change.expiresAt() <= now);
         mood = calculateMood(now);
         return removed || mood != previous;
@@ -860,7 +855,6 @@ public class WDEresident implements ConfigurationSerializable {
     }
 
     public List<MoodChangeEntry> getActiveMoodChanges(long now) {
-        if (isDehumanized()) return List.of();
         List<MoodChangeEntry> changes = new ArrayList<>(moodChanges.stream()
                 .filter(change -> change.expiresAt() > now)
                 .map(change -> new MoodChangeEntry(change.source(), change.delta(), change.expiresAt()))
@@ -893,7 +887,6 @@ public class WDEresident implements ConfigurationSerializable {
     }
 
     private int calculateMood(long now) {
-        if (isDehumanized()) return 50;
         long total = 50L;
         for (MoodChange change : moodChanges) {
             if (change.expiresAt() > now) total += change.delta();
@@ -958,8 +951,55 @@ public class WDEresident implements ConfigurationSerializable {
         }
     }
 
+    public Map<String, DiseaseStatus> getDiseases() {
+        return Map.copyOf(diseases);
+    }
+
+    public DiseaseStatus getDiseaseStatus(String diseaseId) {
+        String normalizedId = normalizeDiseaseId(diseaseId);
+        return normalizedId.isBlank() ? null : diseases.get(normalizedId);
+    }
+
+    public boolean addDiseaseStatus(String diseaseId, double severity, double immunity) {
+        return addDiseaseStatus(diseaseId, severity, immunity, 50.0D);
+    }
+
+    public boolean addDiseaseStatus(String diseaseId, double severity, double immunity,
+                                    double treatmentEfficiency) {
+        String normalizedId = normalizeDiseaseId(diseaseId);
+        if (normalizedId.isBlank() || diseases.containsKey(normalizedId)) return false;
+        diseases.put(normalizedId, new DiseaseStatus(severity, immunity, treatmentEfficiency));
+        return true;
+    }
+
+    public boolean updateDiseaseStatus(String diseaseId, double severity, double immunity) {
+        String normalizedId = normalizeDiseaseId(diseaseId);
+        if (normalizedId.isBlank() || !diseases.containsKey(normalizedId)) return false;
+        return updateDiseaseStatus(normalizedId, severity, immunity,
+                diseases.get(normalizedId).treatmentEfficiency());
+    }
+
+    public boolean updateDiseaseStatus(String diseaseId, double severity, double immunity,
+                                      double treatmentEfficiency) {
+        String normalizedId = normalizeDiseaseId(diseaseId);
+        if (normalizedId.isBlank() || !diseases.containsKey(normalizedId)) return false;
+        DiseaseStatus updated = new DiseaseStatus(severity, immunity, treatmentEfficiency);
+        if (updated.equals(diseases.get(normalizedId))) return false;
+        diseases.put(normalizedId, updated);
+        return true;
+    }
+
+    public boolean removeDiseaseStatus(String diseaseId) {
+        String normalizedId = normalizeDiseaseId(diseaseId);
+        return !normalizedId.isBlank() && diseases.remove(normalizedId) != null;
+    }
+
     public static WDEresident deserialize(Map<String, Object> map) {
         return new WDEresident(map);
+    }
+
+    private String normalizeDiseaseId(Object value) {
+        return normalizeStringValue(value).trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     private Set<String> readStringSet(Object rawValue) {

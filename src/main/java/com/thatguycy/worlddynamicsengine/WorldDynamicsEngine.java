@@ -25,6 +25,7 @@ import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.AnimalResonan
 import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.BondingPainDoctrineManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.RanchingDoctrineManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.WarMoodDoctrineManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.alchemy.PotionDoctrineManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.governance.IdeologyTreasuryManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.inspiration.InspirationManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.mood.MentalCollapseManager;
@@ -61,6 +62,7 @@ import com.thatguycy.worlddynamicsengine.manager.governance.NationManager;
 import com.thatguycy.worlddynamicsengine.manager.governance.GovernmentPositionRegistryImpl;
 import com.thatguycy.worlddynamicsengine.manager.governance.NationGovernmentRegistryImpl;
 import com.thatguycy.worlddynamicsengine.manager.governance.ResidentManager;
+import com.thatguycy.worlddynamicsengine.manager.health.BodyConditionManager;
 import com.thatguycy.worlddynamicsengine.manager.governance.TownManager;
 import com.thatguycy.worlddynamicsengine.manager.history.IdeologyHistoryManager;
 import com.thatguycy.worlddynamicsengine.manager.history.TownHistoryManager;
@@ -104,6 +106,7 @@ public class WorldDynamicsEngine extends JavaPlugin {
     private GovernmentPositionRegistryImpl governmentPositionRegistry;
     private NationGovernmentRegistryImpl nationGovernmentRegistry;
     private ResidentManager residentManager;
+    private BodyConditionManager bodyConditionManager;
     private BackgroundManager backgroundManager;
     private BackgroundEditor builtInBackgroundEditor;
     private PlayerMenuManager playerMenuManager;
@@ -172,6 +175,7 @@ public class WorldDynamicsEngine extends JavaPlugin {
         getServer().getServicesManager().register(
                 NationGovernmentRegistry.class, nationGovernmentRegistry, this, ServicePriority.Normal);
         residentManager = new ResidentManager(this);
+        bodyConditionManager = new BodyConditionManager(this);
         contractManager = new ContractManager(this);
         backgroundManager = new BackgroundManager(this, residentManager);
         getServer().getServicesManager().register(
@@ -222,6 +226,7 @@ public class WorldDynamicsEngine extends JavaPlugin {
             moodPlaceholderIntegration = null;
         }
         cultureModule.stop();
+        if (bodyConditionManager != null) bodyConditionManager.stop();
         if (eventManager != null) {
             eventManager.stop();
             getServer().getServicesManager().unregister(RandomEventRegistry.class, eventManager);
@@ -343,6 +348,10 @@ public class WorldDynamicsEngine extends JavaPlugin {
         return residentManager;
     }
 
+    public BodyConditionManager getBodyConditionManager() {
+        return bodyConditionManager;
+    }
+
     public OrgManager getOrgManager() {
         return orgManager;
     }
@@ -457,6 +466,10 @@ public class WorldDynamicsEngine extends JavaPlugin {
 
     public com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.FoodDoctrineManager getFoodDoctrineManager() {
         return cultureModule.getFoodDoctrineManager();
+    }
+
+    public PotionDoctrineManager getPotionDoctrineManager() {
+        return cultureModule.getPotionDoctrineManager();
     }
 
     public RelicManager getRelicManager() {
@@ -697,6 +710,9 @@ public class WorldDynamicsEngine extends JavaPlugin {
     }
 
     private void registerListeners() {
+        if (bodyConditionManager != null) {
+            getServer().getPluginManager().registerEvents(bodyConditionManager, this);
+        }
         if (eventManager != null) {
             getServer().getPluginManager().registerEvents(eventManager, this);
         }
@@ -742,6 +758,7 @@ public class WorldDynamicsEngine extends JavaPlugin {
 
     private void startBackgroundTasks() {
         cultureModule.startActionTasks();
+        if (bodyConditionManager != null) bodyConditionManager.start();
         if (warScoreboardManager != null) warScoreboardManager.start();
         if (innManager != null) innManager.start();
         residentManager.syncWithTowny();

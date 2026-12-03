@@ -1,6 +1,7 @@
 package com.thatguycy.worlddynamicsengine.manager.ideology.doctrine;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
+import com.thatguycy.worlddynamicsengine.model.WDEresident;
 import java.io.File;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -96,9 +97,9 @@ public final class FoodDoctrineManager {
                     plugin.getLogger().warning("Invalid food category for " + type + ":" + entry.getKey());
                     continue;
                 }
-                if (type.equals("craftengine")) loadedCe.put(entry.getKey(), category);
+                if (type.equals("craftengine")) loadedCe.put(entry.getKey().trim(), category);
                 else {
-                    Material material = Material.matchMaterial(entry.getKey());
+                    Material material = matchConfiguredMaterial(entry.getKey());
                     if (material == null || material.isAir()) {
                         plugin.getLogger().warning("Invalid vanilla food mapping: " + entry.getKey());
                     } else loadedVanilla.put(material, category);
@@ -120,7 +121,7 @@ public final class FoodDoctrineManager {
         for (FoodTier tier : FoodTier.values()) {
             String tierPath = "quality." + tier.name().toLowerCase(Locale.ROOT);
             for (String materialName : config.getStringList(tierPath + ".vanilla")) {
-                Material material = Material.matchMaterial(materialName);
+                Material material = matchConfiguredMaterial(materialName);
                 if (material == null || material.isAir()) {
                     plugin.getLogger().warning("Invalid vanilla food tier mapping: " + materialName);
                 } else {
@@ -129,7 +130,7 @@ public final class FoodDoctrineManager {
             }
             for (String itemId : config.getStringList(tierPath + ".craftengine")) {
                 if (itemId != null && !itemId.isBlank()) {
-                    loadedCraftEngineTiers.put(itemId, tier);
+                    loadedCraftEngineTiers.put(itemId.trim(), tier);
                 }
             }
         }
@@ -173,6 +174,11 @@ public final class FoodDoctrineManager {
         return Math.max(0, Math.min(100, value));
     }
 
+    static Material matchConfiguredMaterial(String name) {
+        if (name == null || name.isBlank()) return null;
+        return Material.matchMaterial(name.trim());
+    }
+
     public FoodCategory classify(ItemStack item) {
         if (item == null || item.getType().isAir()) return null;
         var ce = plugin.getCraftEngineIntegration();
@@ -207,6 +213,7 @@ public final class FoodDoctrineManager {
             return;
         }
         var resident = plugin.getResidentManager().getResident(player.getUniqueId());
+        if (!shouldApplyFoodMoodChange(resident)) return;
         Assessment assessment = new Assessment(false, 0, 0, 0, 0, 0, List.of());
         Map<String, String> attitudes = plugin.getReligionManager().getMoodDoctrineAttitudes(resident);
         String instantAction = category == FoodCategory.HUMAN_MEAT ? "humanMeat" : null;
@@ -233,6 +240,10 @@ public final class FoodDoctrineManager {
             plugin.getMoodManager().applyTemporaryMoodChange(
                     player.getUniqueId(), source, moodChange, qualityDurationMillis);
         }
+    }
+
+    static boolean shouldApplyFoodMoodChange(WDEresident resident) {
+        return resident != null && !resident.isDehumanized();
     }
 
     static boolean shouldApplyTierMoodChange(Assessment assessment) {
