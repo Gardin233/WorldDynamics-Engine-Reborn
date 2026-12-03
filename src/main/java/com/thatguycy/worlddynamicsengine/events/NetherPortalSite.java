@@ -3,7 +3,6 @@ package com.thatguycy.worlddynamicsengine.events;
 import com.palmergames.bukkit.towny.object.Town;
 import com.palmergames.bukkit.towny.object.WorldCoord;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
@@ -43,11 +42,10 @@ final class NetherPortalSite {
             return null;
         }
         World world = town.getWorld();
-        List<WorldCoord> wildernessPlots = WildernessPlots.findBordering(town);
+        List<WorldCoord> wildernessPlots = WildernessPlots.weightedOrder(town, random);
         if (wildernessPlots.isEmpty()) {
             return null;
         }
-        Collections.shuffle(wildernessPlots, random);
 
         for (int attempt = 0; attempt < Math.max(1, attempts); attempt++) {
             WorldCoord plot = wildernessPlots.get(attempt % wildernessPlots.size());

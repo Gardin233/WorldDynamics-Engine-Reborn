@@ -23,8 +23,6 @@ refugees:
     4: 1.0
     5: 1.0
   spawn:
-    minimum-radius: 32
-    maximum-radius: 64
     location-attempts: 40
     attempts-per-villager: 20
     group-radius: 4

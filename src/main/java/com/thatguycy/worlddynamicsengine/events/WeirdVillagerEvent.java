@@ -549,10 +549,9 @@ final class WeirdVillagerEvent extends RandomTextEvent implements Listener {
     }
 
     private Location findSpawnLocation(RandomEventContext context, int attempts) {
-        List<WorldCoord> plots = new ArrayList<>(WildernessPlots.findBordering(context.town()));
+        List<WorldCoord> plots = WildernessPlots.weightedOrder(context.town(), random);
         for (int attempt = 0; attempt < attempts && !plots.isEmpty(); attempt++) {
-            int index = random.nextInt(plots.size());
-            var plot = plots.remove(index);
+            var plot = plots.get(attempt % plots.size());
             Location location = WildernessPlots.randomSafeLocation(plot, random);
             if (location != null && TownyWilderness.isUnclaimed(location)) {
                 return location;

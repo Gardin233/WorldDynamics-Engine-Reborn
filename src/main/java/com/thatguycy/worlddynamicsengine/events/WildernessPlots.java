@@ -3,8 +3,9 @@ package com.thatguycy.worlddynamicsengine.events;
 import com.palmergames.bukkit.towny.object.Town;
 import com.palmergames.bukkit.towny.object.TownBlock;
 import com.palmergames.bukkit.towny.object.WorldCoord;
+import com.palmergames.bukkit.towny.exceptions.TownyException;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
@@ -34,7 +35,7 @@ final class WildernessPlots {
         if (townWorld == null) {
             return List.of();
         }
-        Set<WorldCoord> wildernessPlots = new HashSet<>();
+        Set<WorldCoord> wildernessPlots = new LinkedHashSet<>();
         for (TownBlock townBlock : town.getTownBlocks()) {
             WorldCoord townPlot = townBlock.getWorldCoord();
             if (townPlot == null) {
@@ -55,6 +56,57 @@ final class WildernessPlots {
             }
         }
         return new ArrayList<>(wildernessPlots);
+    }
+
+    /**
+     * 按城镇出生点的水平距离为边界荒野地块加权排序。
+     * 距离向上取整后取倒数作为权重，较近地块优先但远处仍可被选择。
+     */
+    static List<WorldCoord> weightedOrder(Town town, Random random) {
+        if (town == null || random == null) return List.of();
+        Location townSpawn;
+        try {
+            townSpawn = town.getSpawn();
+        } catch (TownyException exception) {
+            return List.of();
+        }
+        if (townSpawn == null || townSpawn.getWorld() == null
+                || !townSpawn.getWorld().equals(town.getWorld())) {
+            return List.of();
+        }
+
+        List<WeightedPlot> remaining = new ArrayList<>();
+        for (WorldCoord plot : findBordering(town)) {
+            BoundingBox bounds = plot.getBoundingBox();
+            int distance = roundedHorizontalDistance(
+                    townSpawn.getX(), townSpawn.getZ(), bounds.getCenterX(), bounds.getCenterZ());
+            remaining.add(new WeightedPlot(plot, distance, weightForDistance(distance)));
+        }
+
+        List<WorldCoord> ordered = new ArrayList<>(remaining.size());
+        while (!remaining.isEmpty()) {
+            double totalWeight = remaining.stream().mapToDouble(WeightedPlot::weight).sum();
+            double selection = random.nextDouble(totalWeight);
+            int selectedIndex = remaining.size() - 1;
+            for (int index = 0; index < remaining.size(); index++) {
+                selection -= remaining.get(index).weight();
+                if (selection < 0D) {
+                    selectedIndex = index;
+                    break;
+                }
+            }
+            ordered.add(remaining.remove(selectedIndex).plot());
+        }
+        return List.copyOf(ordered);
+    }
+
+    static int roundedHorizontalDistance(double originX, double originZ, double targetX, double targetZ) {
+        double distance = Math.ceil(Math.hypot(targetX - originX, targetZ - originZ));
+        return (int) Math.clamp(distance, 0D, Integer.MAX_VALUE);
+    }
+
+    static double weightForDistance(int roundedDistance) {
+        return 1D / Math.max(1, roundedDistance);
     }
 
     /** 在指定地块内随机选择安全位置；没有安全位置时返回 null。 */
@@ -85,4 +137,6 @@ final class WildernessPlots {
         }
         return location;
     }
+
+    private record WeightedPlot(WorldCoord plot, int roundedDistance, double weight) {}
 }

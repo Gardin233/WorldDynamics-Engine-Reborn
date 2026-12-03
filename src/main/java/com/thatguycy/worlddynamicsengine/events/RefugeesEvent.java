@@ -1,6 +1,5 @@
 package com.thatguycy.worlddynamicsengine.events;
 
-import com.palmergames.bukkit.towny.exceptions.TownyException;
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import com.thatguycy.worlddynamicsengine.api.event.RandomEventContext;
 import java.util.ArrayList;
@@ -9,7 +8,6 @@ import java.util.Random;
 import java.util.UUID;
 import org.bukkit.Location;
 import org.bukkit.Registry;
-import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
@@ -32,18 +30,6 @@ final class RefugeesEvent implements GameEvent {
 
     @Override
     public EventOccurrence execute(RandomEventContext context) {
-        Location townSpawn;
-        try {
-            townSpawn = context.town().getSpawn();
-        } catch (TownyException exception) {
-            plugin.getLogger().warning("Could not get spawn location for refugee event near town "
-                    + context.town().getName() + ": " + exception.getMessage());
-            return null;
-        }
-        if (townSpawn == null || townSpawn.getWorld() == null) {
-            return null;
-        }
-
         var config = plugin.getEventManager().getConfig();
         List<WeightedValue<Villager.Profession>> professions = loadProfessionWeights(
                 config.getConfigurationSection("refugees.profession-weights"));
@@ -55,13 +41,11 @@ final class RefugeesEvent implements GameEvent {
             return null;
         }
 
-        int minRadius = Math.max(8, config.getInt("refugees.spawn.minimum-radius", 32));
-        int maxRadius = Math.max(minRadius, config.getInt("refugees.spawn.maximum-radius", 64));
         int attempts = Math.max(1, config.getInt("refugees.spawn.location-attempts", 40));
         int groupRadius = Math.max(1, Math.min(8, config.getInt("refugees.spawn.group-radius", 4)));
         int wantedCount = 3 + random.nextInt(3);
 
-        Location groupCenter = findWildernessLocation(townSpawn, minRadius, maxRadius, attempts);
+        Location groupCenter = WildernessAnimalSpawns.findGroupCenter(context.town(), attempts, random);
         if (groupCenter == null) {
             return null;
         }
@@ -75,7 +59,7 @@ final class RefugeesEvent implements GameEvent {
                 double radius = 1.0D + random.nextDouble() * (groupRadius - 1);
                 int x = groupCenter.getBlockX() + (int) Math.round(Math.cos(angle) * radius);
                 int z = groupCenter.getBlockZ() + (int) Math.round(Math.sin(angle) * radius);
-                Location candidate = safeWildernessLocation(groupCenter.getWorld(), x, z);
+                Location candidate = WildernessPlots.safeLocation(groupCenter.getWorld(), x, z);
                 if (candidate != null && isSeparated(candidate, locations)) {
                     locations.add(candidate);
                     break;
@@ -170,34 +154,6 @@ final class RefugeesEvent implements GameEvent {
 
     private static boolean isPositiveFinite(double weight) {
         return Double.isFinite(weight) && weight > 0.0D;
-    }
-
-    private Location findWildernessLocation(Location center, int minRadius, int maxRadius, int attempts) {
-        World world = center.getWorld();
-        for (int attempt = 0; attempt < attempts; attempt++) {
-            double angle = random.nextDouble() * Math.PI * 2.0D;
-            double radius = minRadius + random.nextDouble() * (maxRadius - minRadius);
-            int x = center.getBlockX() + (int) Math.round(Math.cos(angle) * radius);
-            int z = center.getBlockZ() + (int) Math.round(Math.sin(angle) * radius);
-            Location location = safeWildernessLocation(world, x, z);
-            if (location != null) {
-                return location;
-            }
-        }
-        return null;
-    }
-
-    private static Location safeWildernessLocation(World world, int x, int z) {
-        Location location = world.getHighestBlockAt(x, z).getLocation().add(0.5D, 1.0D, 0.5D);
-        if (location.getBlockY() <= world.getMinHeight()
-                || location.getBlockY() + 1 >= world.getMaxHeight()
-                || !location.getBlock().isPassable()
-                || !location.clone().add(0.0D, 1.0D, 0.0D).getBlock().isPassable()
-                || !location.clone().subtract(0.0D, 1.0D, 0.0D).getBlock().getType().isSolid()
-                || !TownyWilderness.isUnclaimed(location)) {
-            return null;
-        }
-        return location;
     }
 
     private static boolean isSeparated(Location candidate, List<Location> locations) {

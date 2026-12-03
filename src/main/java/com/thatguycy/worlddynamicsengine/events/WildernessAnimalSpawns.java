@@ -3,7 +3,6 @@ package com.thatguycy.worlddynamicsengine.events;
 import com.palmergames.bukkit.towny.object.Town;
 import com.palmergames.bukkit.towny.object.WorldCoord;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 import org.bukkit.Location;
@@ -15,12 +14,11 @@ final class WildernessAnimalSpawns {
     }
 
     static Location findGroupCenter(Town town, int attempts, Random random) {
-        List<WorldCoord> wildernessPlots = WildernessPlots.findBordering(town);
+        List<WorldCoord> wildernessPlots = WildernessPlots.weightedOrder(town, random);
         if (wildernessPlots.isEmpty()) {
             return null;
         }
 
-        Collections.shuffle(wildernessPlots, random);
         for (int attempt = 0; attempt < Math.max(1, attempts); attempt++) {
             WorldCoord plot = wildernessPlots.get(attempt % wildernessPlots.size());
             Location candidate = WildernessPlots.randomSafeLocation(plot, random);
@@ -36,7 +34,7 @@ final class WildernessAnimalSpawns {
         if (count <= 0) {
             return List.of();
         }
-        List<WorldCoord> wildernessPlots = WildernessPlots.findBordering(town);
+        List<WorldCoord> wildernessPlots = WildernessPlots.weightedOrder(town, random);
         if (wildernessPlots.isEmpty()) {
             return List.of();
         }
@@ -44,7 +42,7 @@ final class WildernessAnimalSpawns {
         List<Location> locations = new ArrayList<>();
         for (int mob = 0; mob < count; mob++) {
             for (int attempt = 0; attempt < attempts; attempt++) {
-                WorldCoord plot = wildernessPlots.get(random.nextInt(wildernessPlots.size()));
+                WorldCoord plot = wildernessPlots.get(attempt % wildernessPlots.size());
                 Location candidate = WildernessPlots.randomSafeLocation(plot, random);
                 if (candidate != null && isSeparated(candidate, locations)) {
                     locations.add(candidate);
