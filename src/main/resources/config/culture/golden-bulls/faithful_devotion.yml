@@ -1,0 +1,6 @@
+id: faithful_devotion
+enabled: true
+effect: PERSISTENT_MOOD_BONUS
+nameKey: golden_bull_name_faithful_devotion
+descriptionKey: golden_bull_description_faithful_devotion
+moodBonus: 5

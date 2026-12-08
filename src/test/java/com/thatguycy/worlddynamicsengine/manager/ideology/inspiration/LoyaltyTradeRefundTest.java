@@ -38,6 +38,14 @@ class LoyaltyTradeRefundTest {
     }
 
     @Test
+    void configuredInspirationDurationsAreCappedAtTenMinutes() {
+        assertEquals(1, InspirationManager.clampDurationMinutes(0));
+        assertEquals(7, InspirationManager.clampDurationMinutes(7));
+        assertEquals(10, InspirationManager.clampDurationMinutes(10));
+        assertEquals(10, InspirationManager.clampDurationMinutes(99));
+    }
+
+    @Test
     void halvesPaidItemCountsRoundingDown() {
         assertEquals(0, LoyaltyTradeRefund.halfAmount(0));
         assertEquals(0, LoyaltyTradeRefund.halfAmount(1));

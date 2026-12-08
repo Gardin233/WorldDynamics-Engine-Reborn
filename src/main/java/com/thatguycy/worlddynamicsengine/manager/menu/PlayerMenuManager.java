@@ -1846,11 +1846,11 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
                             text("treasury.sink")), () -> openIdeologyTreasury(player, name));
         }
         if (!name.equalsIgnoreCase(resident(player).getReligionName())) {
-            button(menu, 31, Material.LIME_DYE, text("join"), List.of(text("conversion_cost", conversionCost(player))),
+            button(menu, 31, Material.LIME_DYE, text("join"), List.of(text("conversion_cost", conversionCost(player, name))),
                     () -> {
-                        String quote = conversionCost(player);
+                        String quote = conversionCost(player, name);
                         confirm(player, name, List.of(text("conversion_cost", quote)), () -> openReligionDetail(player, name), () -> {
-                            if (!quote.equals(conversionCost(player))) {
+                            if (!quote.equals(conversionCost(player, name))) {
                                 player.sendMessage(text("stale"));
                             } else {
                                 String before = resident(player).getReligionName();
@@ -1933,9 +1933,10 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
         }, "treasury.input_fixed", "treasury.invalid_tithe");
     }
 
-    private String conversionCost(Player player) {
+    private String conversionCost(Player player, String targetIdeology) {
         return resident(player).isReligionChosen()
-                ? plugin.getEconomyBridge().format(religionCommand.getPlayerConversionCharge(player)) : text("free");
+                ? plugin.getEconomyBridge().format(
+                        religionCommand.getPlayerConversionCharge(player, targetIdeology)) : text("free");
     }
 
     private boolean isLeader(Player player, WDEreligion religion) {

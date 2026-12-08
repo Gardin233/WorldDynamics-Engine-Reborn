@@ -225,9 +225,11 @@ public final class BondingPainDoctrineManager implements Listener {
             neutralPenalties = DEFAULT_MOOD_STEPS;
         }
         int healthyPenalty = Math.max(0, Math.min(100, config.getInt(path + "ideal.highHealthPenalty", 2)));
+        var scar = resident.getDiseaseStatus("scar");
         PainMoodCalculator.MoodState state = PainMoodCalculator.calculate(
                 player.getHealth(), player.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue(),
-                attitude, thresholds, idealBonuses, neutralPenalties, healthyPenalty);
+                attitude, thresholds, idealBonuses, neutralPenalties, healthyPenalty,
+                scar != null && scar.severity() > 0.0D);
         plugin.getMoodManager().replacePersistentMoodModifier(player.getUniqueId(),
                 PAIN_PREFIX, state.source(), state.delta());
     }

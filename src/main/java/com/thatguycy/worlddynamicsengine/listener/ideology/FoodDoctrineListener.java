@@ -21,6 +21,8 @@ public final class FoodDoctrineListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onConsume(PlayerItemConsumeEvent event) {
         var item = event.getItem().clone();
+        var collapseManager = plugin.getMentalCollapseManager();
+        if (collapseManager != null && collapseManager.suppressesFoodMoodChanges(event.getPlayer())) return;
         // 在原版进食处理后应用效果，包括牛奶移除药水效果之后。
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (!event.isCancelled()) {
@@ -37,6 +39,8 @@ public final class FoodDoctrineListener implements Listener {
                 || block == null || block.getType() != Material.CAKE || !(block.getBlockData() instanceof Cake cake)) return;
         int bites = cake.getBites();
         int food = event.getPlayer().getFoodLevel();
+        var collapseManager = plugin.getMentalCollapseManager();
+        if (collapseManager != null && collapseManager.suppressesFoodMoodChanges(event.getPlayer())) return;
         String ceId = plugin.getCraftEngineIntegration() == null ? null : plugin.getCraftEngineIntegration().getBlockId(block);
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (event.useInteractedBlock() == Event.Result.DENY || event.getPlayer().getFoodLevel() <= food) return;

@@ -18,6 +18,14 @@ public final class PainMoodCalculator {
     public static MoodState calculate(double health, double maxHealth, String attitude,
                                       List<Double> thresholds, List<Integer> idealBonuses,
                                       List<Integer> neutralPenalties, int idealHealthyPenalty) {
+        return calculate(health, maxHealth, attitude, thresholds, idealBonuses,
+                neutralPenalties, idealHealthyPenalty, false);
+    }
+
+    public static MoodState calculate(double health, double maxHealth, String attitude,
+                                      List<Double> thresholds, List<Integer> idealBonuses,
+                                      List<Integer> neutralPenalties, int idealHealthyPenalty,
+                                      boolean hasScar) {
         boolean ideal = "ideal".equalsIgnoreCase(attitude);
         boolean neutral = attitude == null || attitude.isBlank()
                 || "none".equalsIgnoreCase(attitude);
@@ -28,7 +36,7 @@ public final class PainMoodCalculator {
 
         double healthRatio = Math.max(0, health) / maxHealth;
         Double highHealthThreshold = thresholds.getFirst();
-        if (ideal && highHealthThreshold != null && healthRatio >= highHealthThreshold) {
+        if (ideal && !hasScar && highHealthThreshold != null && healthRatio >= highHealthThreshold) {
             int amount = Math.max(0, Math.min(100, idealHealthyPenalty));
             return amount == 0 ? MoodState.none()
                     : new MoodState("pain:ideal:unease", -amount);

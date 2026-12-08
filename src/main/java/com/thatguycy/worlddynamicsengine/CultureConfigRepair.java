@@ -36,6 +36,18 @@ final class CultureConfigRepair {
             ideologyConfig.set("history.world", "world");
             changed = true;
         }
+        if (!ideologyConfig.contains("goldenBulls.lifetime.cooldownDays")) {
+            ideologyConfig.set("goldenBulls.lifetime.cooldownDays", 20);
+            changed = true;
+        }
+        if (!ideologyConfig.contains("goldenBulls.lifetime.clock")) {
+            ideologyConfig.set("goldenBulls.lifetime.clock", "REAL_TIME");
+            changed = true;
+        }
+        if (!ideologyConfig.contains("goldenBulls.lifetime.world")) {
+            ideologyConfig.set("goldenBulls.lifetime.world", "world");
+            changed = true;
+        }
         if (!ideologyConfig.contains("religionEnabled")) {
             ideologyConfig.set("religionEnabled", true);
             changed = true;
@@ -82,6 +94,7 @@ final class CultureConfigRepair {
                 Map.entry("elections.noWinnerRetryDays", 30),
                 Map.entry("economy.governance.appointCardinalCost", "125.00"),
                 Map.entry("economy.governance.revokeCardinalCost", "62.50"),
+                Map.entry("economy.governance.goldenBullCost", "250.00"),
                 Map.entry("economy.governance.churchCreation.amount", "1250.00"),
                 Map.entry("economy.governance.churchCreation.currency", "default"),
                 Map.entry("churches.maximumPerIdeology", 32),
@@ -136,20 +149,20 @@ final class CultureConfigRepair {
                 Map.entry("mood.events.townDeathPenalty", -4),
                 Map.entry("mood.events.betrayalPenalty", -4),
                 Map.entry("mood.events.betrayerHuntBonus", 10),
-                Map.entry("mood.inspiration.intervalMinutes", 2),
+                Map.entry("mood.inspiration.intervalMinutes", 5),
                 Map.entry("mood.inspiration.effects.arrowArmorPiercing.enabled", true),
                 Map.entry("mood.inspiration.effects.meleeArmorPiercing.enabled", true),
                 Map.entry("mood.inspiration.effects.animalTaming.enabled", true),
                 Map.entry("mood.inspiration.effects.nightingale.enabled", true),
-                Map.entry("mood.inspiration.effects.nightingale.durationMinutes", 15),
+                Map.entry("mood.inspiration.effects.nightingale.durationMinutes", 10),
                 Map.entry("mood.inspiration.effects.consolation.enabled", true),
                 Map.entry("mood.inspiration.effects.consolation.moodBonus", 10),
                 Map.entry("mood.inspiration.effects.actionIncentive.enabled", true),
-                Map.entry("mood.inspiration.effects.actionIncentive.durationMinutes", 15),
+                Map.entry("mood.inspiration.effects.actionIncentive.durationMinutes", 10),
                 Map.entry("mood.inspiration.effects.miningIncentive.enabled", true),
-                Map.entry("mood.inspiration.effects.miningIncentive.durationMinutes", 15),
+                Map.entry("mood.inspiration.effects.miningIncentive.durationMinutes", 10),
                 Map.entry("mood.inspiration.effects.stretch.enabled", true),
-                Map.entry("mood.inspiration.effects.stretch.durationMinutes", 15),
+                Map.entry("mood.inspiration.effects.stretch.durationMinutes", 10),
                 Map.entry("mood.inspiration.effects.loyaltyTrade.enabled", true),
                 Map.entry("mood.instantActions.animalKilling.compliant", 1),
                 Map.entry("mood.instantActions.animalKilling.violation", 1),
@@ -285,8 +298,18 @@ final class CultureConfigRepair {
                 Map.entry("mood.collapse.effects.darkVision.weight", 1.0D),
                 Map.entry("mood.collapse.effects.crazyTalk.severity", "moderate"),
                 Map.entry("mood.collapse.effects.crazyTalk.weight", 1.0D),
+                Map.entry("mood.collapse.effects.insultingPleasure.severity", "moderate"),
+                Map.entry("mood.collapse.effects.insultingPleasure.weight", 1.0D),
+                Map.entry("mood.collapse.effects.coldIndifference.severity", "moderate"),
+                Map.entry("mood.collapse.effects.coldIndifference.weight", 1.0D),
+                Map.entry("mood.collapse.effects.selfDoubt.severity", "any"),
+                Map.entry("mood.collapse.effects.selfDoubt.weight", 1.0D),
                 Map.entry("mood.collapse.effects.humanityCollapse.severity", "severe"),
                 Map.entry("mood.collapse.effects.humanityCollapse.weight", 1.0D),
+                Map.entry("mood.collapse.effects.hummingWhispers.severity", "any"),
+                Map.entry("mood.collapse.effects.hummingWhispers.weight", 1.0D),
+                Map.entry("mood.collapse.effects.photophobia.severity", "any"),
+                Map.entry("mood.collapse.effects.photophobia.weight", 1.0D),
                 Map.entry("mood.collapse.effects.catatonicStupor.severity", "severe"),
                 Map.entry("mood.collapse.effects.catatonicStupor.weight", 1.0D),
                 Map.entry("mood.collapse.effects.faithCrisis.severity", "severe"),
@@ -294,7 +317,11 @@ final class CultureConfigRepair {
                 Map.entry("mood.collapse.effects.selfHarm.severity", "severe"),
                 Map.entry("mood.collapse.effects.selfHarm.weight", 1.0D),
                 Map.entry("mood.collapse.effects.wildOutburst.severity", "severe"),
-                Map.entry("mood.collapse.effects.wildOutburst.weight", 1.0D));
+                Map.entry("mood.collapse.effects.wildOutburst.weight", 1.0D),
+                Map.entry("mood.collapse.effects.arson.severity", "severe"),
+                Map.entry("mood.collapse.effects.arson.weight", 1.0D),
+                Map.entry("mood.collapse.effects.overeating.severity", "any"),
+                Map.entry("mood.collapse.effects.overeating.weight", 1.0D));
         for (var entry : effectSelectionDefaults.entrySet()) {
             if (!ideologyConfig.contains(entry.getKey())) {
                 ideologyConfig.set(entry.getKey(), entry.getValue());
@@ -369,6 +396,22 @@ final class CultureConfigRepair {
                 Map.entry("mood.collapse.effects.crazyTalk.intervalSeconds", 15),
                 Map.entry("mood.collapse.effects.crazyTalk.messages",
                         List.of("我听见有人在呼唤我。", "这世界看起来不太对劲。")),
+                Map.entry("mood.collapse.effects.insultingPleasure.enabled", true),
+                Map.entry("mood.collapse.effects.insultingPleasure.durationSeconds", 180),
+                Map.entry("mood.collapse.effects.insultingPleasure.intervalSeconds", 15),
+                Map.entry("mood.collapse.effects.insultingPleasure.messages",
+                        List.of("%target_name%，你对集体唯一的贡献，就是提醒大家什么叫无能。",
+                                "%target_name%，你真是集体里最没用的累赘。",
+                                "看看%target_name%，连最简单的事都能搞砸。",
+                                "%target_name%，你最好别再拖累大家了。",
+                                "有%target_name%在，事情果然只会变得更糟。")),
+                Map.entry("mood.collapse.effects.coldIndifference.enabled", true),
+                Map.entry("mood.collapse.effects.coldIndifference.durationSeconds", 600),
+                Map.entry("mood.collapse.effects.coldIndifference.commandBlacklist",
+                        List.of("msg", "message", "tell", "w", "whisper", "m",
+                                "pm", "dm", "reply", "r")),
+                Map.entry("mood.collapse.effects.selfDoubt.enabled", true),
+                Map.entry("mood.collapse.effects.selfDoubt.durationSeconds", 300),
                 Map.entry("mood.collapse.effects.catatonicStupor.enabled", true),
                 Map.entry("mood.collapse.effects.catatonicStupor.durationSeconds", 120),
                 Map.entry("mood.collapse.effects.faithCrisis.enabled", true),
@@ -378,11 +421,39 @@ final class CultureConfigRepair {
                 Map.entry("mood.collapse.effects.wildOutburst.enabled", true),
                 Map.entry("mood.collapse.effects.wildOutburst.durationSeconds", 86400),
                 Map.entry("mood.collapse.effects.wildOutburst.dropIntervalTicks", 10),
+                Map.entry("mood.collapse.effects.arson.enabled", true),
+                Map.entry("mood.collapse.effects.arson.durationSeconds", 180),
+                Map.entry("mood.collapse.effects.arson.fireIntervalSeconds", 5),
+                Map.entry("mood.collapse.effects.arson.fireRadius", 6),
+                Map.entry("mood.collapse.effects.arson.tntSearchRadius", 12),
+                Map.entry("mood.collapse.effects.arson.tntSearchIntervalTicks", 20),
+                Map.entry("mood.collapse.effects.arson.moveSpeed", 0.11D),
+                Map.entry("mood.collapse.effects.overeating.enabled", true),
+                Map.entry("mood.collapse.effects.overeating.durationSeconds", 60),
                 Map.entry("mood.collapse.effects.humanityCollapse.enabled", true),
                 Map.entry("mood.collapse.effects.humanityCollapse.durationSeconds", 180),
                 Map.entry("mood.collapse.effects.humanityCollapse.titleFadeInTicks", 5),
                 Map.entry("mood.collapse.effects.humanityCollapse.titleStayTicks", 40),
                 Map.entry("mood.collapse.effects.humanityCollapse.titleFadeOutTicks", 10),
+                Map.entry("mood.collapse.effects.hummingWhispers.enabled", true),
+                Map.entry("mood.collapse.effects.hummingWhispers.durationSeconds", 60),
+                Map.entry("mood.collapse.effects.hummingWhispers.titleIntervalTicks", 40),
+                Map.entry("mood.collapse.effects.hummingWhispers.titleFadeInTicks", 0),
+                Map.entry("mood.collapse.effects.hummingWhispers.titleStayTicks", 32),
+                Map.entry("mood.collapse.effects.hummingWhispers.titleFadeOutTicks", 8),
+                Map.entry("mood.collapse.effects.hummingWhispers.titleMessages",
+                        List.of("&5Ph'nglui mglw'nafh Cthulhu R'lyeh wgah'nagl fhtagn",
+                                "&d艾哈特……伊亚，伊亚……",
+                                "&8Iä! Iä! The drowned stars remember you.",
+                                "&5你听见海底的墙，在梦里缓慢呼吸。",
+                                "&3U+0049 U+0020 U+0068 U+0061 U+0074 U+0065",
+                                "&bASCII: 49 20 68 61 74 65",
+                                "&dBase64: SSBoYXRl",
+                                "&cSHA-256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08")),
+                Map.entry("mood.collapse.effects.photophobia.enabled", true),
+                Map.entry("mood.collapse.effects.photophobia.durationSeconds", 300),
+                Map.entry("mood.collapse.effects.photophobia.exposureCheckIntervalTicks", 20),
+                Map.entry("mood.collapse.effects.photophobia.combustDurationTicks", 60),
                 Map.entry("mood.collapse.effects.humanityCollapse.sequence", List.of(
                         Map.of("delaySeconds", 2, "title", "&5人性崩溃",
                                 "subtitle", "&7你开始失去对自我的认同。", "chat", "&7你是谁，已经不再重要。"),
@@ -422,9 +493,18 @@ final class CultureConfigRepair {
         changed |= ensureNaturePrimacyTamingInspirationMigration();
         changed |= ensureDarknessNightingaleInspirationMigration();
         changed |= ensureProselytizerConsolationInspirationMigration();
+        changed |= ensureProselytizerFaithCrisisCollapseMigration();
         changed |= ensureNudistActionIncentiveInspirationMigration();
         changed |= ensureTunnelerMiningIncentiveInspirationMigration();
         changed |= ensureLoyaltyTradeInspirationMigration();
+        changed |= ensureLoyaltyOvereatingCollapseMigration();
+        changed |= ensureCollectivistInsultCollapseMigration();
+        changed |= ensureRaiderArsonCollapseMigration();
+        changed |= ensureIndividualistColdIndifferenceCollapseMigration();
+        changed |= ensureSupremacistSelfDoubtCollapseMigration();
+changed |= ensureNonhumanAlienationHummingWhispersMigration();
+        changed |= ensureBloodfeederPhotophobiaCollapseMigration();
+        changed |= ensureInspirationTimingMigration();
         changed |= ensurePainVirtueMoodEffectMigration();
 
         return changed;
@@ -1014,6 +1094,17 @@ final class CultureConfigRepair {
         return true;
     }
 
+    /** 向旧版传教热忱模因添加信仰危机崩溃，同时保留自定义效果。 */
+    private boolean ensureProselytizerFaithCrisisCollapseMigration() {
+        String migrationPath = "internalMigrations.proselytizerFaithCrisisCollapseV1";
+        if (ideologyConfig.getBoolean(migrationPath, false)) return false;
+        if (ideologyConfig.contains("memes.registry.proselytizer")) {
+            ensureMemeOutcomeEffect("proselytizer", "collapse", "faith_crisis");
+        }
+        ideologyConfig.set(migrationPath, true);
+        return true;
+    }
+
     /** 向旧版裸体主义模因添加行动激励效果，同时保留自定义效果。 */
     private boolean ensureNudistActionIncentiveInspirationMigration() {
         String migrationPath = "internalMigrations.nudistActionIncentiveInspirationV1";
@@ -1087,11 +1178,92 @@ final class CultureConfigRepair {
         return true;
     }
 
+    private boolean ensureInspirationTimingMigration() {
+        String migrationPath = "internalMigrations.inspirationTimingV1";
+        if (ideologyConfig.getBoolean(migrationPath, false)) return false;
+        String intervalPath = "mood.inspiration.intervalMinutes";
+        if (ideologyConfig.getInt(intervalPath, 5) == 2) {
+            ideologyConfig.set(intervalPath, 5);
+        }
+        ideologyConfig.set(migrationPath, true);
+        return true;
+    }
+
     private boolean ensureLoyaltyTradeInspirationMigration() {
         String migrationPath = "internalMigrations.loyaltyTradeInspirationV1";
         if (ideologyConfig.getBoolean(migrationPath, false)) return false;
         if (ideologyConfig.contains("memes.registry.loyalty")) {
             ensureMemeOutcomeEffect("loyalty", "inspiration", "loyalty_trade");
+        }
+        ideologyConfig.set(migrationPath, true);
+        return true;
+    }
+
+    private boolean ensureLoyaltyOvereatingCollapseMigration() {
+        String migrationPath = "internalMigrations.loyaltyOvereatingCollapseV1";
+        if (ideologyConfig.getBoolean(migrationPath, false)) return false;
+        if (ideologyConfig.contains("memes.registry.loyalty")) {
+            ensureMemeOutcomeEffect("loyalty", "collapse", "overeating");
+        }
+        ideologyConfig.set(migrationPath, true);
+        return true;
+    }
+
+    private boolean ensureCollectivistInsultCollapseMigration() {
+        String migrationPath = "internalMigrations.collectivistInsultCollapseV1";
+        if (ideologyConfig.getBoolean(migrationPath, false)) return false;
+        if (ideologyConfig.contains("memes.registry.collectivist")) {
+            ensureMemeOutcomeEffect("collectivist", "collapse", "insulting_pleasure");
+        }
+        ideologyConfig.set(migrationPath, true);
+        return true;
+    }
+
+    private boolean ensureRaiderArsonCollapseMigration() {
+        String migrationPath = "internalMigrations.raiderArsonCollapseV1";
+        if (ideologyConfig.getBoolean(migrationPath, false)) return false;
+        if (ideologyConfig.contains("memes.registry.raider")) {
+            ensureMemeOutcomeEffect("raider", "collapse", "arson");
+        }
+        ideologyConfig.set(migrationPath, true);
+        return true;
+    }
+
+    private boolean ensureIndividualistColdIndifferenceCollapseMigration() {
+        String migrationPath = "internalMigrations.individualistColdIndifferenceCollapseV1";
+        if (ideologyConfig.getBoolean(migrationPath, false)) return false;
+        if (ideologyConfig.contains("memes.registry.individualist")) {
+            ensureMemeOutcomeEffect("individualist", "collapse", "cold_indifference");
+        }
+        ideologyConfig.set(migrationPath, true);
+        return true;
+    }
+
+    private boolean ensureSupremacistSelfDoubtCollapseMigration() {
+        String migrationPath = "internalMigrations.supremacistSelfDoubtCollapseV1";
+        if (ideologyConfig.getBoolean(migrationPath, false)) return false;
+        if (ideologyConfig.contains("memes.registry.supremacist")) {
+            ensureMemeOutcomeEffect("supremacist", "collapse", "self_doubt");
+        }
+        ideologyConfig.set(migrationPath, true);
+        return true;
+    }
+
+    private boolean ensureNonhumanAlienationHummingWhispersMigration() {
+        String migrationPath = "internalMigrations.nonhumanAlienationHummingWhispersV1";
+        if (ideologyConfig.getBoolean(migrationPath, false)) return false;
+        if (ideologyConfig.contains("memes.registry.nonhuman_alienation")) {
+            ensureMemeOutcomeEffect("nonhuman_alienation", "collapse", "humming_whispers");
+        }
+        ideologyConfig.set(migrationPath, true);
+        return true;
+    }
+
+    private boolean ensureBloodfeederPhotophobiaCollapseMigration() {
+        String migrationPath = "internalMigrations.bloodfeederPhotophobiaCollapseV1";
+        if (ideologyConfig.getBoolean(migrationPath, false)) return false;
+        if (ideologyConfig.contains("memes.registry.bloodfeeder")) {
+            ensureMemeOutcomeEffect("bloodfeeder", "collapse", "photophobia");
         }
         ideologyConfig.set(migrationPath, true);
         return true;

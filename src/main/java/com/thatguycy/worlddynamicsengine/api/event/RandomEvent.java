@@ -15,7 +15,7 @@ public interface RandomEvent {
     String id();
 
     /**
-     * 未在 config/events/generation.yml 中显式设置权重时使用的默认值。
+     * 未在 config/events/town-events/generation.yml 中显式设置权重时使用的默认值。
      *
      * @return 抽选权重；数值越高，被选中的相对概率越大
      */

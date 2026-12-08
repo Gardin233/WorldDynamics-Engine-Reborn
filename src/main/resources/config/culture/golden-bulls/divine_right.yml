@@ -1,0 +1,6 @@
+id: divine_right
+enabled: true
+effect: AUTONOMY_EFFICIENCY
+nameKey: golden_bull_name_divine_right
+descriptionKey: golden_bull_description_divine_right
+efficiencyReduction: 0.10

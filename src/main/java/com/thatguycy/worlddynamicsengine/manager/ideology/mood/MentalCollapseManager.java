@@ -4,10 +4,17 @@ import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import com.thatguycy.worlddynamicsengine.api.ideology.PlayerMoodEvent;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
 import com.thatguycy.worlddynamicsengine.util.WeightedSelector;
+import com.palmergames.bukkit.towny.TownyAPI;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.Consumable;
+import io.papermc.paper.datacomponent.item.FoodProperties;
+import io.papermc.paper.datacomponent.item.UseRemainder;
+import io.papermc.paper.datacomponent.item.consumable.ConsumeEffect;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -20,11 +27,22 @@ import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.Registry;
 import org.bukkit.Sound;
+import org.bukkit.SoundCategory;
+import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Snowball;
+import org.bukkit.entity.TNTPrimed;
+import org.bukkit.entity.ThrownPotion;
+import org.bukkit.event.block.BlockIgniteEvent;
+import org.bukkit.event.block.TNTPrimeEvent;
+import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -37,8 +55,10 @@ import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
@@ -62,6 +82,7 @@ import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.event.player.PlayerToggleSprintEvent;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.potion.PotionType;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 import com.thatguycy.worlddynamicsengine.manager.ideology.religion.ReligionManager;
@@ -75,20 +96,45 @@ public final class MentalCollapseManager implements Listener {
             Material.CACTUS, Material.CAMPFIRE, Material.SOUL_CAMPFIRE, Material.FIRE,
             Material.SOUL_FIRE, Material.MAGMA_BLOCK, Material.SWEET_BERRY_BUSH,
             Material.POWDER_SNOW, Material.LAVA);
+    private static final Set<Material> FIRE_BLOCKS = Set.of(
+            Material.FIRE, Material.SOUL_FIRE, Material.CAMPFIRE, Material.SOUL_CAMPFIRE);
+    private static final List<String> DEFAULT_COLD_INDIFFERENCE_COMMAND_BLACKLIST = List.of(
+            "msg", "message", "tell", "w", "whisper", "m", "pm", "dm", "reply", "r");
 
     /** 定义精神崩溃效果的严重程度等级。 */
     public enum Severity { MILD, MODERATE, SEVERE, ANY }
+
+    /** 描述管理员手动触发崩溃的结果，供命令层显示具体失败原因。 */
+    public enum ManualCollapseResult {
+        STARTED,
+        CULTURE_DISABLED,
+        PLAYER_OFFLINE,
+        RESIDENT_NOT_FOUND,
+        UNKNOWN_EFFECT,
+        EFFECT_DISABLED,
+        ALREADY_ACTIVE,
+        NO_ELIGIBLE_FOOD,
+        DEHUMANIZATION_REQUIRED,
+        START_FAILED
+    }
 
     /** 定义可触发的崩溃效果、配置键及其适用严重程度。 */
     private enum CollapseEffect {
         SAD_WANDER("sad_wander", "sadWander", Severity.MILD),
         DARK_VISION("dark_vision", "darkVision", Severity.MODERATE),
         CRAZY_TALK("crazy_talk", "crazyTalk", Severity.MODERATE),
+        INSULTING_PLEASURE("insulting_pleasure", "insultingPleasure", Severity.MODERATE),
+        COLD_INDIFFERENCE("cold_indifference", "coldIndifference", Severity.MODERATE),
+        SELF_DOUBT("self_doubt", "selfDoubt", Severity.ANY),
+        HUMMING_WHISPERS("humming_whispers", "hummingWhispers", Severity.ANY),
+        PHOTOPHOBIA("photophobia", "photophobia", Severity.ANY),
+        ARSON("arson", "arson", Severity.SEVERE),
         HUMANITY_COLLAPSE("humanity_collapse", "humanityCollapse", Severity.SEVERE),
         CATATONIC_STUPOR("catatonic_stupor", "catatonicStupor", Severity.SEVERE),
         FAITH_CRISIS("faith_crisis", "faithCrisis", Severity.SEVERE),
         SELF_HARM("self_harm", "selfHarm", Severity.SEVERE),
-        WILD_OUTBURST("wild_outburst", "wildOutburst", Severity.SEVERE);
+        WILD_OUTBURST("wild_outburst", "wildOutburst", Severity.SEVERE),
+        OVEREATING("overeating", "overeating", Severity.ANY);
 
         private final String id;
         private final String configKey;
@@ -113,14 +159,20 @@ public final class MentalCollapseManager implements Listener {
     private final Map<UUID, CollapseEffect> active = new ConcurrentHashMap<>();
     private final Map<UUID, List<BukkitTask>> tasks = new HashMap<>();
     private final Map<UUID, WanderState> wanderStates = new HashMap<>();
+    private final Map<UUID, WeaknessSnapshot> previousSelfDoubtWeakness = new HashMap<>();
+    private final Map<UUID, Block> arsonTntTargets = new HashMap<>();
+    private final Map<UUID, Long> nextArsonTntSearchAt = new HashMap<>();
+    private final Map<UUID, Long> nextArsonFireAt = new HashMap<>();
     private final Map<UUID, Float> previousWalkSpeeds = new HashMap<>();
     private final Map<UUID, ScriptedCrazyTalk> scriptedCrazyTalk = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> nextBingeEatAt = new HashMap<>();
     private BukkitTask operatorExemptionTask;
 
     /**
      * 表示玩家精神崩溃期间需要执行的预设对话。
      */
     private record ScriptedCrazyTalk(String message, long expiresAt) {}
+    private record WeaknessSnapshot(PotionEffect effect) {}
 
     /** 保存单名玩家当前游荡目标、移动方向和重试间隔。 */
     private static final class WanderState {
@@ -153,11 +205,23 @@ public final class MentalCollapseManager implements Listener {
             operatorExemptionTask = null;
         }
         for (UUID uuid : new HashSet<>(tasks.keySet())) cancelRuntimeTasks(uuid);
+        for (UUID uuid : new HashSet<>(active.keySet())) {
+            Player player = Bukkit.getPlayer(uuid);
+            if (player != null && active.get(uuid) == CollapseEffect.OVEREATING) {
+                player.clearActiveItem();
+            }
+            if (player != null && active.get(uuid) == CollapseEffect.PHOTOPHOBIA) {
+                player.setFireTicks(0);
+            }
+        }
         for (UUID uuid : new HashSet<>(previousWalkSpeeds.keySet())) {
             restoreWanderMovement(uuid, Bukkit.getPlayer(uuid));
         }
         active.clear();
         wanderStates.clear();
+        arsonTntTargets.clear();
+        nextArsonTntSearchAt.clear();
+        nextArsonFireAt.clear();
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -174,15 +238,31 @@ public final class MentalCollapseManager implements Listener {
 
     /** 直接启动已选择的崩溃效果，也适用于免受自动心情检查影响的管理员。 */
     public boolean triggerManualCollapse(Player player, String effectId) {
-        if (!plugin.religionEnabled || player == null || !player.isOnline()
-                || plugin.getResidentManager().getResident(player.getUniqueId()) == null
-                || hasActiveCollapse(player.getUniqueId())) {
-            return false;
-        }
+        return triggerManualCollapseDetailed(player, effectId) == ManualCollapseResult.STARTED;
+    }
+
+    /** 手动触发崩溃并返回可用于管理员反馈的具体结果。 */
+    public ManualCollapseResult triggerManualCollapseDetailed(Player player, String effectId) {
+        if (!plugin.religionEnabled) return ManualCollapseResult.CULTURE_DISABLED;
+        if (player == null || !player.isOnline()) return ManualCollapseResult.PLAYER_OFFLINE;
+        WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
+        if (resident == null) return ManualCollapseResult.RESIDENT_NOT_FOUND;
         CollapseEffect effect = CollapseEffect.fromId(effectId);
-        if (effect == null || !isEnabled(effect)) return false;
+        if (effect == null) return ManualCollapseResult.UNKNOWN_EFFECT;
+        if (!isEnabled(effect)) return ManualCollapseResult.EFFECT_DISABLED;
+        if (hasActiveCollapse(player.getUniqueId())
+                || resident.hasActiveCollapse(System.currentTimeMillis())) {
+            return ManualCollapseResult.ALREADY_ACTIVE;
+        }
+        if (effect == CollapseEffect.OVEREATING && !hasBingeFood(player)) {
+            return ManualCollapseResult.NO_ELIGIBLE_FOOD;
+        }
+        if (effect == CollapseEffect.HUMMING_WHISPERS && !resident.isDehumanized()) {
+            return ManualCollapseResult.DEHUMANIZATION_REQUIRED;
+        }
         beginCollapse(player, effect, true, true);
-        return isActive(player.getUniqueId(), effect);
+        return isActive(player.getUniqueId(), effect)
+                ? ManualCollapseResult.STARTED : ManualCollapseResult.START_FAILED;
     }
 
     /** 取消玩家当前的崩溃状态，但不发放奖励或执行结束效果。 */
@@ -200,6 +280,9 @@ public final class MentalCollapseManager implements Listener {
 
         cancelRuntimeTasks(uuid);
         active.remove(uuid);
+        if (effect == CollapseEffect.OVEREATING) player.clearActiveItem();
+        if (effect == CollapseEffect.PHOTOPHOBIA) player.setFireTicks(0);
+        if (effect == CollapseEffect.SELF_DOUBT) clearSelfDoubtWeakness(uuid, player);
         if (hasBlindnessEffect(effect)) player.removePotionEffect(PotionEffectType.BLINDNESS);
         if (resident != null) {
             resident.clearActiveCollapse();
@@ -236,6 +319,9 @@ public final class MentalCollapseManager implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         UUID uuid = event.getPlayer().getUniqueId();
         scriptedCrazyTalk.remove(uuid);
+        if (active.get(uuid) == CollapseEffect.OVEREATING) event.getPlayer().clearActiveItem();
+        if (active.get(uuid) == CollapseEffect.PHOTOPHOBIA) event.getPlayer().setFireTicks(0);
+        clearArsonState(uuid);
         restoreWanderMovement(uuid, event.getPlayer());
         cancelRuntimeTasks(uuid);
         active.remove(uuid);
@@ -243,17 +329,40 @@ public final class MentalCollapseManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onMove(PlayerMoveEvent event) {
-        if (event instanceof PlayerTeleportEvent || event.getTo() == null) return;
+        if (event.getTo() == null) return;
         CollapseEffect effect = active.get(event.getPlayer().getUniqueId());
-        if (effect != CollapseEffect.CATATONIC_STUPOR) return;
-        if (hasPositionChanged(event)) event.setTo(event.getFrom());
+        if (effect == CollapseEffect.HUMMING_WHISPERS) {
+            if (event instanceof PlayerTeleportEvent) {
+                event.setCancelled(true);
+                return;
+            }
+            Location from = event.getFrom();
+            Location to = event.getTo();
+            if (from.getX() != to.getX() || from.getY() != to.getY() || from.getZ() != to.getZ()) {
+                event.setTo(new Location(from.getWorld(), from.getX(), from.getY(), from.getZ(),
+                        to.getYaw(), to.getPitch()));
+            }
+            event.getPlayer().setVelocity(new Vector(0, 0, 0));
+            return;
+        }
+        if (event instanceof PlayerTeleportEvent) return;
+        if (effect == CollapseEffect.CATATONIC_STUPOR) {
+            if (hasPositionChanged(event)) event.setTo(event.getFrom());
+            return;
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onCommand(PlayerCommandPreprocessEvent event) {
         CollapseEffect effect = active.get(event.getPlayer().getUniqueId());
+        if (effect == CollapseEffect.COLD_INDIFFERENCE) {
+            if (isCommandBlacklisted(event.getMessage(), getColdIndifferenceCommandBlacklist())) {
+                event.setCancelled(true);
+            }
+            return;
+        }
         if (effect == CollapseEffect.SAD_WANDER || effect == CollapseEffect.CATATONIC_STUPOR
-                || effect == CollapseEffect.WILD_OUTBURST) {
+                || effect == CollapseEffect.WILD_OUTBURST || effect == CollapseEffect.OVEREATING) {
             event.setCancelled(true);
         }
     }
@@ -267,12 +376,48 @@ public final class MentalCollapseManager implements Listener {
         }
         UUID uuid = player.getUniqueId();
         if (consumeScriptedCrazyTalk(uuid, event.getMessage())) return;
-        if (isActive(uuid, CollapseEffect.CRAZY_TALK)) event.setCancelled(true);
+        if (isActive(uuid, CollapseEffect.CRAZY_TALK)
+                || isActive(uuid, CollapseEffect.COLD_INDIFFERENCE)) {
+            event.setCancelled(true);
+        }
+    }
+
+    static boolean isCommandBlacklisted(String command, List<String> blacklist) {
+        String commandLabel = normalizeCommandLabel(command);
+        if (commandLabel.isEmpty() || blacklist == null || blacklist.isEmpty()) return false;
+        String commandAlias = commandLabel.substring(commandLabel.lastIndexOf(':') + 1);
+        for (String entry : blacklist) {
+            String blockedLabel = normalizeCommandLabel(entry);
+            if (blockedLabel.isEmpty()) continue;
+            String blockedAlias = blockedLabel.substring(blockedLabel.lastIndexOf(':') + 1);
+            if (commandLabel.equals(blockedLabel) || commandAlias.equals(blockedAlias)) return true;
+        }
+        return false;
+    }
+
+    private static String normalizeCommandLabel(String command) {
+        if (command == null) return "";
+        String normalized = command.trim();
+        while (normalized.startsWith("/")) normalized = normalized.substring(1).trim();
+        String[] parts = normalized.split("\\s+", 2);
+        return parts[0].toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private List<String> getColdIndifferenceCommandBlacklist() {
+        var config = plugin.getIdeologyConfig();
+        String path = "mood.collapse.effects.coldIndifference.commandBlacklist";
+        return config == null || !config.contains(path)
+                ? DEFAULT_COLD_INDIFFERENCE_COMMAND_BLACKLIST
+                : config.getStringList(path);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onInteract(PlayerInteractEvent event) {
-        if (isInventoryLocked(event.getPlayer())) event.setCancelled(true);
+        if (isInventoryLocked(event.getPlayer())
+                || isActive(event.getPlayer().getUniqueId(), CollapseEffect.ARSON)
+                && isFireBlock(event.getClickedBlock())) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -292,7 +437,11 @@ public final class MentalCollapseManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onBlockBreak(BlockBreakEvent event) {
-        if (isCatatonic(event.getPlayer())) event.setCancelled(true);
+        if (isCatatonic(event.getPlayer())
+                || isActive(event.getPlayer().getUniqueId(), CollapseEffect.ARSON)
+                && isFireBlock(event.getBlock())) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -302,7 +451,9 @@ public final class MentalCollapseManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onDrop(PlayerDropItemEvent event) {
-        if (isCatatonic(event.getPlayer())) event.setCancelled(true);
+        if (isCatatonic(event.getPlayer()) || isActive(event.getPlayer().getUniqueId(), CollapseEffect.OVEREATING)) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -327,7 +478,31 @@ public final class MentalCollapseManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onConsume(PlayerItemConsumeEvent event) {
+        if (isActive(event.getPlayer().getUniqueId(), CollapseEffect.SELF_DOUBT)
+                && isMilkBucket(event.getItem())) {
+            event.setCancelled(true);
+            return;
+        }
+        if (isActive(event.getPlayer().getUniqueId(), CollapseEffect.OVEREATING)) {
+            boolean internalFoodUse = event.getHand() == EquipmentSlot.HAND
+                    && isBingeFood(event.getItem())
+                    && event.getItem().isSimilar(event.getPlayer().getInventory().getItemInMainHand());
+            if (!internalFoodUse) event.setCancelled(true);
+            return;
+        }
         if (isInventoryLocked(event.getPlayer())) event.setCancelled(true);
+    }
+
+    static boolean isMilkBucket(ItemStack item) {
+        return item != null && item.getType() == Material.MILK_BUCKET;
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onFoodLevelChange(FoodLevelChangeEvent event) {
+        if (event.getEntity() instanceof Player player
+                && isActive(player.getUniqueId(), CollapseEffect.OVEREATING)) {
+            event.setFoodLevel(10);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -357,7 +532,11 @@ public final class MentalCollapseManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onBucketEmpty(PlayerBucketEmptyEvent event) {
-        if (isInventoryLocked(event.getPlayer())) event.setCancelled(true);
+        if (isInventoryLocked(event.getPlayer())
+                || isActive(event.getPlayer().getUniqueId(), CollapseEffect.ARSON)
+                && event.getBucket() == Material.WATER_BUCKET) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -378,13 +557,32 @@ public final class MentalCollapseManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onProjectileLaunch(ProjectileLaunchEvent event) {
-        if (event.getEntity().getShooter() instanceof Player player && isInventoryLocked(player)) {
+        if (!(event.getEntity().getShooter() instanceof Player player)) return;
+        if (isInventoryLocked(player)
+                || isActive(player.getUniqueId(), CollapseEffect.ARSON)
+                && isFireExtinguishingProjectile(event.getEntity())) {
             event.setCancelled(true);
         }
     }
 
+    private static boolean isFireExtinguishingProjectile(org.bukkit.entity.Projectile projectile) {
+        if (projectile instanceof Snowball) return true;
+        if (!(projectile instanceof ThrownPotion potion)
+                || potion.getItem().getType() != Material.SPLASH_POTION
+                || !(potion.getItem().getItemMeta() instanceof PotionMeta meta)) {
+            return false;
+        }
+        return meta.getBasePotionType() == PotionType.WATER;
+    }
+
+    /** 暴食症期间不应用食物戒律或品质带来的心情变化。 */
+    public boolean suppressesFoodMoodChanges(Player player) {
+        return player != null && isActive(player.getUniqueId(), CollapseEffect.OVEREATING);
+    }
+
     private CollapseEffect chooseEffect(PlayerMoodEvent event) {
-        if (hasRequiredNonhumanizationAttitude(event.getPlayer())) {
+        boolean dehumanized = isDehumanized(event.getPlayer());
+        if (hasRequiredNonhumanizationAttitude(event.getPlayer()) && !dehumanized) {
             return isEnabled(CollapseEffect.HUMANITY_COLLAPSE)
                     ? CollapseEffect.HUMANITY_COLLAPSE : null;
         }
@@ -394,10 +592,15 @@ public final class MentalCollapseManager implements Listener {
         boolean hasMemeEffectFilter = false;
         for (var meme : event.getMemes()) {
             List<String> ids = meme.getOutcomeEffects("collapse");
-            hasMemeEffectFilter |= !ids.isEmpty();
+            boolean hasEligibleConfiguredEffect = false;
             for (String id : ids) {
-                if (CollapseEffect.fromId(id) != null) configuredMemeEffects.add(id.toLowerCase(java.util.Locale.ROOT));
+                if (!isEffectEligibleForDehumanizedState(id, dehumanized)) continue;
+                hasEligibleConfiguredEffect = true;
+                if (CollapseEffect.fromId(id) != null) {
+                    configuredMemeEffects.add(id.toLowerCase(java.util.Locale.ROOT));
+                }
             }
+            hasMemeEffectFilter |= hasEligibleConfiguredEffect;
         }
 
         for (CollapseEffect effect : CollapseEffect.values()) {
@@ -405,8 +608,14 @@ public final class MentalCollapseManager implements Listener {
             if (!isEffectEligibleForSeverity(getEffectSeverity(effect.id, plugin.getIdeologyConfig()), severity)) {
                 continue;
             }
-            if (effect == CollapseEffect.SELF_HARM
+            if (effect == CollapseEffect.OVEREATING
+                    && (!configuredMemeEffects.contains(effect.id) || !hasBingeFood(event.getPlayer()))) {
+                continue;
+            }
+            if (requiresMemeConfiguration(effect.id)
                     && !configuredMemeEffects.contains(effect.id)) continue;
+            if (effect == CollapseEffect.HUMMING_WHISPERS
+                    && (!dehumanized || !configuredMemeEffects.contains(effect.id))) continue;
             if (hasMemeEffectFilter && !configuredMemeEffects.contains(effect.id)) continue;
             candidates.add(effect);
         }
@@ -425,6 +634,16 @@ public final class MentalCollapseManager implements Listener {
     static boolean isRequiredNonhumanizationAttitude(String doctrineId, String attitudeId) {
         return NONHUMANIZATION_DOCTRINE_ID.equals(doctrineId)
                 && attitudeId != null && attitudeId.endsWith("/required");
+    }
+
+    static boolean isEffectEligibleForDehumanizedState(String effectId, boolean dehumanized) {
+        return CollapseEffect.fromId(effectId) != CollapseEffect.HUMMING_WHISPERS || dehumanized;
+    }
+
+    private boolean isDehumanized(Player player) {
+        if (player == null) return false;
+        WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
+        return resident != null && resident.isDehumanized();
     }
 
     private Severity severityFor(int mood) {
@@ -473,21 +692,35 @@ public final class MentalCollapseManager implements Listener {
         return effectSeverity == Severity.ANY || effectSeverity == collapseSeverity;
     }
 
+    static boolean requiresMemeConfiguration(String effectId) {
+        return CollapseEffect.SELF_HARM.id.equals(effectId)
+                || CollapseEffect.SELF_DOUBT.id.equals(effectId)
+                || CollapseEffect.FAITH_CRISIS.id.equals(effectId);
+    }
+
     private void beginCollapse(Player player, CollapseEffect effect, boolean newlyTriggered, boolean manuallyTriggered) {
         UUID uuid = player.getUniqueId();
         WDEresident resident = plugin.getResidentManager().getResident(uuid);
-        if (resident == null || !player.isOnline()) return;
+        if (resident == null || !player.isOnline()
+                || effect == CollapseEffect.OVEREATING && !hasBingeFood(player)) return;
         var config = plugin.getIdeologyConfig();
         String path = "mood.collapse.effects." + effect.configKey + ".";
-        int defaultDurationSeconds = effect == CollapseEffect.WILD_OUTBURST ? 86_400 : 180;
+        int defaultDurationSeconds = effect == CollapseEffect.WILD_OUTBURST ? 86_400
+                : effect == CollapseEffect.OVEREATING ? 60
+                : effect == CollapseEffect.PHOTOPHOBIA ? 300
+                : effect == CollapseEffect.SELF_DOUBT ? 300 : 180;
+        int maximumDurationSeconds = effect == CollapseEffect.OVEREATING ? 60 : 86_400;
         int durationSeconds = config == null ? defaultDurationSeconds
-                : Math.max(1, Math.min(86_400,
+                : Math.max(1, Math.min(maximumDurationSeconds,
                         config.getInt(path + "durationSeconds", defaultDurationSeconds)));
         long now = System.currentTimeMillis();
         long expiresAt = now + durationSeconds * 1000L;
         resident.setActiveCollapse(effect.id, expiresAt);
         if (manuallyTriggered) resident.addFlag(MANUAL_COLLAPSE_FLAG);
         else resident.removeFlag(MANUAL_COLLAPSE_FLAG);
+        if (effect == CollapseEffect.SELF_HARM && plugin.getBodyConditionManager() != null) {
+            plugin.getBodyConditionManager().addScarSeverity(uuid, 5.0D);
+        }
         plugin.getResidentManager().saveResident(resident);
         active.put(uuid, effect);
         if (newlyTriggered) showCollapseWarning(player, effect);
@@ -499,10 +732,14 @@ public final class MentalCollapseManager implements Listener {
         WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
         if (resident == null) return;
         if (!plugin.religionEnabled) {
+            CollapseEffect previousEffect = CollapseEffect.fromId(resident.getActiveCollapseId());
             cancelRuntimeTasks(player.getUniqueId());
             active.remove(player.getUniqueId());
-            if (hasBlindnessEffect(CollapseEffect.fromId(resident.getActiveCollapseId()))) {
+            if (hasBlindnessEffect(previousEffect)) {
                 player.removePotionEffect(PotionEffectType.BLINDNESS);
+            }
+            if (previousEffect == CollapseEffect.SELF_DOUBT) {
+                clearSelfDoubtWeakness(player.getUniqueId(), player);
             }
             if (!resident.getActiveCollapseId().isBlank() || resident.hasFlag(MANUAL_COLLAPSE_FLAG)) {
                 resident.clearActiveCollapse();
@@ -531,6 +768,9 @@ public final class MentalCollapseManager implements Listener {
             active.remove(player.getUniqueId());
             if (hasBlindnessEffect(effect)) {
                 player.removePotionEffect(PotionEffectType.BLINDNESS);
+            }
+            if (effect == CollapseEffect.SELF_DOUBT) {
+                clearSelfDoubtWeakness(player.getUniqueId(), player);
             }
             resident.clearActiveCollapse();
             resident.removeFlag(MANUAL_COLLAPSE_FLAG);
@@ -563,6 +803,9 @@ public final class MentalCollapseManager implements Listener {
         active.remove(uuid);
         if (hasBlindnessEffect(effect)) {
             player.removePotionEffect(PotionEffectType.BLINDNESS);
+        }
+        if (effect == CollapseEffect.SELF_DOUBT) {
+            clearSelfDoubtWeakness(uuid, player);
         }
         resident.clearActiveCollapse();
         resident.removeFlag(MANUAL_COLLAPSE_FLAG);
@@ -600,6 +843,43 @@ public final class MentalCollapseManager implements Listener {
                 trackTask(uuid, Bukkit.getScheduler().runTaskTimer(plugin,
                         () -> sendRandomMessage(uuid), interval, interval));
             }
+            case INSULTING_PLEASURE -> {
+                long interval = config == null ? 20L * 15
+                        : Math.max(20L, config.getLong(path + "intervalSeconds", 15L) * 20L);
+                trackTask(uuid, Bukkit.getScheduler().runTaskTimer(plugin,
+                        () -> sendRandomInsult(uuid), interval, interval));
+            }
+            case COLD_INDIFFERENCE -> { }
+            case SELF_DOUBT -> {
+                previousSelfDoubtWeakness.putIfAbsent(uuid, new WeaknessSnapshot(
+                        newlyTriggered ? player.getPotionEffect(PotionEffectType.WEAKNESS) : null));
+                player.addPotionEffect(new PotionEffect(
+                        PotionEffectType.WEAKNESS, (int) Math.min(Integer.MAX_VALUE, remainingTicks),
+                        1, true, false, true), true);
+            }
+            case HUMMING_WHISPERS -> {
+                applyBlindness(player, remainingTicks);
+                player.setVelocity(new Vector(0, 0, 0));
+                long interval = config == null ? 40L
+                        : Math.max(20L, Math.min(1200L,
+                                config.getLong(path + "titleIntervalTicks", 40L)));
+                trackTask(uuid, Bukkit.getScheduler().runTaskTimer(plugin,
+                        () -> showRandomHummingTitle(uuid), 1L, interval));
+            }
+            case PHOTOPHOBIA -> {
+                long interval = config == null ? 20L
+                        : Math.max(1L, Math.min(200L,
+                                config.getLong(path + "exposureCheckIntervalTicks", 20L)));
+                trackTask(uuid, Bukkit.getScheduler().runTaskTimer(plugin,
+                        () -> photophobiaTick(uuid), 1L, interval));
+            }
+            case ARSON -> {
+                long now = System.currentTimeMillis();
+                nextArsonTntSearchAt.put(uuid, now);
+                nextArsonFireAt.put(uuid, now);
+                trackTask(uuid, Bukkit.getScheduler().runTaskTimer(
+                        plugin, () -> arsonTick(uuid), 1L, 1L));
+            }
             case CATATONIC_STUPOR -> {
                 player.setVelocity(new Vector(0, 0, 0));
             }
@@ -608,26 +888,477 @@ public final class MentalCollapseManager implements Listener {
                 scheduleHumanityCollapseFlow(uuid, expiresAt);
             }
             case FAITH_CRISIS -> { if (newlyTriggered) randomizeFaith(player); }
-            case SELF_HARM -> {
-                int ticks = (int) Math.min(Integer.MAX_VALUE, Math.max(1L, remainingTicks));
-                player.addPotionEffect(
-                        new PotionEffect(PotionEffectType.WITHER, ticks, 0, true, false, true), true);
-            }
+            case SELF_HARM -> { }
             case WILD_OUTBURST -> {
                 long interval = getWildOutburstDropIntervalTicks();
                 trackTask(uuid, Bukkit.getScheduler().runTaskTimer(
                         plugin, () -> dropWildOutburstItem(uuid), 1L, interval));
             }
+            case OVEREATING -> {
+                player.setFoodLevel(10);
+                nextBingeEatAt.put(uuid, System.currentTimeMillis());
+                trackTask(uuid, Bukkit.getScheduler().runTaskTimer(
+                        plugin, () -> bingeTick(uuid), 1L, 1L));
+}
         }
     }
 
+    private void arsonTick(UUID uuid) {
+        Player player = Bukkit.getPlayer(uuid);
+        if (player == null || !player.isOnline() || !isActive(uuid, CollapseEffect.ARSON)) return;
+
+        long now = System.currentTimeMillis();
+        Block target = arsonTntTargets.get(uuid);
+        if (target != null && target.getType() != Material.TNT) {
+            arsonTntTargets.remove(uuid);
+            target = null;
+            nextArsonTntSearchAt.put(uuid, now);
+            stopHorizontalMovement(player);
+        }
+        if (target == null && now >= nextArsonTntSearchAt.getOrDefault(uuid, 0L)) {
+            target = findNearbyTnt(player);
+            nextArsonTntSearchAt.put(uuid, now + getArsonTntSearchIntervalTicks() * 50L);
+            if (target != null) arsonTntTargets.put(uuid, target);
+        }
+
+        if (target != null) {
+            Location targetLocation = target.getLocation().add(0.5, 0, 0.5);
+            if (player.getLocation().distanceSquared(targetLocation) <= 9.0D) {
+                stopHorizontalMovement(player);
+                igniteTnt(player, target);
+            } else {
+                moveTowardTnt(player, targetLocation);
+            }
+            return;
+        }
+
+        if (now >= nextArsonFireAt.getOrDefault(uuid, 0L)) {
+            igniteRandomBlock(player);
+            nextArsonFireAt.put(uuid, now + getArsonFireIntervalSeconds() * 1000L);
+        }
+    }
+
+    private void photophobiaTick(UUID uuid) {
+        Player player = Bukkit.getPlayer(uuid);
+        if (player == null || !player.isOnline() || !isActive(uuid, CollapseEffect.PHOTOPHOBIA)
+                || !isExposedToSun(player)) {
+            return;
+        }
+
+        int checkInterval = configuredPhotophobiaCheckIntervalTicks();
+        if (player.getFireTicks() > checkInterval) return;
+        player.setFireTicks(Math.max(player.getFireTicks(), configuredPhotophobiaFireTicks()));
+    }
+
+    private boolean isExposedToSun(Player player) {
+        World world = player.getWorld();
+        int skyLight = player.getLocation().getBlock().getLightFromSky();
+        return isSunlightExposure(world.getEnvironment() == World.Environment.NORMAL,
+                world.isDayTime(), skyLight);
+    }
+
+    static boolean isSunlightExposure(boolean overworld, boolean dayTime, int skyLight) {
+        return overworld && dayTime && skyLight >= 15;
+    }
+
+    private int configuredPhotophobiaCheckIntervalTicks() {
+        var config = plugin.getIdeologyConfig();
+        return config == null ? 20 : Math.max(1, Math.min(200,
+                config.getInt("mood.collapse.effects.photophobia.exposureCheckIntervalTicks", 20)));
+    }
+
+    private int configuredPhotophobiaFireTicks() {
+        var config = plugin.getIdeologyConfig();
+        return config == null ? 60 : Math.max(20, Math.min(1200,
+                config.getInt("mood.collapse.effects.photophobia.combustDurationTicks", 60)));
+    }
+
+    private Block findNearbyTnt(Player player) {
+        int radius = getArsonTntSearchRadius();
+        int verticalRadius = Math.min(8, radius);
+        int originX = player.getLocation().getBlockX();
+        int originY = player.getLocation().getBlockY();
+        int originZ = player.getLocation().getBlockZ();
+        var world = player.getWorld();
+        Block nearest = null;
+        double nearestDistanceSquared = Double.MAX_VALUE;
+
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                int horizontalDistanceSquared = dx * dx + dz * dz;
+                if (horizontalDistanceSquared > radius * radius
+                        || !world.isChunkLoaded((originX + dx) >> 4, (originZ + dz) >> 4)) {
+                    continue;
+                }
+                for (int dy = -verticalRadius; dy <= verticalRadius; dy++) {
+                    int distanceSquared = horizontalDistanceSquared + dy * dy;
+                    if (distanceSquared > radius * radius || distanceSquared >= nearestDistanceSquared) continue;
+                    Block block = world.getBlockAt(originX + dx, originY + dy, originZ + dz);
+                    if (block.getType() == Material.TNT) {
+                        nearest = block;
+                        nearestDistanceSquared = distanceSquared;
+                    }
+                }
+            }
+        }
+        return nearest;
+    }
+
+    private void moveTowardTnt(Player player, Location target) {
+        Location current = player.getLocation();
+        Vector desired = target.toVector().subtract(current.toVector()).setY(0);
+        if (desired.lengthSquared() < 1.0e-4) {
+            Vector velocity = player.getVelocity();
+            double vertical = player.isOnGround() && target.getY() > current.getY() + 1
+                    ? 0.42D : velocity.getY();
+            player.setVelocity(new Vector(0, vertical, 0));
+            return;
+        }
+
+        Vector heading = chooseArsonHeading(current, target, desired.normalize());
+        if (heading == null) {
+            stopHorizontalMovement(player);
+            return;
+        }
+        WanderStep step = assessWanderStep(current, heading);
+        double speed = configuredArsonSpeed();
+        Vector velocity = player.getVelocity();
+        double verticalVelocity = player.isOnGround()
+                ? step == WanderStep.JUMP ? 0.42D : 0.0D
+                : velocity.getY();
+        player.setVelocity(new Vector(heading.getX() * speed, verticalVelocity,
+                heading.getZ() * speed));
+        float yaw = (float) Math.toDegrees(Math.atan2(-heading.getX(), heading.getZ()));
+        player.setRotation(yaw, current.getPitch());
+    }
+
+    private Vector chooseArsonHeading(Location current, Location target, Vector desired) {
+        double bestDistance = horizontalDistanceSquared(current, target);
+        Vector bestHeading = null;
+        double[] offsets = {0D, Math.PI / 4D, -Math.PI / 4D, Math.PI / 2D, -Math.PI / 2D,
+                3D * Math.PI / 4D, -3D * Math.PI / 4D, Math.PI};
+        for (double offset : offsets) {
+            Vector candidate = desired.clone().rotateAroundY(offset).normalize();
+            if (assessWanderStep(current, candidate) == WanderStep.BLOCKED) continue;
+            Location next = current.clone().add(candidate.clone().multiply(0.65D));
+            double distance = horizontalDistanceSquared(next, target);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                bestHeading = candidate;
+            }
+        }
+        return bestHeading;
+    }
+
+    private void igniteRandomBlock(Player player) {
+        int radius = getArsonFireRadius();
+        Location origin = player.getLocation();
+        for (int attempt = 0; attempt < 32; attempt++) {
+            int x = origin.getBlockX() + ThreadLocalRandom.current().nextInt(-radius, radius + 1);
+            int y = origin.getBlockY() + ThreadLocalRandom.current().nextInt(-1, 3);
+            int z = origin.getBlockZ() + ThreadLocalRandom.current().nextInt(-radius, radius + 1);
+            Block fire = player.getWorld().getBlockAt(x, y, z);
+            Block floor = fire.getRelative(0, -1, 0);
+            if (!fire.isEmpty() || floor.isLiquid() || !floor.getType().isSolid()) continue;
+
+            BlockIgniteEvent event = new BlockIgniteEvent(
+                    fire, BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL, player);
+            Bukkit.getPluginManager().callEvent(event);
+            if (!event.isCancelled() && fire.isEmpty()) {
+                fire.setType(Material.FIRE, false);
+                return;
+            }
+        }
+    }
+
+    private void igniteTnt(Player player, Block tntBlock) {
+        UUID uuid = player.getUniqueId();
+        arsonTntTargets.remove(uuid);
+        nextArsonTntSearchAt.put(uuid,
+                System.currentTimeMillis() + getArsonTntSearchIntervalTicks() * 50L);
+        if (tntBlock.getType() != Material.TNT) return;
+
+        TNTPrimeEvent event = new TNTPrimeEvent(tntBlock, TNTPrimeEvent.PrimeCause.FIRE,
+                player, player.getLocation().getBlock());
+        Bukkit.getPluginManager().callEvent(event);
+        if (event.isCancelled()) return;
+
+        Location spawnLocation = tntBlock.getLocation().add(0.5, 0.5, 0.5);
+        tntBlock.setType(Material.AIR, false);
+        try {
+            Entity spawned = player.getWorld().spawnEntity(spawnLocation, EntityType.TNT);
+            if (spawned instanceof TNTPrimed primed) {
+                primed.setSource(player);
+                primed.setFuseTicks(80);
+                return;
+            }
+        } catch (RuntimeException exception) {
+            plugin.getLogger().fine("Could not prime TNT for arson collapse: " + exception.getMessage());
+        }
+        if (tntBlock.getType().isAir()) {
+            tntBlock.setType(Material.TNT, false);
+        }
+    }
+
+    private int getArsonTntSearchRadius() {
+        var config = plugin.getIdeologyConfig();
+        return config == null ? 12 : Math.max(4, Math.min(24,
+                config.getInt("mood.collapse.effects.arson.tntSearchRadius", 12)));
+    }
+
+    private long getArsonTntSearchIntervalTicks() {
+        var config = plugin.getIdeologyConfig();
+        return config == null ? 20L : Math.max(5L, Math.min(200L,
+                config.getLong("mood.collapse.effects.arson.tntSearchIntervalTicks", 20L)));
+    }
+
+    private int getArsonFireRadius() {
+        var config = plugin.getIdeologyConfig();
+        return config == null ? 6 : Math.max(2, Math.min(16,
+                config.getInt("mood.collapse.effects.arson.fireRadius", 6)));
+    }
+
+    private int getArsonFireIntervalSeconds() {
+        var config = plugin.getIdeologyConfig();
+        return config == null ? 5 : Math.max(1, Math.min(60,
+                config.getInt("mood.collapse.effects.arson.fireIntervalSeconds", 5)));
+    }
+
+    private double configuredArsonSpeed() {
+        var config = plugin.getIdeologyConfig();
+        return config == null ? 0.11D : Math.max(0.04D, Math.min(0.25D,
+                config.getDouble("mood.collapse.effects.arson.moveSpeed", 0.11D)));
+    }
+
+    private static boolean isFireBlock(Block block) {
+        return block != null && FIRE_BLOCKS.contains(block.getType());
+    }
+
+    private void clearArsonState(UUID uuid) {
+        arsonTntTargets.remove(uuid);
+        nextArsonTntSearchAt.remove(uuid);
+        nextArsonFireAt.remove(uuid);
+    }
+
+    private void bingeTick(UUID uuid) {
+        Player player = Bukkit.getPlayer(uuid);
+        if (player == null || !player.isOnline() || !isActive(uuid, CollapseEffect.OVEREATING)) return;
+        player.setFoodLevel(10);
+        if (!hasBingeFood(player)) {
+            endCollapse(uuid);
+            return;
+        }
+
+        PlayerInventory inventory = player.getInventory();
+        ItemStack mainHand = inventory.getItemInMainHand();
+        if (!isBingeFood(mainHand)) {
+            int foodSlot = findBingeFoodSlot(inventory);
+            if (foodSlot >= 0) {
+                ItemStack displaced = mainHand == null ? null : mainHand.clone();
+                ItemStack food = inventory.getItem(foodSlot);
+                inventory.setItem(foodSlot, displaced);
+                inventory.setItemInMainHand(food);
+            } else if (isBingeFood(inventory.getItemInOffHand())) {
+                ItemStack displaced = mainHand == null ? null : mainHand.clone();
+                inventory.setItemInMainHand(inventory.getItemInOffHand());
+                inventory.setItemInOffHand(displaced);
+            }
+            mainHand = inventory.getItemInMainHand();
+        }
+
+        long now = System.currentTimeMillis();
+        if (now < nextBingeEatAt.getOrDefault(uuid, 0L)) return;
+
+        boolean consumed = consumeBingeFood(player, mainHand);
+        player.setFoodLevel(10);
+        nextBingeEatAt.put(uuid, now + (consumed ? 1_600L : 2_000L));
+        if (!hasBingeFood(player)) endCollapse(uuid);
+    }
+
+    private boolean consumeBingeFood(Player player, ItemStack heldFood) {
+        if (!isBingeFood(heldFood)) return false;
+        ItemStack original = heldFood.clone();
+        PlayerItemConsumeEvent event = new PlayerItemConsumeEvent(
+                player, original.clone(), EquipmentSlot.HAND);
+        Bukkit.getPluginManager().callEvent(event);
+        if (event.isCancelled()) return false;
+
+        PlayerInventory inventory = player.getInventory();
+        ItemStack current = inventory.getItemInMainHand();
+        if (current == null || !current.equals(original)) return false;
+
+        ItemStack consumedItem = event.getItem() == null ? original : event.getItem().clone();
+        ItemStack replacement = bingeFoodRemainder(original, event);
+        if (current.getAmount() > 1) {
+            current.setAmount(current.getAmount() - 1);
+            inventory.setItemInMainHand(current);
+            giveBingeRemainder(player, replacement);
+        } else {
+            inventory.setItemInMainHand(replacement);
+        }
+
+        applyBingeFoodNutrition(player, consumedItem);
+        applyBingeConsumableEffects(player, consumedItem);
+        playBingeConsumeCue(player, consumedItem);
+        return true;
+    }
+
+    private static ItemStack bingeFoodRemainder(ItemStack original, PlayerItemConsumeEvent event) {
+        ItemStack replacement = event.getReplacement();
+        if (replacement != null && !replacement.getType().isAir()) return replacement.clone();
+        UseRemainder useRemainder = original.getData(DataComponentTypes.USE_REMAINDER);
+        if (useRemainder == null) return null;
+        ItemStack transformed = useRemainder.transformInto();
+        return transformed == null || transformed.getType().isAir() ? null : transformed.clone();
+    }
+
+    private static void giveBingeRemainder(Player player, ItemStack remainder) {
+        if (remainder == null || remainder.getType().isAir()) return;
+        var overflow = player.getInventory().addItem(remainder);
+        overflow.values().forEach(item ->
+                player.getWorld().dropItemNaturally(player.getLocation(), item));
+    }
+
+    private void applyBingeFoodNutrition(Player player, ItemStack foodItem) {
+        BingeFoodStats stats = bingeFoodStats(foodItem);
+        if (stats == null) return;
+
+        int newFoodLevel = Math.min(20, player.getFoodLevel() + stats.nutrition());
+        FoodLevelChangeEvent event = new FoodLevelChangeEvent(player, newFoodLevel, foodItem);
+        Bukkit.getPluginManager().callEvent(event);
+        if (!event.isCancelled()) {
+            player.setFoodLevel(event.getFoodLevel());
+            float saturation = player.getSaturation()
+                    + stats.nutrition() * stats.saturation() * 2F;
+            player.setSaturation(Math.min(player.getFoodLevel(), saturation));
+        }
+        player.setFoodLevel(10);
+    }
+
+    private void applyBingeConsumableEffects(Player player, ItemStack foodItem) {
+        Consumable consumable = foodItem.getData(DataComponentTypes.CONSUMABLE);
+        if (consumable == null) return;
+        for (ConsumeEffect effect : consumable.consumeEffects()) {
+            if (effect instanceof ConsumeEffect.ApplyStatusEffects statusEffects) {
+                if (ThreadLocalRandom.current().nextFloat() <= statusEffects.probability()) {
+                    statusEffects.effects().forEach(potion -> player.addPotionEffect(potion, true));
+                }
+            } else if (effect instanceof ConsumeEffect.ClearAllStatusEffects) {
+                player.clearActivePotionEffects();
+            } else if (effect instanceof ConsumeEffect.RemoveStatusEffects removeEffects) {
+                removeEffects.removeEffects().resolve(Registry.POTION_EFFECT_TYPE)
+                        .forEach(player::removePotionEffect);
+            } else if (effect instanceof ConsumeEffect.TeleportRandomly teleport) {
+                teleportAfterBingeFood(player, teleport.diameter());
+            } else if (effect instanceof ConsumeEffect.PlaySound sound) {
+                player.playSound(player.getLocation(), sound.sound().asString(),
+                        SoundCategory.PLAYERS, 1F, 1F);
+            }
+        }
+    }
+
+    private static void teleportAfterBingeFood(Player player, float diameter) {
+        Location origin = player.getLocation();
+        for (int attempt = 0; attempt < 16; attempt++) {
+            double x = origin.getX() + (ThreadLocalRandom.current().nextDouble() * 2D - 1D) * diameter;
+            double y = origin.getY() + ThreadLocalRandom.current().nextInt(-4, 5);
+            double z = origin.getZ() + (ThreadLocalRandom.current().nextDouble() * 2D - 1D) * diameter;
+            Location destination = new Location(origin.getWorld(), x, y, z);
+            if (isSafeBingeTeleport(destination)) {
+                player.teleport(destination,
+                        org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.CHORUS_FRUIT);
+                return;
+            }
+        }
+    }
+
+    private static boolean isSafeBingeTeleport(Location location) {
+        if (location.getWorld() == null) return false;
+        var feet = location.getBlock();
+        var head = location.clone().add(0, 1, 0).getBlock();
+        var floor = location.clone().add(0, -1, 0).getBlock();
+        return feet.isPassable() && head.isPassable() && !feet.isLiquid()
+                && !head.isLiquid() && floor.getType().isSolid();
+    }
+
+    private static void playBingeConsumeCue(Player player, ItemStack foodItem) {
+        Location location = player.getLocation();
+        float pitch = 0.85F + ThreadLocalRandom.current().nextFloat() * 0.3F;
+        Consumable consumable = foodItem.getData(DataComponentTypes.CONSUMABLE);
+        if (consumable != null && consumable.sound() != null) {
+            player.playSound(location, consumable.sound().asString(),
+                    SoundCategory.PLAYERS, 0.8F, pitch);
+        } else {
+            player.playSound(location, Sound.ENTITY_GENERIC_EAT, SoundCategory.PLAYERS, 0.8F, pitch);
+        }
+        Location particleLocation = player.getEyeLocation()
+                .add(player.getLocation().getDirection().multiply(0.35));
+        player.getWorld().spawnParticle(Particle.ITEM, particleLocation,
+                6, 0.12, 0.12, 0.12, 0.02, foodItem.clone());
+    }
+
+    private record BingeFoodStats(int nutrition, float saturation) {}
+
+    private static BingeFoodStats bingeFoodStats(ItemStack item) {
+        if (item == null || item.getType().isAir()) return null;
+        FoodProperties componentFood = item.getData(DataComponentTypes.FOOD);
+        if (componentFood != null) {
+            return new BingeFoodStats(componentFood.nutrition(), componentFood.saturation());
+        }
+        var meta = item.getItemMeta();
+        if (meta != null && meta.hasFood()) {
+            var food = meta.getFood();
+            return food == null ? null : new BingeFoodStats(food.getNutrition(), food.getSaturation());
+        }
+        return null;
+    }
+
+    private static int findBingeFoodSlot(PlayerInventory inventory) {
+        int heldSlot = inventory.getHeldItemSlot();
+        for (int slot = 0; slot < inventory.getStorageContents().length; slot++) {
+            if (slot == heldSlot) continue;
+            if (isBingeFood(inventory.getItem(slot))) return slot;
+        }
+        return -1;
+    }
+
+    private static boolean hasBingeFood(Player player) {
+        PlayerInventory inventory = player.getInventory();
+        for (ItemStack item : inventory.getStorageContents()) {
+            if (isBingeFood(item)) return true;
+        }
+        return isBingeFood(inventory.getItemInOffHand());
+    }
+
+    static boolean isBingeFood(ItemStack item) {
+        if (item == null || item.getType().isAir()) return false;
+        BingeFoodStats stats = bingeFoodStats(item);
+        return stats == null ? item.getType().isEdible()
+                : isBingeFood(stats.nutrition(), stats.saturation());
+    }
+
+    static boolean isBingeFood(int nutrition, float saturation) {
+        return nutrition > 0 && saturation > 0F;
+    }
+
     private static boolean hasBlindnessEffect(CollapseEffect effect) {
-        return effect == CollapseEffect.DARK_VISION || effect == CollapseEffect.HUMANITY_COLLAPSE;
+        return effect == CollapseEffect.DARK_VISION || effect == CollapseEffect.HUMANITY_COLLAPSE
+                || effect == CollapseEffect.HUMMING_WHISPERS;
     }
 
     private static void applyBlindness(Player player, long durationTicks) {
         int ticks = (int) Math.min(Integer.MAX_VALUE, durationTicks);
         player.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, ticks, 0, true, false, true), true);
+    }
+
+    private void clearSelfDoubtWeakness(UUID uuid, Player player) {
+        WeaknessSnapshot snapshot = previousSelfDoubtWeakness.remove(uuid);
+        if (player == null) return;
+        player.removePotionEffect(PotionEffectType.WEAKNESS);
+        if (snapshot != null && snapshot.effect() != null
+                && snapshot.effect().getDuration() > 0) {
+            player.addPotionEffect(snapshot.effect(), true);
+        }
     }
 
     private void scheduleHumanityCollapseFlow(UUID uuid, long expiresAt) {
@@ -686,6 +1417,28 @@ public final class MentalCollapseManager implements Listener {
                                             String path, int fallback, int minimum) {
         int value = config == null ? fallback : config.getInt(path, fallback);
         return Math.max(minimum, Math.min(200, value));
+    }
+
+    private void showRandomHummingTitle(UUID uuid) {
+        Player player = Bukkit.getPlayer(uuid);
+        if (player == null || !isActive(uuid, CollapseEffect.HUMMING_WHISPERS)) return;
+        var config = plugin.getIdeologyConfig();
+        String path = "mood.collapse.effects.hummingWhispers.";
+        List<String> messages = config == null ? List.of(
+                "&5Ph'nglui mglw'nafh...") : config.getStringList(path + "titleMessages");
+        if (messages.isEmpty()) return;
+        String message = messages.get(ThreadLocalRandom.current().nextInt(messages.size()));
+        if (message == null || message.isBlank()) return;
+
+        int fadeIn = configuredTitleTicks(config, path + "titleFadeInTicks", 0, 0);
+        int stay = configuredTitleTicks(config, path + "titleStayTicks", 32, 1);
+        int fadeOut = configuredTitleTicks(config, path + "titleFadeOutTicks", 8, 0);
+        LegacyComponentSerializer serializer = LegacyComponentSerializer.legacyAmpersand();
+        player.showTitle(Title.title(
+                serializer.deserialize(message.replace("%player_name%", player.getName())),
+                serializer.deserialize(""),
+                Title.Times.times(Duration.ofMillis(fadeIn * 50L), Duration.ofMillis(stay * 50L),
+                        Duration.ofMillis(fadeOut * 50L))));
     }
 
     private void wander(UUID uuid) {
@@ -844,6 +1597,55 @@ public final class MentalCollapseManager implements Listener {
         }
     }
 
+    private void sendRandomInsult(UUID uuid) {
+        Player speaker = Bukkit.getPlayer(uuid);
+        if (speaker == null || !isActive(uuid, CollapseEffect.INSULTING_PLEASURE)) return;
+        Player target = chooseInsultTarget(speaker);
+        if (target == null) return;
+
+        var config = plugin.getIdeologyConfig();
+        List<String> messages = config == null ? List.of()
+                : config.getStringList("mood.collapse.effects.insultingPleasure.messages");
+        if (messages.isEmpty()) return;
+        String message = messages.get(ThreadLocalRandom.current().nextInt(messages.size()));
+        if (message == null || message.isBlank() || message.startsWith("/")) return;
+
+        message = message.replace("%player_name%", speaker.getName())
+                .replace("%target_name%", target.getName());
+        scriptedCrazyTalk.put(uuid,
+                new ScriptedCrazyTalk(message, System.currentTimeMillis() + 5_000L));
+        speaker.chat(message);
+    }
+
+    private Player chooseInsultTarget(Player speaker) {
+        List<? extends Player> otherPlayers = Bukkit.getOnlinePlayers().stream()
+                .filter(player -> !player.getUniqueId().equals(speaker.getUniqueId()))
+                .toList();
+        if (otherPlayers.isEmpty()) return null;
+
+        String speakerTown = getHomeTownName(speaker);
+        if (speakerTown != null) {
+            List<? extends Player> townspeople = otherPlayers.stream()
+                    .filter(player -> speakerTown.equalsIgnoreCase(getHomeTownName(player)))
+                    .toList();
+            if (!townspeople.isEmpty()) return randomPlayer(townspeople);
+        }
+        return randomPlayer(otherPlayers);
+    }
+
+    private static String getHomeTownName(Player player) {
+        try {
+            var town = TownyAPI.getInstance().getTown(player);
+            return town == null ? null : town.getName();
+        } catch (RuntimeException | LinkageError exception) {
+            return null;
+        }
+    }
+
+    private static Player randomPlayer(List<? extends Player> players) {
+        return players.get(ThreadLocalRandom.current().nextInt(players.size()));
+    }
+
     private boolean consumeScriptedCrazyTalk(UUID uuid, String message) {
         ScriptedCrazyTalk pending = scriptedCrazyTalk.get(uuid);
         if (pending == null) return false;
@@ -876,12 +1678,12 @@ public final class MentalCollapseManager implements Listener {
                 && !religions.canLeaveLeadership(player.getUniqueId())) return false;
         if (churchManager != null && churchManager.isChurchHead(player.getUniqueId())) return false;
 
-        List<String> choices = new ArrayList<>();
-        for (String name : religions.getAllReligionNames()) {
-            if (!name.equalsIgnoreCase(current)) choices.add(name);
-        }
-        choices.add("None");
-        if (choices.size() == 1 && choices.getFirst().equalsIgnoreCase(current)) return false;
+        FileConfiguration config = plugin.getIdeologyConfig();
+        String defaultFaith = config == null ? "普世价值"
+                : config.getString("mood.defaultCulture.name", "普世价值");
+        List<String> choices = faithChangeCandidates(
+                religions.getAllReligionNames(), current, defaultFaith);
+        if (choices.isEmpty()) return false;
 
         String selected = choices.get(ThreadLocalRandom.current().nextInt(choices.size()));
         resident.setReligionName(selected);
@@ -892,12 +1694,38 @@ public final class MentalCollapseManager implements Listener {
         return true;
     }
 
+    static List<String> faithChangeCandidates(List<String> faithNames, String currentFaith,
+                                              String defaultFaith) {
+        List<String> candidates = new ArrayList<>();
+        for (String name : faithNames) {
+            if (name == null || name.isBlank()
+                    || name.trim().equalsIgnoreCase(currentFaith == null ? "" : currentFaith.trim())
+                    || isDefaultFaithName(name, defaultFaith)) {
+                continue;
+            }
+            candidates.add(name);
+        }
+        return List.copyOf(candidates);
+    }
+
+    static boolean isDefaultFaithName(String faithName, String configuredDefaultFaith) {
+        if (faithName == null || faithName.isBlank()) return false;
+        String normalized = faithName.trim().toLowerCase(Locale.ROOT);
+        return normalized.equals("普世价值")
+                || configuredDefaultFaith != null && !configuredDefaultFaith.isBlank()
+                && normalized.equals(configuredDefaultFaith.trim().toLowerCase(Locale.ROOT));
+    }
+
     private void endCollapse(UUID uuid) {
         Player player = Bukkit.getPlayer(uuid);
         WDEresident resident = plugin.getResidentManager().getResident(uuid);
         if (resident == null || resident.getActiveCollapseId().isBlank()) {
+            CollapseEffect runningEffect = active.get(uuid);
             cancelRuntimeTasks(uuid);
             active.remove(uuid);
+            if (runningEffect == CollapseEffect.SELF_DOUBT) {
+                clearSelfDoubtWeakness(uuid, player);
+            }
             return;
         }
         CollapseEffect effect = CollapseEffect.fromId(resident.getActiveCollapseId());
@@ -921,6 +1749,9 @@ public final class MentalCollapseManager implements Listener {
         active.remove(uuid);
         if (hasBlindnessEffect(effect) && player != null) {
             player.removePotionEffect(PotionEffectType.BLINDNESS);
+        }
+        if (effect == CollapseEffect.SELF_DOUBT) {
+            clearSelfDoubtWeakness(uuid, player);
         }
         boolean manuallyTriggered = resident.hasFlag(MANUAL_COLLAPSE_FLAG);
         resident.clearActiveCollapse();
@@ -1023,7 +1854,8 @@ public final class MentalCollapseManager implements Listener {
 
     private boolean isInventoryLocked(Player player) {
         CollapseEffect effect = active.get(player.getUniqueId());
-        return effect == CollapseEffect.CATATONIC_STUPOR || effect == CollapseEffect.WILD_OUTBURST;
+        return effect == CollapseEffect.CATATONIC_STUPOR || effect == CollapseEffect.WILD_OUTBURST
+                || effect == CollapseEffect.OVEREATING;
     }
 
     private void trackTask(UUID uuid, BukkitTask task) {
@@ -1031,6 +1863,16 @@ public final class MentalCollapseManager implements Listener {
     }
 
     private void cancelRuntimeTasks(UUID uuid) {
+        if (active.get(uuid) == CollapseEffect.OVEREATING) {
+            Player player = Bukkit.getPlayer(uuid);
+            if (player != null) player.clearActiveItem();
+        }
+        if (active.get(uuid) == CollapseEffect.PHOTOPHOBIA) {
+            Player player = Bukkit.getPlayer(uuid);
+            if (player != null) player.setFireTicks(0);
+        }
+        nextBingeEatAt.remove(uuid);
+        clearArsonState(uuid);
         if (active.get(uuid) == CollapseEffect.DARK_VISION) {
             Player player = Bukkit.getPlayer(uuid);
             if (player != null) player.stopSound(Sound.ENTITY_GHAST_AMBIENT);
@@ -1083,7 +1925,8 @@ public final class MentalCollapseManager implements Listener {
 
     private boolean isMovementLocked(Player player) {
         CollapseEffect effect = active.get(player.getUniqueId());
-        return effect == CollapseEffect.SAD_WANDER || effect == CollapseEffect.CATATONIC_STUPOR;
+        return effect == CollapseEffect.SAD_WANDER || effect == CollapseEffect.CATATONIC_STUPOR
+                || effect == CollapseEffect.ARSON && arsonTntTargets.containsKey(player.getUniqueId());
     }
 
     private boolean hasPositionChanged(PlayerMoveEvent event) {

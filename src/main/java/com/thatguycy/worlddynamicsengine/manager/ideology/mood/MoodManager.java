@@ -450,6 +450,9 @@ public final class MoodManager {
             if (!plugin.getReligionManager().hasMoodCulture(resident)) continue;
 
             long now = System.currentTimeMillis();
+            if (resident.expireInspirationIfNeeded(now)) {
+                dirtyResidents.add(resident.getUserUUID());
+            }
             if (resident.refreshMood(now)) {
                 dirtyResidents.add(resident.getUserUUID());
             }
@@ -466,8 +469,8 @@ public final class MoodManager {
             }
 
             var config = plugin.getIdeologyConfig();
-            int inspirationIntervalMinutes = config == null ? 2
-                    : Math.max(1, Math.min(1440, config.getInt("mood.inspiration.intervalMinutes", 2)));
+            int inspirationIntervalMinutes = config == null ? 5
+                    : Math.max(1, Math.min(1440, config.getInt("mood.inspiration.intervalMinutes", 5)));
             boolean inspirationDue = !resident.hasPendingInspiration()
                     && resident.advanceInspirationCheckIfDue(now, inspirationIntervalMinutes * 60_000L);
             if (inspirationDue) dirtyResidents.add(resident.getUserUUID());

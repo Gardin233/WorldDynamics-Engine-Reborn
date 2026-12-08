@@ -368,6 +368,8 @@ public class ReligionManager {
             engine.getOrgManager().saveOrganizations();
 
             religions.remove(key, religion);
+            var goldenBulls = engine.getGoldenBullManager();
+            if (goldenBulls != null) goldenBulls.refreshReligion(religion);
             saveReligions();
             refreshResidentReligionSnapshot();
         } finally {
@@ -405,6 +407,8 @@ public class ReligionManager {
         saveReligions();
         var shameManager = ((WorldDynamicsEngine) plugin).getNonhumanizationMoodManager();
         if (shameManager != null) shameManager.refreshReligion(religion);
+        var goldenBulls = ((WorldDynamicsEngine) plugin).getGoldenBullManager();
+        if (goldenBulls != null) goldenBulls.refreshReligion(religion);
     }
 
     /**
@@ -587,6 +591,9 @@ public class ReligionManager {
         if (residentUuid == null) return;
         WorldDynamicsEngine engine = (WorldDynamicsEngine) plugin;
         engine.refreshArmorDoctrineForPlayer(residentUuid);
+        if (engine.getGoldenBullManager() != null) {
+            engine.getGoldenBullManager().refreshResident(residentUuid);
+        }
         if (engine.getNonhumanizationMoodManager() != null) {
             engine.getNonhumanizationMoodManager().refreshResident(residentUuid);
         }
@@ -770,6 +777,67 @@ public class ReligionManager {
     }
 
     /**
+     * 从教廷金库支付诏书费用并记录颁布状态。
+     *
+     * @param name 信仰名称
+     * @param actor 当前领袖 UUID
+     * @param bullId 诏书标识
+     * @param fee 金库费用
+     * @param cooldown 终身制冷却时钟状态
+     * @param cardinalTerm 枢机制当前领袖任期标识
+     * @param activateOnIssue 是否在颁布时立即激活效果
+     */
+    public synchronized void issueGoldenBull(String name, UUID actor, String bullId,
+            BigDecimal fee, Map<String, Object> cooldown, String cardinalTerm, boolean activateOnIssue) {
+        WDEreligion current = getReligion(name);
+        if (current == null) throw new IllegalArgumentException("Ideology not found.");
+        if (actor == null || !actor.equals(current.getPontiffUuid())) {
+            throw new IllegalArgumentException("Only the current ideology leader may issue a golden bull.");
+        }
+        if (current.getGovernanceMode() == WDEreligion.GovernanceMode.SYNODAL) {
+            throw new IllegalArgumentException("Synodal governance has no ideology leader treasury.");
+        }
+        if (bullId == null || bullId.isBlank()) {
+            throw new IllegalArgumentException("The golden bull id is invalid.");
+        }
+        if (fee == null || fee.signum() < 0) {
+            throw new IllegalArgumentException("Invalid golden bull fee.");
+        }
+
+        WDEreligion updated = copy(current);
+        updated.debitGovernanceFee(fee);
+        updated.issueGoldenBull(bullId);
+        if (activateOnIssue) {
+            updated.activateGoldenBull(bullId);
+        }
+        if (updated.getGovernanceMode() == WDEreligion.GovernanceMode.LIFETIME) {
+            updated.setGoldenBullCooldown(cooldown);
+        } else {
+            updated.setLastCardinalBullTerm(cardinalTerm);
+        }
+        persistGovernanceUpdate(updated);
+    }
+
+    /**
+     * 将已颁布的永久性诏书效果标记为已触发。
+     *
+     * @param name 信仰名称
+     * @param bullId 诏书标识
+     * @return 本次首次激活成功时为 {@code true}
+     */
+    public synchronized boolean activateGoldenBull(String name, String bullId) {
+        WDEreligion current = getReligion(name);
+        if (current == null || !current.hasGoldenBull(bullId)
+                || current.isGoldenBullActivated(bullId)) {
+            return false;
+        }
+        WDEreligion updated = copy(current);
+        updated.activateGoldenBull(bullId);
+        persistGovernanceUpdate(updated);
+        return true;
+    }
+
+    /**
      * 由宗教领袖配置固定金额什一税。
      *
      * @param name 宗教名称
@@ -800,6 +868,8 @@ public class ReligionManager {
         religions.put(key, updated);
         var history = ((WorldDynamicsEngine) plugin).getIdeologyHistoryManager();
         if (history != null) history.observeIdeology(updated);
+        var goldenBulls = ((WorldDynamicsEngine) plugin).getGoldenBullManager();
+        if (goldenBulls != null) goldenBulls.refreshReligion(updated);
     }
 
     /**

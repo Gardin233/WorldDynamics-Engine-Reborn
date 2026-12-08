@@ -60,16 +60,18 @@ public final class EventManager implements Listener, RandomEventRegistry {
     private static final double DEFAULT_RAID_SUCCESS_LOSS_PERCENT = 1.0D;
     private static final String EVENT_ID_PATTERN = "[a-z0-9][a-z0-9_-]{0,63}";
     private static final List<String> CONFIG_RESOURCES = List.of(
-            "config/events/generation.yml",
-            "config/events/raiding.yml",
-            "config/events/zombie-siege.yml",
-            "config/events/refugees.yml",
-            "config/events/nether-invasion.yml",
-            "config/events/caravan.yml",
-            "config/events/lightning-storm.yml",
-            "config/events/wandering-livestock.yml",
-            "config/events/maddened-animals.yml",
-            "config/events/phantom-migration.yml",
+            "config/events/town-events/generation.yml",
+            "config/events/road-events/blocking-vindicator.yml",
+            "config/events/road-events/settings.yml",
+            "config/events/town-events/raiding.yml",
+            "config/events/town-events/zombie-siege.yml",
+            "config/events/town-events/refugees.yml",
+            "config/events/town-events/nether-invasion.yml",
+            "config/events/town-events/caravan.yml",
+            "config/events/town-events/lightning-storm.yml",
+            "config/events/town-events/wandering-livestock.yml",
+            "config/events/town-events/maddened-animals.yml",
+            "config/events/town-events/phantom-migration.yml",
             "config/events/random-text/children-request.yml",
             "config/events/random-text/mislead-enemies.yml",
             "config/events/random-text/weird-villager.yml");
@@ -80,6 +82,7 @@ public final class EventManager implements Listener, RandomEventRegistry {
     private final Map<UUID, EventOccurrence> activeEvents = new HashMap<>();
     private final Map<String, List<EventOccurrence>> activeTownEvents = new HashMap<>();
     private final Random random = new Random();
+    private final RoadEventManager roadEventManager;
     private final RandomTextTaskManager randomTextTaskManager;
     private final NamespacedKey raidOwnerKey;
     private final NamespacedKey netherInvasionKey;
@@ -91,6 +94,7 @@ public final class EventManager implements Listener, RandomEventRegistry {
     public EventManager(WorldDynamicsEngine plugin) {
         this.plugin = plugin;
         this.randomTextTaskManager = new RandomTextTaskManager(plugin);
+        this.roadEventManager = new RoadEventManager(plugin, this);
         this.raidOwnerKey = new NamespacedKey(plugin, "raid_owner");
         this.netherInvasionKey = new NamespacedKey(plugin, "nether_invasion_id");
         this.maddenedAnimalKey = new NamespacedKey(plugin, "maddened_animal_id");
@@ -118,6 +122,7 @@ public final class EventManager implements Listener, RandomEventRegistry {
         stop();
         removeOrphanedEntities();
         randomTextTaskManager.start();
+        roadEventManager.start();
         long interval = Math.max(20L, config.getLong("generation.check-interval-ticks", 6000L));
         generationTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::checkEvents, interval, interval);
     }
@@ -127,6 +132,7 @@ public final class EventManager implements Listener, RandomEventRegistry {
             generationTask.cancel();
             generationTask = null;
         }
+        roadEventManager.stop();
         for (EventOccurrence event : Set.copyOf(activeEvents.values())) {
             finishEvent(event, false);
         }
@@ -617,6 +623,7 @@ public final class EventManager implements Listener, RandomEventRegistry {
                 return;
             }
         }
+        roadEventManager.onPlayerMove(event);
     }
 
     private void notifyPortalActivationBlocked(PortalCreateEvent event) {
@@ -1371,7 +1378,8 @@ public final class EventManager implements Listener, RandomEventRegistry {
     private void saveEventConfigFragments() {
         try {
             for (String event : config.getKeys(false)) {
-                if ("generation".equals(event) || "random-text-events".equals(event)
+                if ("generation".equals(event) || "road-events".equals(event)
+                        || "random-text-events".equals(event)
                         || !event.matches(EVENT_ID_PATTERN)) {
                     continue;
                 }
@@ -1394,7 +1402,7 @@ public final class EventManager implements Listener, RandomEventRegistry {
         if (!event.matches(EVENT_ID_PATTERN)) {
             throw new IOException("Invalid event config ID: " + event);
         }
-        File file = new File(plugin.getDataFolder(), "config/events/" + event + ".yml");
+        File file = new File(plugin.getDataFolder(), "config/events/town-events/" + event + ".yml");
         YamlConfiguration fragment = new YamlConfiguration();
         fragment.set(event, value);
         File parent = file.getParentFile();

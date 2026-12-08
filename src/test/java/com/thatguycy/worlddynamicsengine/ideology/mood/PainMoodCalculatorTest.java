@@ -26,6 +26,17 @@ class PainMoodCalculatorTest {
     }
 
     @Test
+    void scarSuppressesIdealUneaseButKeepsSweetPainBonuses() {
+        var healthy = PainMoodCalculator.calculate(20, 20, "ideal",
+                THRESHOLDS, STEPS, STEPS, 2, true);
+        var injured = PainMoodCalculator.calculate(14.98, 20, "ideal",
+                THRESHOLDS, STEPS, STEPS, 2, true);
+
+        assertEquals(PainMoodCalculator.MoodState.none(), healthy);
+        assertEquals(new PainMoodCalculator.MoodState("pain:ideal:sweet_pain:75", 2), injured);
+    }
+
+    @Test
     void neutralAndUnaffiliatedPlayersReceiveOnlyTheConfiguredLowHealthPenalties() {
         assertMood(20, "none", "", 0);
         assertMood(15, "none", "", 0);

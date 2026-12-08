@@ -9,16 +9,21 @@ initial:
   severity: 1.0
   immunity: 0.0
 
-# 每个在线分钟增加的基础百分比。治疗效率只放大免疫值增长。
+# 每个服务器分钟增加的严重度/免疫基础百分比；免疫达到 100% 后严重度按恢复值下降。
 progression:
   severityPerMinute: 0.14
   immunityPerMinute: 0.1
+  severityRecoveryPerMinute: 2.0
 
-# 满血时达到该治疗效率；生命值为 1 时效率为 0。
+# 血量对应的基础效率上限；食物、饱和度和盔甲修正会在其上加减。
 treatment:
   maximumEfficiency: 50.0
+  foodBonusPerHungerPoint: 2.5
+  saturationBonusPerPoint: 2.5
+  armorPenaltyPerPoint: 2.5
 
 # 严重度阶段区间为闭区间；严重度显示保留一位小数。
+# 每阶段 effects 只配置该阶段新增效果，运行时会累计此前阶段效果。
 stages:
   mild:
     name:
@@ -26,21 +31,35 @@ stages:
       en: Mild
     minimumSeverity: 0.0
     maximumSeverity: 24.9
+    effects:
+      - type: WEAKNESS
+        amplifier: 0
   moderate:
     name:
       zh_cn: 中度
       en: Moderate
     minimumSeverity: 25.0
     maximumSeverity: 49.9
+    effects:
+      - type: WEAKNESS
+        amplifier: 1
   severe:
     name:
       zh_cn: 重度
       en: Severe
     minimumSeverity: 50.0
     maximumSeverity: 74.9
+    effects:
+      - type: SLOWNESS
+        amplifier: 0
   critical:
     name:
       zh_cn: 危重
       en: Critical
     minimumSeverity: 75.0
     maximumSeverity: 100.0
+    effects:
+      - type: NAUSEA
+        amplifier: 0
+      - type: POISON
+        amplifier: 0

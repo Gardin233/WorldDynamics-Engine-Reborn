@@ -34,7 +34,7 @@ class CaravanTradePoolTest {
     @Test
     void defaultPoolHasEightIronForOneEmeraldTrade() {
         FileConfiguration config = YamlConfiguration.loadConfiguration(
-                new File("src/main/resources/config/events/caravan.yml"));
+                new File("src/main/resources/config/events/town-events/caravan.yml"));
         List<MerchantRecipe> defaultPool = CaravanTradePool.load(
                 config.getConfigurationSection("caravan.custom-trades"));
 

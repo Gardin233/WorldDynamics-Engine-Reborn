@@ -6,3 +6,5 @@ icon: BELL
 moodEffects:
   inspiration:
     - consolation
+  collapse:
+    - faith_crisis

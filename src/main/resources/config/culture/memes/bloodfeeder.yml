@@ -2,3 +2,6 @@ id: "bloodfeeder"
 title: "汲血狂热"
 color: "&c"
 description: "享用血液乃神圣之事，汲血者理应受到我们的崇拜。"
+moodEffects:
+  collapse:
+    - photophobia

@@ -1,6 +1,7 @@
 package com.thatguycy.worlddynamicsengine.command.admin;
 
 import com.thatguycy.worlddynamicsengine.manager.organization.WarManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.mood.MentalCollapseManager;
 import com.palmergames.bukkit.towny.object.Resident;
 import com.palmergames.bukkit.towny.TownyUniverse;
 import com.thatguycy.worlddynamicsengine.command.CommandPermissions;
@@ -694,9 +695,12 @@ public final class AdminCommand implements CommandExecutor {
                 size(a, 5);
                 var target = org.bukkit.Bukkit.getPlayerExact(a[3]);
                 require(target != null, "admin_not_found");
-                require(plugin.getMentalCollapseManager() != null
-                        && plugin.getMentalCollapseManager().triggerManualCollapse(target, a[4]),
-                        "admin_operation_blocked");
+                MentalCollapseManager collapseManager = plugin.getMentalCollapseManager();
+                require(collapseManager != null, "admin_collapse_unavailable");
+                MentalCollapseManager.ManualCollapseResult result =
+                        collapseManager.triggerManualCollapseDetailed(target, a[4]);
+                String failureKey = manualCollapseFailureKey(result);
+                if (failureKey != null) throw new AdminFailure(failureKey);
             }
             case "moodclear" -> {
                 size(a, 5);
@@ -981,6 +985,22 @@ public final class AdminCommand implements CommandExecutor {
     private void size(String[] a, int length) { require(a.length == length, "admin_invalid_argument"); }
     private void confirm(String value) { require(value.equalsIgnoreCase("confirm"), "admin_confirmation_required"); }
     private void require(boolean condition, String key) { if (!condition) throw new AdminFailure(key); }
+
+    static String manualCollapseFailureKey(MentalCollapseManager.ManualCollapseResult result) {
+        return switch (result) {
+            case STARTED -> null;
+            case CULTURE_DISABLED -> "admin_collapse_culture_disabled";
+            case PLAYER_OFFLINE -> "admin_collapse_player_offline";
+            case RESIDENT_NOT_FOUND -> "admin_collapse_resident_not_found";
+            case UNKNOWN_EFFECT -> "admin_collapse_unknown_effect";
+            case EFFECT_DISABLED -> "admin_collapse_effect_disabled";
+            case ALREADY_ACTIVE -> "admin_collapse_already_active";
+            case NO_ELIGIBLE_FOOD -> "admin_collapse_no_eligible_food";
+            case DEHUMANIZATION_REQUIRED -> "admin_collapse_dehumanization_required";
+            case START_FAILED -> "admin_collapse_start_failed";
+        };
+    }
+
     private void send(CommandSender sender, String key, Object... values) {
         sender.sendMessage(TextColors.translateAlternateColorCodes('&', plugin.formatLocaleMessage(key, values)));
     }

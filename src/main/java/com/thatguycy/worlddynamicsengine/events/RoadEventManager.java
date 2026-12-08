@@ -1,0 +1,339 @@
+package com.thatguycy.worlddynamicsengine.events;
+
+import com.palmergames.bukkit.towny.TownyAPI;
+import com.palmergames.bukkit.towny.object.TownBlock;
+import com.palmergames.bukkit.towny.object.WorldCoord;
+import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Vindicator;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.util.BoundingBox;
+
+/** Generates surprise encounters when players walk across configured wilderness roads. */
+final class RoadEventManager {
+    private static final String ROOT = "road-events";
+    private static final String VINDICATOR_EVENT = "events.blocking-vindicator";
+    private static final int TOWN_BLOCK_SIZE = 16;
+
+    private final WorldDynamicsEngine plugin;
+    private final EventManager eventManager;
+    private final Random random = new Random();
+    private boolean running;
+    private long nextAttemptAtMillis;
+
+    RoadEventManager(WorldDynamicsEngine plugin, EventManager eventManager) {
+        this.plugin = plugin;
+        this.eventManager = eventManager;
+    }
+
+    void start() {
+        nextAttemptAtMillis = 0L;
+        running = true;
+    }
+
+    void stop() {
+        running = false;
+        nextAttemptAtMillis = 0L;
+    }
+
+    void onPlayerMove(PlayerMoveEvent event) {
+        if (!running || event.isCancelled() || event.getTo() == null
+                || event instanceof PlayerTeleportEvent) {
+            return;
+        }
+
+        Player player = event.getPlayer();
+        if (player.isInsideVehicle() || player.isFlying()
+                || player.getWorld().getEnvironment() != World.Environment.NORMAL
+                || event.getFrom().getWorld() != event.getTo().getWorld()) {
+            return;
+        }
+
+        ConfigurationSection roadConfig = section(ROOT);
+        ConfigurationSection eventConfig = section(ROOT + "." + VINDICATOR_EVENT);
+        if (roadConfig == null || !roadConfig.getBoolean("enabled", true)
+                || eventConfig == null || !eventConfig.getBoolean("enabled", true)) {
+            return;
+        }
+
+        Set<Material> detectionRoads = materials(roadConfig, "detection-blocks",
+                Set.of(Material.DIRT_PATH));
+        Block destinationRoad = roadSurface(event.getTo());
+        if (destinationRoad == null || !detectionRoads.contains(destinationRoad.getType())
+                || !TownyWilderness.isUnclaimed(destinationRoad.getLocation())) {
+            return;
+        }
+
+        Block previousRoad = roadSurface(event.getFrom());
+        if (previousRoad != null && sameBlock(previousRoad, destinationRoad)) {
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+        if (now < nextAttemptAtMillis) {
+            return;
+        }
+        long intervalMinutes = Math.max(1L, Math.min(1440L,
+                roadConfig.getLong("attempt-cooldown-minutes", 10L)));
+        nextAttemptAtMillis = now + intervalMinutes * 60_000L;
+
+        double configuredChance = roadConfig.getDouble("chance-per-attempt", 0.1D);
+        if (!shouldAttempt(random.nextDouble(), configuredChance)) {
+            return;
+        }
+
+        List<Location> spawnLocations = findSpawnGroup(player, roadConfig, eventConfig);
+        if (spawnLocations.size() != Math.max(1, Math.min(10,
+                eventConfig.getInt("spawn-count", 3)))) {
+            return;
+        }
+        spawnVindicators(player, spawnLocations);
+    }
+
+    static boolean shouldAttempt(double roll, double chance) {
+        if (!Double.isFinite(roll) || !Double.isFinite(chance) || roll < 0.0D) {
+            return false;
+        }
+        return roll < Math.max(0.0D, Math.min(1.0D, chance));
+    }
+
+    static boolean isDistanceWithinRange(double distance, double minimum, double maximum) {
+        return Double.isFinite(distance) && Double.isFinite(minimum) && Double.isFinite(maximum)
+                && minimum >= 0.0D && maximum >= minimum
+                && distance >= minimum && distance <= maximum;
+    }
+
+    static double distanceToBounds(double x, double z, BoundingBox bounds) {
+        double dx = distanceToInterval(x, bounds.getMinX(), bounds.getMaxX());
+        double dz = distanceToInterval(z, bounds.getMinZ(), bounds.getMaxZ());
+        return Math.hypot(dx, dz);
+    }
+
+    private List<Location> findSpawnGroup(Player player, ConfigurationSection roadConfig,
+                                          ConfigurationSection eventConfig) {
+        Location origin = player.getLocation();
+        double minimumPlayerDistance = boundedDistance(
+                roadConfig.getDouble("search.minimum-player-distance-blocks", 48.0D), 48.0D);
+        double maximumPlayerDistance = boundedDistance(
+                roadConfig.getDouble("search.maximum-player-distance-blocks", 128.0D), 128.0D);
+        if (maximumPlayerDistance < minimumPlayerDistance) {
+            return List.of();
+        }
+
+        double minimumClaimDistance = boundedDistance(
+                roadConfig.getDouble("search.minimum-owned-plot-distance-blocks", 32.0D), 32.0D);
+        int attempts = Math.max(1, Math.min(2000,
+                roadConfig.getInt("search.attempts", 256)));
+        int groupRadius = Math.max(0, Math.min(16,
+                eventConfig.getInt("group-radius-blocks", 4)));
+        int spawnCount = Math.max(1, Math.min(10, eventConfig.getInt("spawn-count", 3)));
+        Set<Material> spawnRoads = materials(eventConfig, "spawn-blocks",
+                materials(roadConfig, "detection-blocks", Set.of(Material.DIRT_PATH)));
+
+        for (int attempt = 0; attempt < attempts; attempt++) {
+            double distance = randomRadius(minimumPlayerDistance, maximumPlayerDistance);
+            double angle = random.nextDouble() * Math.PI * 2.0D;
+            int x = (int) Math.floor(origin.getX() + Math.cos(angle) * distance);
+            int z = (int) Math.floor(origin.getZ() + Math.sin(angle) * distance);
+            if (!origin.getWorld().isChunkLoaded(x >> 4, z >> 4)) {
+                continue;
+            }
+
+            Block centerRoad = origin.getWorld().getHighestBlockAt(x, z);
+            Location center = spawnLocation(centerRoad);
+            if (center == null || !spawnRoads.contains(centerRoad.getType())
+                    || !isValidSpawnLocation(center, origin, minimumPlayerDistance,
+                            maximumPlayerDistance, minimumClaimDistance + groupRadius)) {
+                continue;
+            }
+
+            List<Location> group = collectNearbyRoadLocations(
+                    center, spawnRoads, groupRadius, spawnCount,
+                    origin, minimumPlayerDistance, maximumPlayerDistance, 0.0D);
+            if (group.size() >= spawnCount) {
+                Collections.shuffle(group, random);
+                return List.copyOf(group.subList(0, spawnCount));
+            }
+        }
+        return List.of();
+    }
+
+    private List<Location> collectNearbyRoadLocations(Location center, Set<Material> spawnRoads,
+                                                       int radius, int requiredCount,
+                                                       Location playerLocation, double minimumDistance,
+                                                       double maximumDistance, double minimumClaimDistance) {
+        List<Location> candidates = new ArrayList<>();
+        World world = center.getWorld();
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                if (dx * dx + dz * dz > radius * radius) {
+                    continue;
+                }
+                int x = center.getBlockX() + dx;
+                int z = center.getBlockZ() + dz;
+                if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+                    continue;
+                }
+                Block road = world.getHighestBlockAt(x, z);
+                if (!spawnRoads.contains(road.getType())) {
+                    continue;
+                }
+                Location spawn = spawnLocation(road);
+                if (spawn == null || !isValidSpawnLocation(
+                        spawn, playerLocation, minimumDistance, maximumDistance, minimumClaimDistance)) {
+                    continue;
+                }
+                candidates.add(spawn);
+            }
+        }
+        return candidates.size() < requiredCount ? List.of() : candidates;
+    }
+
+    private boolean isValidSpawnLocation(Location candidate, Location playerLocation,
+                                         double minimumDistance, double maximumDistance,
+                                         double minimumClaimDistance) {
+        double distance = horizontalDistance(candidate, playerLocation);
+        if (!isDistanceWithinRange(distance, minimumDistance, maximumDistance)
+                || !TownyWilderness.isUnclaimed(candidate)) {
+            return false;
+        }
+        return isFarFromClaimedPlots(candidate, minimumClaimDistance);
+    }
+
+    private boolean isFarFromClaimedPlots(Location location, double minimumDistance) {
+        if (minimumDistance <= 0.0D) {
+            return true;
+        }
+
+        int centerPlotX = Math.floorDiv(location.getBlockX(), TOWN_BLOCK_SIZE);
+        int centerPlotZ = Math.floorDiv(location.getBlockZ(), TOWN_BLOCK_SIZE);
+        int plotRadius = (int) Math.ceil(minimumDistance / TOWN_BLOCK_SIZE) + 2;
+        TownyAPI towny = TownyAPI.getInstance();
+        for (int plotX = centerPlotX - plotRadius; plotX <= centerPlotX + plotRadius; plotX++) {
+            for (int plotZ = centerPlotZ - plotRadius; plotZ <= centerPlotZ + plotRadius; plotZ++) {
+                int sampleX = plotX * TOWN_BLOCK_SIZE + TOWN_BLOCK_SIZE / 2;
+                int sampleZ = plotZ * TOWN_BLOCK_SIZE + TOWN_BLOCK_SIZE / 2;
+                Location sample = new Location(location.getWorld(), sampleX,
+                        location.getBlockY(), sampleZ);
+                TownBlock townBlock = towny.getTownBlock(sample);
+                if (townBlock == null) {
+                    continue;
+                }
+                WorldCoord worldCoord = townBlock.getWorldCoord();
+                if (worldCoord == null) {
+                    continue;
+                }
+                double distance = distanceToBounds(
+                        location.getX(), location.getZ(), worldCoord.getBoundingBox());
+                if (distance < minimumDistance) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private void spawnVindicators(Player target, List<Location> locations) {
+        List<Entity> spawned = new ArrayList<>(locations.size());
+        for (Location location : locations) {
+            if (!TownyWilderness.isUnclaimed(location)) {
+                spawned.forEach(Entity::remove);
+                return;
+            }
+            try {
+                Entity entity = location.getWorld().spawnEntity(location, EntityType.VINDICATOR);
+                if (!(entity instanceof Vindicator vindicator)) {
+                    if (entity != null) {
+                        entity.remove();
+                    }
+                    spawned.forEach(Entity::remove);
+                    return;
+                }
+                vindicator.setTarget(target);
+                spawned.add(vindicator);
+            } catch (RuntimeException exception) {
+                spawned.forEach(Entity::remove);
+                plugin.getLogger().fine("Could not spawn road-event vindicator: "
+                        + exception.getMessage());
+                return;
+            }
+        }
+    }
+
+    private static Block roadSurface(Location feetLocation) {
+        return feetLocation.clone().subtract(0.0D, 0.01D, 0.0D).getBlock();
+    }
+
+    private static boolean sameBlock(Block first, Block second) {
+        return first.getWorld().equals(second.getWorld())
+                && first.getX() == second.getX()
+                && first.getY() == second.getY()
+                && first.getZ() == second.getZ();
+    }
+
+    private static Location spawnLocation(Block road) {
+        if (!road.getRelative(0, 1, 0).isPassable()
+                || !road.getRelative(0, 2, 0).isPassable()) {
+            return null;
+        }
+        return road.getLocation().add(0.5D, 1.0D, 0.5D);
+    }
+
+    private static Set<Material> materials(ConfigurationSection config, String path,
+                                           Set<Material> fallback) {
+        if (config == null || !config.contains(path)) {
+            return fallback;
+        }
+        Set<Material> materials = EnumSet.noneOf(Material.class);
+        for (String name : config.getStringList(path)) {
+            Material material = Material.matchMaterial(name == null ? "" : name.trim());
+            if (material != null) {
+                materials.add(material);
+            }
+        }
+        return Set.copyOf(materials);
+    }
+
+    private ConfigurationSection section(String path) {
+        return eventManager.getConfig().getConfigurationSection(path);
+    }
+
+    private static double boundedDistance(double value, double fallback) {
+        return Double.isFinite(value) ? Math.max(0.0D, Math.min(2048.0D, value)) : fallback;
+    }
+
+    private static double randomRadius(double minimum, double maximum) {
+        double minimumSquared = minimum * minimum;
+        double maximumSquared = maximum * maximum;
+        return Math.sqrt(minimumSquared + ThreadLocalRandom.current().nextDouble()
+                * (maximumSquared - minimumSquared));
+    }
+
+    private static double horizontalDistance(Location first, Location second) {
+        double dx = first.getX() - second.getX();
+        double dz = first.getZ() - second.getZ();
+        return Math.hypot(dx, dz);
+    }
+
+    private static double distanceToInterval(double value, double minimum, double maximum) {
+        if (value < minimum) {
+            return minimum - value;
+        }
+        return value > maximum ? value - maximum : 0.0D;
+    }
+}

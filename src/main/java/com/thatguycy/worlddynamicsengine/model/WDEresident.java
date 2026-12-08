@@ -20,6 +20,9 @@ import com.thatguycy.worlddynamicsengine.model.background.RoleBackgroundStage;
 @SerializableAs("WDEresident")
 public class WDEresident implements ConfigurationSerializable {
     private static final long DEFAULT_MOOD_DURATION_MILLIS = 30L * 60L * 1000L;
+    public static final int MAX_INSPIRATION_DURATION_MINUTES = 10;
+    private static final long MAX_INSPIRATION_DURATION_MILLIS =
+            MAX_INSPIRATION_DURATION_MINUTES * 60L * 1000L;
     public static final String DEHUMANIZED_FLAG = "wde:dehumanized";
 
     private UUID userUUID;
@@ -44,6 +47,8 @@ public class WDEresident implements ConfigurationSerializable {
     private String focusedWarKey;
     private int mood;
     private long lastInspirationCheckAt;
+    private long inspirationIssuedAt;
+    private long inspirationExpiresAt;
     private long lastComfortSleepPlayedTicks;
     private boolean comfortSleepTracking;
     private long lastRitualParticipationAt;
@@ -241,6 +246,17 @@ public class WDEresident implements ConfigurationSerializable {
                 break;
             }
         }
+        if (!inspirationCharges.isEmpty()) {
+            Object rawInspirationIssuedAt = map.get("inspirationIssuedAt");
+            inspirationIssuedAt = rawInspirationIssuedAt instanceof Number number
+                    && number.longValue() > 0L ? number.longValue() : lastInspirationCheckAt;
+            Object rawInspirationExpiresAt = map.get("inspirationExpiresAt");
+            long storedExpiry = rawInspirationExpiresAt instanceof Number number
+                    && number.longValue() > 0L
+                    ? number.longValue() : inspirationIssuedAt + MAX_INSPIRATION_DURATION_MILLIS;
+            inspirationExpiresAt = Math.min(storedExpiry,
+                    inspirationIssuedAt + MAX_INSPIRATION_DURATION_MILLIS);
+        }
         Object rawDiseases = map.get("diseases");
         if (rawDiseases instanceof Map<?, ?> diseaseEntries) {
             for (Map.Entry<?, ?> entry : diseaseEntries.entrySet()) {
@@ -294,6 +310,8 @@ public class WDEresident implements ConfigurationSerializable {
         map.put("focusedWarKey", focusedWarKey);
         map.put("mood", mood);
         map.put("lastInspirationCheckAt", lastInspirationCheckAt);
+        map.put("inspirationIssuedAt", inspirationIssuedAt);
+        map.put("inspirationExpiresAt", inspirationExpiresAt);
         map.put("lastComfortSleepPlayedTicks", lastComfortSleepPlayedTicks);
         map.put("comfortSleepTracking", comfortSleepTracking);
         map.put("lastRitualParticipationAt", lastRitualParticipationAt);
@@ -617,37 +635,67 @@ public class WDEresident implements ConfigurationSerializable {
     }
 
     public boolean addInspirationCharge(String effectId) {
+        return addInspirationCharge(effectId, System.currentTimeMillis());
+    }
+
+    public boolean addInspirationCharge(String effectId, long now) {
         if (effectId == null || effectId.isBlank()) return false;
-        if (hasPendingInspiration()) return false;
+        expireInspirationIfNeeded(now);
+        if (hasPendingInspiration(now)) return false;
         String normalizedId = effectId.trim().toLowerCase(java.util.Locale.ROOT);
         inspirationCharges.put(normalizedId, 1);
+        inspirationIssuedAt = Math.max(1L, now);
+        inspirationExpiresAt = inspirationIssuedAt + MAX_INSPIRATION_DURATION_MILLIS;
         return true;
     }
 
     public boolean consumeInspirationCharge(String effectId) {
         if (effectId == null || effectId.isBlank()) return false;
+        expireInspirationIfNeeded(System.currentTimeMillis());
         String normalizedId = effectId.trim().toLowerCase(java.util.Locale.ROOT);
-        if (inspirationCharges.getOrDefault(normalizedId, 0) <= 0) return false;
+        if (!hasPendingInspiration()
+                || inspirationCharges.getOrDefault(normalizedId, 0) <= 0) return false;
         inspirationCharges.clear();
+        inspirationIssuedAt = 0L;
+        inspirationExpiresAt = 0L;
         return true;
     }
 
     public boolean hasPendingInspiration() {
-        return !inspirationCharges.isEmpty();
+        return hasPendingInspiration(System.currentTimeMillis());
+    }
+
+    public boolean hasPendingInspiration(long now) {
+        return !inspirationCharges.isEmpty() && inspirationExpiresAt > now;
+    }
+
+    public boolean expireInspirationIfNeeded(long now) {
+        if (inspirationCharges.isEmpty() || inspirationExpiresAt > now) return false;
+        inspirationCharges.clear();
+        inspirationIssuedAt = 0L;
+        inspirationExpiresAt = 0L;
+        return true;
     }
 
     public String getPendingInspiration() {
-        return inspirationCharges.keySet().stream().findFirst().orElse(null);
+        return hasPendingInspiration()
+                ? inspirationCharges.keySet().stream().findFirst().orElse(null) : null;
     }
 
     public int getInspirationCharges(String effectId) {
-        return effectId == null ? 0
+        return effectId == null || !hasPendingInspiration() ? 0
                 : inspirationCharges.getOrDefault(effectId.trim().toLowerCase(java.util.Locale.ROOT), 0);
     }
 
     public void clearInspirationCharges() {
         inspirationCharges.clear();
+        inspirationIssuedAt = 0L;
+        inspirationExpiresAt = 0L;
         clearStretchInspiration();
+    }
+
+    public long getInspirationExpiresAt() {
+        return inspirationExpiresAt;
     }
 
     public long getStretchInspirationExpiresAt() {
@@ -940,6 +988,8 @@ public class WDEresident implements ConfigurationSerializable {
             moodChanges.clear();
             persistentMoodChanges.clear();
             inspirationCharges.clear();
+            inspirationIssuedAt = 0L;
+            inspirationExpiresAt = 0L;
             stretchInspirationExpiresAt = 0L;
             stopComfortSleepTracking();
             mood = 50;

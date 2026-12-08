@@ -1230,8 +1230,17 @@ public class OrgManager {
             return false;
         }
 
+        int suppressionDecrease = getSovereignSuppressionDecrease();
+        com.thatguycy.worlddynamicsengine.manager.ideology.governance.GoldenBullManager goldenBulls =
+                ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin).getGoldenBullManager();
+        double reduction = goldenBulls == null ? 0D
+                : goldenBulls.getAutonomyEfficiencyReduction(getNationIdeology(org.getChairmanNationName()));
+        if (reduction > 0D) {
+            suppressionDecrease = com.thatguycy.worlddynamicsengine.manager.ideology.governance.GoldenBullManager
+                    .applyAutonomyEfficiency(suppressionDecrease, reduction);
+        }
         int delta = subjectCapability > chairmanCapability
-                ? -getSovereignSuppressionDecrease()
+                ? -suppressionDecrease
                 : getSovereignSuppressionIncrease();
         if (delta == 0) {
             return false;

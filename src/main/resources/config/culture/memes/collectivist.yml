@@ -4,3 +4,6 @@ color: "&3"
 description: "每个人都是集体的一部分。人们应该努力发挥自己的作用为集体做贡献。"
 exclusive_with:
   - individualist
+moodEffects:
+  collapse:
+    - insulting_pleasure

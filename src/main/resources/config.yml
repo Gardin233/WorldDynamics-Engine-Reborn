@@ -7,9 +7,6 @@
 config-version: 9
 moduleConfigMigrated: true
 
-# 插件运行所使用的主框架，当前支持与 Towny 集成的 "towny"。
-framework: towny
-
 # 是否启用政府相关功能。
 govEnabled: true
 

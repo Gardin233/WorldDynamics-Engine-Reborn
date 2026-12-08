@@ -5,3 +5,5 @@ description: "我们在面对其他人时必须站在自己人的立场上。"
 moodEffects:
   inspiration:
     - loyalty_trade
+  collapse:
+    - overeating

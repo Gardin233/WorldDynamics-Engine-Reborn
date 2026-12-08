@@ -1,0 +1,9 @@
+road-events:
+  events:
+    blocking-vindicator:
+      enabled: true
+      spawn-count: 3
+      group-radius-blocks: 4
+      # Vindicator spawn locations must be on one of these blocks.
+      spawn-blocks:
+        - DIRT_PATH

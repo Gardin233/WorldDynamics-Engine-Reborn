@@ -1,0 +1,7 @@
+# 疾病文件未单独配置治疗效率权重时使用的默认值。
+# 总效率不设上限，最低为 0。
+# 饱食度和饱和度取值均限制在 0 到 20；盔甲值不做上限限制。
+treatmentEfficiency:
+  foodBonusPerHungerPoint: 2.5
+  saturationBonusPerPoint: 2.5
+  armorPenaltyPerPoint: 2.5

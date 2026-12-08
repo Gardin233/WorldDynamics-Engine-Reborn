@@ -206,6 +206,7 @@ public class HelpCommand implements CommandExecutor {
                 add(lines, plugin, "/wde ideology settithe <文化> <fixed> <金额>", "help_cmd_religion_settithe");
                 add(lines, plugin, "/wde ideology governance <文化> <lifetime|cardinal|synodal>", "help_cmd_religion_governance");
                 add(lines, plugin, "/wde ideology cardinal <文化> <appoint|revoke> <玩家>", "help_cmd_religion_cardinal");
+                add(lines, plugin, "/wde ideology bull <文化> [bull_id]", "help_cmd_religion_bull");
                 add(lines, plugin, "/wde ideology vote <文化> <候选人|abstain>", "help_cmd_religion_vote");
                 add(lines, plugin, "/wde ideology church <create|list|join|leave|abdicate|disband|treasury>", "help_cmd_religion_church");
                 add(lines, plugin, "/wde ideology council <propose|vote|list>", "help_cmd_religion_council");

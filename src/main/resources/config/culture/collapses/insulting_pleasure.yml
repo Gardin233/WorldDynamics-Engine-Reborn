@@ -1,0 +1,14 @@
+id: insulting_pleasure
+enabled: true
+severity: moderate
+weight: 1.0
+durationSeconds: 180
+intervalSeconds: 15
+messages:
+  - "%target_name%，你还有什么脸面在这呆着"
+  - "%target_name%,你就是个废物啊"
+  - "看看%target_name%，连最简单的事都能搞砸。"
+  - "%target_name%，你最好别再拖累大家了。"
+  - "有%target_name%在，事情果然只会变得更糟。"
+  - "你们这群乐子真是闹麻了"
+  - "%target_name%，杂鱼杂鱼，你真是个杂鱼呢"

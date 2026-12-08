@@ -32,6 +32,7 @@ public class WDEreligion implements ConfigurationSerializable {
     private final long createdAt;
     private UUID pontiffUuid;
     private String pontiffName;
+    private long pontiffSince;
     private final Map<String, String> excommunicatedPlayers;
     private final Set<String> excommunicatedTowns;
     private final Set<String> excommunicatedNations;
@@ -49,6 +50,10 @@ public class WDEreligion implements ConfigurationSerializable {
     private UUID parentIdeologyUuid;
     private UUID parentChurchUuid;
     private final Map<String, String> cardinals = new LinkedHashMap<>();
+    private final Set<String> goldenBulls = new LinkedHashSet<>();
+    private final Set<String> activatedGoldenBulls = new LinkedHashSet<>();
+    private final Map<String, Object> goldenBullCooldown = new LinkedHashMap<>();
+    private String lastCardinalBullTerm = "";
     private final List<Map<String, Object>> leadershipHistory = new ArrayList<>();
     private final Map<String, Object> nextElection = new LinkedHashMap<>();
     private final Map<String, Object> electionDeadline = new LinkedHashMap<>();
@@ -62,6 +67,7 @@ public class WDEreligion implements ConfigurationSerializable {
         this.createdAt = createdAt;
         this.pontiffUuid = founderUuid;
         this.pontiffName = founderName;
+        this.pontiffSince = createdAt;
         this.excommunicatedPlayers = new LinkedHashMap<>();
         this.excommunicatedTowns = new LinkedHashSet<>();
         this.excommunicatedNations = new LinkedHashSet<>();
@@ -90,6 +96,8 @@ public class WDEreligion implements ConfigurationSerializable {
         String pontiffUuidValue = String.valueOf(map.getOrDefault("pontiffUuid", founderUuidValue));
         this.pontiffUuid = UUID.fromString(pontiffUuidValue);
         this.pontiffName = String.valueOf(map.getOrDefault("pontiffName", founderName));
+        Object rawPontiffSince = map.get("pontiffSince");
+        this.pontiffSince = rawPontiffSince instanceof Number number ? number.longValue() : this.createdAt;
         this.excommunicatedPlayers = new LinkedHashMap<>();
         this.excommunicatedTowns = new LinkedHashSet<>();
         this.excommunicatedNations = new LinkedHashSet<>();
@@ -121,6 +129,10 @@ public class WDEreligion implements ConfigurationSerializable {
             this.governanceModeMigrated = false;
         }
         copyStringMap(map.get("cardinals"), cardinals);
+        readStringSet(map.get("goldenBulls"), goldenBulls);
+        readStringSet(map.get("activatedGoldenBulls"), activatedGoldenBulls);
+        copyFlatMap(map.get("goldenBullCooldown"), goldenBullCooldown);
+        this.lastCardinalBullTerm = String.valueOf(map.getOrDefault("lastCardinalBullTerm", ""));
         copyHistory(map.get("leadershipHistory"), leadershipHistory);
         copyFlatMap(map.get("nextElection"), nextElection);
         copyFlatMap(map.get("electionDeadline"), electionDeadline);
@@ -175,6 +187,7 @@ public class WDEreligion implements ConfigurationSerializable {
         map.put("createdAt", createdAt);
         map.put("pontiffUuid", pontiffUuid.toString());
         map.put("pontiffName", pontiffName);
+        map.put("pontiffSince", pontiffSince);
         map.put("excommunicatedPlayers", new LinkedHashMap<>(excommunicatedPlayers));
         map.put("excommunicatedTowns", new LinkedHashSet<>(excommunicatedTowns));
         map.put("excommunicatedNations", new LinkedHashSet<>(excommunicatedNations));
@@ -187,6 +200,10 @@ public class WDEreligion implements ConfigurationSerializable {
         map.put("titheAmount", titheAmount.toPlainString());
         map.put("governanceMode", governanceMode.name());
         map.put("cardinals", new LinkedHashMap<>(cardinals));
+        map.put("goldenBulls", new ArrayList<>(goldenBulls));
+        map.put("activatedGoldenBulls", new ArrayList<>(activatedGoldenBulls));
+        map.put("goldenBullCooldown", new LinkedHashMap<>(goldenBullCooldown));
+        map.put("lastCardinalBullTerm", lastCardinalBullTerm);
         map.put("leadershipHistory", copyHistoryForSerialization(leadershipHistory));
         map.put("nextElection", new LinkedHashMap<>(nextElection));
         map.put("electionDeadline", new LinkedHashMap<>(electionDeadline));
@@ -327,6 +344,58 @@ public class WDEreligion implements ConfigurationSerializable {
         leadershipHistory.add(entry);
         this.pontiffUuid = successorUuid;
         this.pontiffName = successorName;
+        this.pontiffSince = effectiveAt;
+    }
+
+    public long getPontiffSince() {
+        return pontiffSince;
+    }
+
+    public Set<String> getGoldenBulls() {
+        return new LinkedHashSet<>(goldenBulls);
+    }
+
+    public boolean hasGoldenBull(String bullId) {
+        return bullId != null && goldenBulls.contains(bullId);
+    }
+
+    public Set<String> getActivatedGoldenBulls() {
+        return new LinkedHashSet<>(activatedGoldenBulls);
+    }
+
+    public boolean isGoldenBullActivated(String bullId) {
+        return bullId != null && activatedGoldenBulls.contains(bullId);
+    }
+
+    public void issueGoldenBull(String bullId) {
+        if (bullId == null || bullId.isBlank()) {
+            throw new IllegalArgumentException("A golden bull id is required.");
+        }
+        goldenBulls.add(bullId);
+    }
+
+    public void activateGoldenBull(String bullId) {
+        if (!hasGoldenBull(bullId)) {
+            throw new IllegalArgumentException("The golden bull has not been issued.");
+        }
+        activatedGoldenBulls.add(bullId);
+    }
+
+    public Map<String, Object> getGoldenBullCooldown() {
+        return new LinkedHashMap<>(goldenBullCooldown);
+    }
+
+    public void setGoldenBullCooldown(Map<String, Object> cooldown) {
+        goldenBullCooldown.clear();
+        copyFlatMap(cooldown, goldenBullCooldown);
+    }
+
+    public String getLastCardinalBullTerm() {
+        return lastCardinalBullTerm;
+    }
+
+    public void setLastCardinalBullTerm(String termKey) {
+        lastCardinalBullTerm = termKey == null ? "" : termKey;
     }
 
     public GovernanceMode getGovernanceMode() {

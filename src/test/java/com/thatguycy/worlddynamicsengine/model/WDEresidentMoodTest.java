@@ -252,12 +252,12 @@ class WDEresidentMoodTest {
     @Test
     void onlyOneInspirationAcrossAllTypesSurvivesSerializationAndIsConsumed() {
         long start = System.currentTimeMillis();
-        long interval = 2L * 60L * 1000L;
+        long interval = 5L * 60L * 1000L;
         WDEresident resident = new WDEresident(UUID.randomUUID(), "Player");
 
         assertFalse(resident.advanceInspirationCheckIfDue(start + interval - 1L, interval));
         assertTrue(resident.advanceInspirationCheckIfDue(start + interval + 10L, interval));
-        assertTrue(resident.addInspirationCharge("arrow_armor_piercing"));
+        assertTrue(resident.addInspirationCharge("arrow_armor_piercing", start + interval + 10L));
         assertFalse(resident.addInspirationCharge("arrow_armor_piercing"));
         assertFalse(resident.addInspirationCharge("animal_taming"));
         assertTrue(resident.hasPendingInspiration());
@@ -274,6 +274,23 @@ class WDEresidentMoodTest {
         assertTrue(restored.addInspirationCharge("animal_taming"));
         assertEquals(1, restored.getInspirationCharges("animal_taming"));
         assertFalse(restored.consumeInspirationCharge("arrow_armor_piercing"));
+    }
+
+    @Test
+    void unusedInspirationExpiresAfterTenMinutesAndPersistsItsDeadline() {
+        long issuedAt = System.currentTimeMillis();
+        long expiresAt = issuedAt
+                + WDEresident.MAX_INSPIRATION_DURATION_MINUTES * 60L * 1000L;
+        WDEresident resident = new WDEresident(UUID.randomUUID(), "Player");
+
+        assertTrue(resident.addInspirationCharge("arrow_armor_piercing", issuedAt));
+        WDEresident restored = WDEresident.deserialize(resident.serialize());
+
+        assertEquals(expiresAt, restored.getInspirationExpiresAt());
+        assertTrue(restored.hasPendingInspiration(expiresAt - 1L));
+        assertTrue(restored.expireInspirationIfNeeded(expiresAt));
+        assertFalse(restored.hasPendingInspiration(expiresAt));
+        assertEquals(0, restored.getInspirationCharges("arrow_armor_piercing"));
     }
 
     @Test

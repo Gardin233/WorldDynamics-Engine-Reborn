@@ -215,7 +215,9 @@ public final class InspirationManager implements Listener {
 
         long now = System.currentTimeMillis();
         long newExpiry = now + getConfiguredDurationMinutes("stretch.durationMinutes", 15) * 60_000L;
-        long expiresAt = Math.max(resident.getStretchInspirationExpiresAt(), newExpiry);
+        long maximumExpiry = now + WDEresident.MAX_INSPIRATION_DURATION_MINUTES * 60_000L;
+        long expiresAt = Math.min(maximumExpiry,
+                Math.max(resident.getStretchInspirationExpiresAt(), newExpiry));
         resident.setStretchInspirationExpiresAt(expiresAt);
         plugin.getResidentManager().saveResident(resident);
         applyStretchModifiers(player, blockRange, entityRange);
@@ -284,6 +286,13 @@ public final class InspirationManager implements Listener {
                 plugin.getResidentManager().saveResident(resident);
             }
             return;
+        }
+        long maximumExpiry = System.currentTimeMillis()
+                + WDEresident.MAX_INSPIRATION_DURATION_MINUTES * 60_000L;
+        if (expiresAt > maximumExpiry) {
+            expiresAt = maximumExpiry;
+            resident.setStretchInspirationExpiresAt(expiresAt);
+            plugin.getResidentManager().saveResident(resident);
         }
 
         AttributeInstance blockRange = player.getAttribute(Attribute.BLOCK_INTERACTION_RANGE);
@@ -375,9 +384,12 @@ public final class InspirationManager implements Listener {
 
     private int getConfiguredDurationMinutes(String durationConfigPath, int defaultMinutes) {
         var config = plugin.getIdeologyConfig();
-        return config == null ? defaultMinutes
-                : Math.max(1, Math.min(1440, config.getInt(
-                "mood.inspiration.effects." + durationConfigPath, defaultMinutes)));
+        return clampDurationMinutes(config == null ? defaultMinutes
+                : config.getInt("mood.inspiration.effects." + durationConfigPath, defaultMinutes));
+    }
+
+    static int clampDurationMinutes(int durationMinutes) {
+        return Math.max(1, Math.min(WDEresident.MAX_INSPIRATION_DURATION_MINUTES, durationMinutes));
     }
 
     private boolean hasMemeInspiration(Player player, String effectId) {

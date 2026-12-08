@@ -1,0 +1,6 @@
+id: church_freedom
+enabled: true
+effect: CONVERSION_DISCOUNT
+nameKey: golden_bull_name_church_freedom
+descriptionKey: golden_bull_description_church_freedom
+conversionCostMultiplier: 0.5

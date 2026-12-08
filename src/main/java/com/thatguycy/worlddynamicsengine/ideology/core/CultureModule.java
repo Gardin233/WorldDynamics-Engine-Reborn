@@ -29,6 +29,7 @@ import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.RanchingDoctr
 import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.RoughingItDoctrineManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.WarMoodDoctrineManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.governance.IdeologyChurchManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.governance.GoldenBullManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.governance.IdeologyTreasuryManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.inspiration.InspirationManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.mood.MentalCollapseManager;
@@ -47,6 +48,7 @@ public final class CultureModule {
     private ReligionManager religionManager;
     private IdeologyChurchManager ideologyChurchManager;
     private IdeologyTreasuryManager ideologyTreasuryManager;
+    private GoldenBullManager goldenBullManager;
     private IdeologyRitualManager ideologyRitualManager;
     private RitualMoodDoctrineManager ritualMoodDoctrineManager;
     private FoodDoctrineManager foodDoctrineManager;
@@ -122,6 +124,7 @@ public final class CultureModule {
 
     public void initializeTreasury() {
         ideologyTreasuryManager = new IdeologyTreasuryManager(plugin);
+        goldenBullManager = new GoldenBullManager(plugin);
     }
 
     public void initializeHistory() {
@@ -173,6 +176,7 @@ public final class CultureModule {
 
     public void startActionTasks() {
         if (doctrineBuffManager != null) doctrineBuffManager.start();
+        if (goldenBullManager != null) goldenBullManager.start();
         if (moodManager != null) moodManager.start();
         if (potionDoctrineManager != null) potionDoctrineManager.start();
         if (ritualMoodDoctrineManager != null) ritualMoodDoctrineManager.start();
@@ -221,6 +225,7 @@ public final class CultureModule {
         if (loggingTreesDoctrineManager != null) loggingTreesDoctrineManager.reload();
         if (potionDoctrineManager != null) potionDoctrineManager.reload();
         if (ideologyRitualManager != null) ideologyRitualManager.reload();
+        if (goldenBullManager != null) goldenBullManager.reload();
     }
 
     public void evaluateOnlinePlayersNow() {
@@ -254,6 +259,7 @@ public final class CultureModule {
     public IdeologyRitualManager getIdeologyRitualManager() { return ideologyRitualManager; }
     public RitualMoodDoctrineManager getRitualMoodDoctrineManager() { return ritualMoodDoctrineManager; }
     public IdeologyTreasuryManager getIdeologyTreasuryManager() { return ideologyTreasuryManager; }
+    public GoldenBullManager getGoldenBullManager() { return goldenBullManager; }
     public FoodDoctrineManager getFoodDoctrineManager() { return foodDoctrineManager; }
     public PotionDoctrineManager getPotionDoctrineManager() { return potionDoctrineManager; }
     public RelicManager getRelicManager() { return relicManager; }

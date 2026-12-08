@@ -1,0 +1,5 @@
+id: overeating
+enabled: true
+severity: any
+weight: 1.0
+durationSeconds: 60

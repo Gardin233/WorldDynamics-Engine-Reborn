@@ -1,0 +1,6 @@
+id: eternal_wisdom
+enabled: true
+effect: PERSISTENT_LUCK
+nameKey: golden_bull_name_eternal_wisdom
+descriptionKey: golden_bull_description_eternal_wisdom
+luckLevel: 1

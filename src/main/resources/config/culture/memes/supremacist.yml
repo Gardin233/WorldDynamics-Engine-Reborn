@@ -2,3 +2,6 @@ id: "supremacist"
 title: "霸权主义"
 color: "&4"
 description: "我们的人民应该主宰其他所有人。"
+moodEffects:
+  collapse:
+    - self_doubt

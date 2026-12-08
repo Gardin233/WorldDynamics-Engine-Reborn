@@ -1,0 +1,7 @@
+id: photophobia
+enabled: true
+severity: any
+weight: 1.0
+durationSeconds: 300
+exposureCheckIntervalTicks: 20
+combustDurationTicks: 60

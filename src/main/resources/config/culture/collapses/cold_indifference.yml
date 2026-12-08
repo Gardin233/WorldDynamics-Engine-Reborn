@@ -1,0 +1,16 @@
+id: cold_indifference
+enabled: true
+severity: moderate
+weight: 1.0
+durationSeconds: 600
+commandBlacklist:
+  - msg
+  - message
+  - tell
+  - w
+  - whisper
+  - m
+  - pm
+  - dm
+  - reply
+  - r

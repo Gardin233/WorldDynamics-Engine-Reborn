@@ -1,5 +1,7 @@
 package com.thatguycy.worlddynamicsengine.manager.health;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -12,9 +14,34 @@ public record DiseaseDefinition(
         double initialImmunity,
         double severityGrowthPerMinute,
         double immunityGrowthPerMinute,
+        double severityRecoveryPerMinute,
         double maximumTreatmentEfficiency,
+        double foodBonusPerHungerPoint,
+        double saturationBonusPerPoint,
+        double armorPenaltyPerPoint,
+        double maximumHealthReductionPercentAt100Severity,
         boolean enabled,
         List<Stage> stages) {
+
+    public DiseaseDefinition(
+            String id,
+            Map<String, String> names,
+            double initialSeverity,
+            double initialImmunity,
+            double severityGrowthPerMinute,
+            double immunityGrowthPerMinute,
+            double severityRecoveryPerMinute,
+            double maximumTreatmentEfficiency,
+            double foodBonusPerHungerPoint,
+            double saturationBonusPerPoint,
+            double armorPenaltyPerPoint,
+            boolean enabled,
+            List<Stage> stages) {
+        this(id, names, initialSeverity, initialImmunity, severityGrowthPerMinute,
+                immunityGrowthPerMinute, severityRecoveryPerMinute, maximumTreatmentEfficiency,
+                foodBonusPerHungerPoint, saturationBonusPerPoint, armorPenaltyPerPoint,
+                0.0D, enabled, stages);
+    }
 
     public DiseaseDefinition {
         id = id == null ? "" : id.trim().toLowerCase(Locale.ROOT);
@@ -26,7 +53,13 @@ public record DiseaseDefinition(
         initialImmunity = percentage(initialImmunity);
         severityGrowthPerMinute = nonNegative(severityGrowthPerMinute);
         immunityGrowthPerMinute = nonNegative(immunityGrowthPerMinute);
-        maximumTreatmentEfficiency = percentage(maximumTreatmentEfficiency);
+        severityRecoveryPerMinute = nonNegative(severityRecoveryPerMinute);
+        maximumTreatmentEfficiency = nonNegative(maximumTreatmentEfficiency);
+        foodBonusPerHungerPoint = nonNegative(foodBonusPerHungerPoint);
+        saturationBonusPerPoint = nonNegative(saturationBonusPerPoint);
+        armorPenaltyPerPoint = nonNegative(armorPenaltyPerPoint);
+        maximumHealthReductionPercentAt100Severity =
+                percentage(maximumHealthReductionPercentAt100Severity);
     }
 
     public String displayName(String locale) {
@@ -34,11 +67,37 @@ public record DiseaseDefinition(
     }
 
     public String stageName(double severity, String locale) {
-        return stages.stream()
-                .filter(stage -> stage.contains(severity))
-                .findFirst()
+        return stageAt(severity)
                 .map(stage -> localized(stage.names(), locale, stage.id()))
                 .orElse("en".equals(language(locale)) ? "Unstaged" : "未分期");
+    }
+
+    public String stageId(double severity) {
+        return stageAt(severity).map(Stage::id).orElse("unstaged");
+    }
+
+    public List<StageEffect> effectsAt(double severity) {
+        Stage activeStage = stageAt(severity).orElse(null);
+        if (activeStage == null) return List.of();
+
+        Map<String, StageEffect> effects = new LinkedHashMap<>();
+        for (Stage stage : stages) {
+            if (stage.minimumSeverity() > activeStage.minimumSeverity()) break;
+            for (StageEffect effect : stage.effects()) {
+                effects.merge(effect.type(), effect,
+                        (previous, current) -> current.amplifier() > previous.amplifier()
+                                ? current : previous);
+            }
+        }
+        return List.copyOf(new ArrayList<>(effects.values()));
+    }
+
+    public double maximumHealthReductionPercent(double severity) {
+        return percentage(severity) / 100.0D * maximumHealthReductionPercentAt100Severity;
+    }
+
+    private java.util.Optional<Stage> stageAt(double severity) {
+        return stages.stream().filter(stage -> stage.contains(severity)).findFirst();
     }
 
     private static String localized(Map<String, String> values, String locale, String fallback) {
@@ -64,17 +123,33 @@ public record DiseaseDefinition(
 
     /** 表示一个左闭右闭的严重度区间。 */
     public record Stage(String id, Map<String, String> names,
-                        double minimumSeverity, double maximumSeverity) {
+                        double minimumSeverity, double maximumSeverity,
+                        List<StageEffect> effects) {
+        public Stage(String id, Map<String, String> names,
+                     double minimumSeverity, double maximumSeverity) {
+            this(id, names, minimumSeverity, maximumSeverity, List.of());
+        }
+
         public Stage {
             id = id == null ? "" : id.trim().toLowerCase(Locale.ROOT);
             names = names == null ? Map.of() : Map.copyOf(names);
             minimumSeverity = percentage(minimumSeverity);
             maximumSeverity = percentage(maximumSeverity);
+            effects = effects == null ? List.of()
+                    : effects.stream().filter(effect -> effect != null && !effect.type().isBlank()).toList();
         }
 
         public boolean contains(double severity) {
             return Double.isFinite(severity)
                     && severity >= minimumSeverity && severity <= maximumSeverity;
+        }
+    }
+
+    /** 表示某严重度阶段新增的一种药水效果；前序阶段效果会继续生效。 */
+    public record StageEffect(String type, int amplifier) {
+        public StageEffect {
+            type = type == null ? "" : type.trim().toLowerCase(Locale.ROOT);
+            amplifier = Math.max(0, amplifier);
         }
     }
 }

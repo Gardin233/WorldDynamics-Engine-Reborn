@@ -1,0 +1,6 @@
+id: fight_for_faith
+enabled: true
+effect: HOLY_WAR_STRENGTH
+nameKey: golden_bull_name_fight_for_faith
+descriptionKey: golden_bull_description_fight_for_faith
+strengthLevel: 1

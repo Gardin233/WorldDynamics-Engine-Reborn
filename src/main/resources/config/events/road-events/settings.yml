@@ -1,0 +1,14 @@
+road-events:
+  enabled: true
+  # At most one trigger roll is made for the whole server during this interval.
+  attempt-cooldown-minutes: 10
+  # Chance used when a player enters an eligible unclaimed road block.
+  chance-per-attempt: 0.1
+  # Blocks that activate a road-event attempt when walked on.
+  detection-blocks:
+    - DIRT_PATH
+  search:
+    minimum-player-distance-blocks: 48
+    maximum-player-distance-blocks: 128
+    minimum-owned-plot-distance-blocks: 32
+    attempts: 256

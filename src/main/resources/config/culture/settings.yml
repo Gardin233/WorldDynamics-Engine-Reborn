@@ -23,6 +23,14 @@ cooldowns:
 governance:
   defaultMode: LIFETIME
 
+# 每种金玺诏书的效果和参数独立存放在 golden-bulls/<id>.yml。
+# 终身制按选定时钟每个周期最多颁布一项；可用 RealisticSeasons 日历天替代现实天。
+goldenBulls:
+  lifetime:
+    cooldownDays: 20
+    clock: REAL_TIME
+    world: world
+
 # 枢机席位公式：min(maximumSeats, baseSeats + floor((追随者人数 - 1) / followersPerAdditionalSeat))。
 cardinals:
   baseSeats: 2
@@ -132,9 +140,10 @@ mood:
     roles:
       townMayor: -8
       nationKing: -12
-  # 心情高于 50 时，每到间隔从玩家当前可用的已启用灵感中随机选择。
+  # 心情高于 50 时，默认每 5 分钟从玩家当前可用的已启用灵感中随机选择。
+  # 待用灵感 10 分钟未使用会消退；立即生效的灵感效果也最多持续 10 分钟。
   inspiration:
-    intervalMinutes: 2
+    intervalMinutes: 5
   changes:
     # attitude 未设置 moodChange 时使用此遵守增益/违背扣减基数。
     compliant: 1
@@ -339,6 +348,7 @@ economy:
   governance:
     appointCardinalCost: "125.00"
     revokeCardinalCost: "62.50"
+    goldenBullCost: "250.00"
     # 新建教会的费用从发起人钱包按默认货币扣除。
     churchCreation:
       amount: "1250.00"

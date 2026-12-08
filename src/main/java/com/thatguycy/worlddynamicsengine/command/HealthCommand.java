@@ -41,13 +41,25 @@ public final class HealthCommand implements CommandExecutor {
             return true;
         }
         for (BodyConditionManager.DiseaseDisplay disease : diseases) {
+            String immunityDisplay = disease.immunity() >= 100.0D
+                    ? plugin.getLocaleMessage(player.getLocale(), "body_condition_immune")
+                    : percentBelowOneHundred(disease.immunity());
             player.sendMessage(TextColors.translateAlternateColorCodes('&',
                     plugin.formatLocaleMessage(player.getLocale(), "body_condition_disease",
                             disease.diseaseName(), disease.stageName(),
-                            percent(disease.severity()), percent(disease.immunity()))));
-            player.sendMessage(TextColors.translateAlternateColorCodes('&',
-                    plugin.formatLocaleMessage(player.getLocale(), "body_condition_treatment_efficiency",
-                            percent(disease.treatmentEfficiency()))));
+                            percent(disease.severity()), immunityDisplay)));
+            if (disease.diseaseId().equals("scar")
+                    || disease.maximumHealthReductionPercent() > 0.0D) {
+                player.sendMessage(TextColors.translateAlternateColorCodes('&',
+                        plugin.formatLocaleMessage(player.getLocale(),
+                                "body_condition_max_health_reduction",
+                                percent(disease.maximumHealthReductionPercent()))));
+            } else if (!disease.diseaseId().equals("scar")) {
+                player.sendMessage(TextColors.translateAlternateColorCodes('&',
+                        plugin.formatLocaleMessage(player.getLocale(),
+                                "body_condition_treatment_efficiency",
+                                percent(disease.treatmentEfficiency()))));
+            }
         }
         if (!specialStatuses.isEmpty()) {
             player.sendMessage(plugin.getLocaleMessage(
@@ -73,5 +85,10 @@ public final class HealthCommand implements CommandExecutor {
 
     private static String percent(double value) {
         return String.format(Locale.ROOT, "%.1f%%", value);
+    }
+
+    private static String percentBelowOneHundred(double value) {
+        double rounded = Math.round(value * 10.0D) / 10.0D;
+        return percent(Math.min(99.9D, rounded));
     }
 }

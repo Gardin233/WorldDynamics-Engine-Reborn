@@ -37,6 +37,7 @@ import com.thatguycy.worlddynamicsengine.manager.ideology.religion.ReligionManag
 import com.thatguycy.worlddynamicsengine.manager.ideology.ritual.IdeologyRitualManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.ritual.RitualMoodDoctrineManager;
 import com.thatguycy.worlddynamicsengine.api.event.RandomEventRegistry;
+import com.thatguycy.worlddynamicsengine.api.health.DiseaseBehaviorRegistry;
 import com.thatguycy.worlddynamicsengine.api.background.BackgroundEditor;
 import com.thatguycy.worlddynamicsengine.api.background.BackgroundSystem;
 import com.thatguycy.worlddynamicsengine.api.government.GovernmentPositionRegistry;
@@ -122,7 +123,6 @@ public class WorldDynamicsEngine extends JavaPlugin {
     private TownHistoryManager townHistoryManager;
     private ContractManager contractManager;
 
-    public String framework;
     public boolean govEnabled;
     public boolean orgEnabled;
     public boolean armyEnabled;
@@ -176,6 +176,8 @@ public class WorldDynamicsEngine extends JavaPlugin {
                 NationGovernmentRegistry.class, nationGovernmentRegistry, this, ServicePriority.Normal);
         residentManager = new ResidentManager(this);
         bodyConditionManager = new BodyConditionManager(this);
+        getServer().getServicesManager().register(
+                DiseaseBehaviorRegistry.class, bodyConditionManager, this, ServicePriority.Normal);
         contractManager = new ContractManager(this);
         backgroundManager = new BackgroundManager(this, residentManager);
         getServer().getServicesManager().register(
@@ -227,6 +229,10 @@ public class WorldDynamicsEngine extends JavaPlugin {
         }
         cultureModule.stop();
         if (bodyConditionManager != null) bodyConditionManager.stop();
+        if (bodyConditionManager != null) {
+            getServer().getServicesManager().unregister(
+                    DiseaseBehaviorRegistry.class, bodyConditionManager);
+        }
         if (eventManager != null) {
             eventManager.stop();
             getServer().getServicesManager().unregister(RandomEventRegistry.class, eventManager);
@@ -352,6 +358,10 @@ public class WorldDynamicsEngine extends JavaPlugin {
         return bodyConditionManager;
     }
 
+    public DiseaseBehaviorRegistry getDiseaseBehaviorRegistry() {
+        return bodyConditionManager;
+    }
+
     public OrgManager getOrgManager() {
         return orgManager;
     }
@@ -406,6 +416,11 @@ public class WorldDynamicsEngine extends JavaPlugin {
 
     public IdeologyTreasuryManager getIdeologyTreasuryManager() {
         return cultureModule.getIdeologyTreasuryManager();
+    }
+
+    public com.thatguycy.worlddynamicsengine.manager.ideology.governance.GoldenBullManager
+            getGoldenBullManager() {
+        return cultureModule.getGoldenBullManager();
     }
 
     public CraftEngineIntegration getCraftEngineIntegration() {
@@ -668,7 +683,6 @@ public class WorldDynamicsEngine extends JavaPlugin {
 
     private void readConfigSettings() {
         var flags = configuration.readConfigSettings();
-        framework = flags.framework();
         govEnabled = flags.govEnabled();
         orgEnabled = flags.orgEnabled();
         armyEnabled = flags.armyEnabled();
@@ -781,7 +795,7 @@ public class WorldDynamicsEngine extends JavaPlugin {
     }
 
     private void logStartupBanner() {
-        getLogger().info("Framework: " + framework + ", gov=" + govEnabled + ", org=" + orgEnabled + ", army=" + armyEnabled + ", locale=" + userLang);
+        getLogger().info("gov=" + govEnabled + ", org=" + orgEnabled + ", army=" + armyEnabled + ", locale=" + userLang);
 
         new BukkitRunnable() {
             @Override

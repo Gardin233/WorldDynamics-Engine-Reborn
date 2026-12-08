@@ -1,0 +1,31 @@
+id: humming_whispers
+enabled: true
+severity: any
+weight: 1.0
+durationSeconds: 30
+titleIntervalTicks: 40
+titleFadeInTicks: 0
+titleStayTicks: 32
+titleFadeOutTicks: 8
+titleMessages:
+  - "&5Ph'nglui mglw'nafh Cthulhu R'lyeh wgah'nagl fhtagn"
+  - "&d艾哈特……伊亚，伊亚……"
+  - "&8Iä! Iä! The drowned stars remember you."
+  - "&5你听见海底的墙，在梦里缓慢呼吸。"
+  - "&b492068617465"
+  - "&dSSBoYXRl"
+  - "&c9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+  - "&5那不是你的名字。那是门后的潮声。"
+  - "&8K̷n̷o̷c̷k̷ ̷b̷e̷n̷e̷a̷t̷h̷ ̷t̷h̷e̷ ̷s̷e̷a̷"
+  - "&0... --- ... .. .- .. .-"
+  - "&5别说话"
+  - “&c灵魂会燃烧”
+  - "&5你也不会流泪了吧"
+  - ”&4你分明不需要那些东西“
+  - ”&dכמה קטן האדם“
+  - “&5Hast du es bereut?”
+  - “&5暗黑超凡自会引汝归途”
+  - “&ce9bdbb712fc84cb135a12ad07b493039b354ae0e34eed9c493009abaa2fbdca1”
+  - "&c2cac435cb03fad25f1da589041b8c54df0350b936388a9dfcb09cdd57f2edcf6"
+  - "&46Iqx5Zut5Zyo5YeL6JCO"
+  - "&4lfwins"

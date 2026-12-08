@@ -2,3 +2,6 @@ id: "individualist"
 title: "个人主义"
 color: "&a"
 description: "每个人都是自由的个体，都有权有自己的想法和决定。任何人都不应该被强迫顺从。"
+moodEffects:
+  collapse:
+    - cold_indifference

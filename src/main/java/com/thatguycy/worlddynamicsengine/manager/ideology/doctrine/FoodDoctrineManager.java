@@ -212,6 +212,8 @@ public final class FoodDoctrineManager {
                 || player == null || !player.isOnline() || player.isDead()) {
             return;
         }
+        var collapseManager = plugin.getMentalCollapseManager();
+        if (collapseManager != null && collapseManager.suppressesFoodMoodChanges(player)) return;
         var resident = plugin.getResidentManager().getResident(player.getUniqueId());
         if (!shouldApplyFoodMoodChange(resident)) return;
         Assessment assessment = new Assessment(false, 0, 0, 0, 0, 0, List.of());

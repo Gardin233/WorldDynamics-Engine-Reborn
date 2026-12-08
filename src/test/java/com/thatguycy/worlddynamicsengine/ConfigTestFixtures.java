@@ -28,11 +28,18 @@ public final class ConfigTestFixtures {
             Map.entry("sad_wander", "sadWander"),
             Map.entry("dark_vision", "darkVision"),
             Map.entry("crazy_talk", "crazyTalk"),
+            Map.entry("insulting_pleasure", "insultingPleasure"),
+            Map.entry("cold_indifference", "coldIndifference"),
+            Map.entry("self_doubt", "selfDoubt"),
             Map.entry("humanity_collapse", "humanityCollapse"),
+            Map.entry("humming_whispers", "hummingWhispers"),
+            Map.entry("photophobia", "photophobia"),
             Map.entry("catatonic_stupor", "catatonicStupor"),
             Map.entry("faith_crisis", "faithCrisis"),
             Map.entry("self_harm", "selfHarm"),
-            Map.entry("wild_outburst", "wildOutburst"));
+            Map.entry("arson", "arson"),
+            Map.entry("wild_outburst", "wildOutburst"),
+            Map.entry("overeating", "overeating"));
 
     private ConfigTestFixtures() {}
 
@@ -53,6 +60,7 @@ public final class ConfigTestFixtures {
         YamlConfiguration aggregate = loadStrict(root.resolve("settings.yml"));
         loadRegistry(aggregate, "memes", root.resolve("memes"));
         loadRegistry(aggregate, "doctrines", root.resolve("doctrines"));
+        loadRegistry(aggregate, "goldenBullTypes", root.resolve("golden-bulls"));
         loadMoodEffects(aggregate, "inspiration", root.resolve("inspirations"),
                 INSPIRATION_CONFIG_KEYS);
         loadMoodEffects(aggregate, "collapse", root.resolve("collapses"), COLLAPSE_CONFIG_KEYS);

@@ -1,0 +1,35 @@
+enabled: true
+name:
+  zh_cn: 疤痕
+  en: Scar
+
+# Adding a scar records a permanent 5% scar severity by default.
+initial:
+  severity: 5.0
+  immunity: 0.0
+
+# Scars do not grow, accumulate immunity, or recover naturally.
+progression:
+  severityPerMinute: 0.0
+  immunityPerMinute: 0.0
+  severityRecoveryPerMinute: 0.0
+
+# Scar severity is not affected by the ordinary treatment efficiency model.
+treatment:
+  maximumEfficiency: 0.0
+  foodBonusPerHungerPoint: 0.0
+  saturationBonusPerPoint: 0.0
+  armorPenaltyPerPoint: 0.0
+
+# At 100% severity the maximum health attribute is reduced by 25%;
+# lower severity scales this penalty linearly.
+healthEffects:
+  maximumHealthReductionPercentAt100Severity: 25.0
+
+stages:
+  scar:
+    name:
+      zh_cn: 严重度
+      en: Severity
+    minimumSeverity: 0.0
+    maximumSeverity: 100.0

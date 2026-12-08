@@ -36,11 +36,18 @@ final class ConfigurationFiles {
             Map.entry("sad_wander", "sadWander"),
             Map.entry("dark_vision", "darkVision"),
             Map.entry("crazy_talk", "crazyTalk"),
+            Map.entry("insulting_pleasure", "insultingPleasure"),
+            Map.entry("cold_indifference", "coldIndifference"),
+            Map.entry("self_doubt", "selfDoubt"),
             Map.entry("humanity_collapse", "humanityCollapse"),
+            Map.entry("humming_whispers", "hummingWhispers"),
+            Map.entry("photophobia", "photophobia"),
             Map.entry("catatonic_stupor", "catatonicStupor"),
             Map.entry("faith_crisis", "faithCrisis"),
             Map.entry("self_harm", "selfHarm"),
-            Map.entry("wild_outburst", "wildOutburst"));
+            Map.entry("arson", "arson"),
+            Map.entry("wild_outburst", "wildOutburst"),
+            Map.entry("overeating", "overeating"));
     private final Supplier<File> dataFolder;
     private final BiConsumer<String, Boolean> exportResource;
     private final Supplier<Logger> logger;
@@ -72,6 +79,7 @@ final class ConfigurationFiles {
 
         saveDefaultResource("config.yml");
         migrateLegacyWarDoctrinePath();
+        migrateLegacyEventConfigFolders();
         List<String> moduleResources = moduleConfigResources();
         Set<String> ritualResourcesMissingBeforeExport = new java.util.LinkedHashSet<>();
         Set<String> moodEffectResourcesMissingBeforeExport = new java.util.LinkedHashSet<>();
@@ -114,13 +122,20 @@ final class ConfigurationFiles {
                 "config/culture/settings.yml",
                 "config/culture/rituals/inspiring_speech.yml",
                 "config/culture/rituals/honor_duel.yml",
+                "config/culture/golden-bulls/fight_for_faith.yml",
+                "config/culture/golden-bulls/divine_right.yml",
+                "config/culture/golden-bulls/faithful_devotion.yml",
+                "config/culture/golden-bulls/church_freedom.yml",
+                "config/culture/golden-bulls/eternal_wisdom.yml",
                 "config/culture/foods.yml",
                 "config/culture/relics.yml",
                 "config/background/definitions.yml",
                 "config/background/stages.yml",
                 "config/gameplay/drops.yml",
                 "config/gameplay/inn.yml",
-                "config/events/generation.yml"));
+                "config/events/town-events/generation.yml",
+                "config/events/road-events/settings.yml",
+                "config/events/road-events/blocking-vindicator.yml"));
         INSPIRATION_CONFIG_KEYS.keySet().forEach(id ->
                 resources.add("config/culture/inspirations/" + id + ".yml"));
         COLLAPSE_CONFIG_KEYS.keySet().forEach(id ->
@@ -136,7 +151,7 @@ final class ConfigurationFiles {
         for (String event : List.of("raiding", "zombie-siege", "refugees", "nether-invasion",
                 "caravan", "lightning-storm", "wandering-livestock", "maddened-animals",
                 "phantom-migration")) {
-            resources.add("config/events/" + event + ".yml");
+            resources.add("config/events/town-events/" + event + ".yml");
         }
         for (String event : List.of("children-request", "mislead-enemies", "weird-villager")) {
             resources.add("config/events/random-text/" + event + ".yml");
@@ -160,10 +175,72 @@ final class ConfigurationFiles {
         return resources;
     }
 
+    private void migrateLegacyEventConfigFolders() {
+        Map<String, String> migrations = Map.ofEntries(
+                Map.entry("config/events/generation.yml",
+                        "config/events/town-events/generation.yml"),
+                Map.entry("config/events/road-events.yml",
+                        "config/events/road-events/settings.yml"),
+                Map.entry("config/events/raiding.yml",
+                        "config/events/town-events/raiding.yml"),
+                Map.entry("config/events/zombie-siege.yml",
+                        "config/events/town-events/zombie-siege.yml"),
+                Map.entry("config/events/refugees.yml",
+                        "config/events/town-events/refugees.yml"),
+                Map.entry("config/events/nether-invasion.yml",
+                        "config/events/town-events/nether-invasion.yml"),
+                Map.entry("config/events/caravan.yml",
+                        "config/events/town-events/caravan.yml"),
+                Map.entry("config/events/lightning-storm.yml",
+                        "config/events/town-events/lightning-storm.yml"),
+                Map.entry("config/events/wandering-livestock.yml",
+                        "config/events/town-events/wandering-livestock.yml"),
+                Map.entry("config/events/maddened-animals.yml",
+                        "config/events/town-events/maddened-animals.yml"),
+                Map.entry("config/events/phantom-migration.yml",
+                        "config/events/town-events/phantom-migration.yml"));
+        for (Map.Entry<String, String> entry : migrations.entrySet()) {
+            migrateConfigFile(entry.getKey(), entry.getValue());
+        }
+    }
+
+    private void migrateConfigFile(String oldPath, String newPath) {
+        File oldFile = resolve(oldPath);
+        if (!oldFile.isFile()) return;
+
+        File newFile = resolve(newPath);
+        File parent = newFile.getParentFile();
+        if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
+            logger.get().warning("Could not create event config folder: " + parent.getAbsolutePath());
+            return;
+        }
+
+        try {
+            if (!newFile.exists()) {
+                Files.move(oldFile.toPath(), newFile.toPath());
+            } else {
+                FileConfiguration legacy = loadStrict(oldFile);
+                FileConfiguration current = loadStrict(newFile);
+                for (String path : legacy.getKeys(true)) {
+                    if (!legacy.isConfigurationSection(path) && !current.contains(path)) {
+                        current.set(path, copyYamlValue(legacy.get(path)));
+                    }
+                }
+                save(current, newFile);
+                Files.delete(oldFile.toPath());
+            }
+            logger.get().info("Moved legacy event config " + oldPath + " to " + newPath + ".");
+        } catch (IOException | InvalidConfigurationException exception) {
+            logger.get().warning("Could not migrate event config " + oldPath + ": "
+                    + exception.getMessage());
+        }
+    }
+
     FileConfiguration loadCultureConfig(File settingsFile) {
         FileConfiguration aggregate = load(settingsFile);
         loadRegistryDirectory(aggregate, "memes", resolve("config/culture/memes"));
         loadRegistryDirectory(aggregate, "doctrines", resolve("config/culture/doctrines"));
+        loadRegistryDirectory(aggregate, "goldenBullTypes", resolve("config/culture/golden-bulls"));
         loadRitualDirectory(aggregate, resolve("config/culture/rituals"));
         loadMoodEffectDirectory(aggregate, "inspiration", "inspirations",
                 INSPIRATION_CONFIG_KEYS);
@@ -374,7 +451,7 @@ final class ConfigurationFiles {
         saveMoodEffectDirectory(aggregate, "collapse", "collapses", COLLAPSE_CONFIG_KEYS);
         FileConfiguration settings = new YamlConfiguration();
         for (String key : aggregate.getKeys(false)) {
-            if (!"memes".equals(key) && !"doctrines".equals(key)
+            if (!"memes".equals(key) && !"doctrines".equals(key) && !"goldenBullTypes".equals(key)
                     && !"ritualTypes".equals(key)) {
                 Object value = copyYamlValue(aggregate.get(key));
                 if ("mood".equals(key) && value instanceof Map<?, ?> moodMap) {
@@ -391,6 +468,7 @@ final class ConfigurationFiles {
         save(settings, settingsFile);
         saveRegistryDirectory(aggregate, "memes");
         saveRegistryDirectory(aggregate, "doctrines");
+        saveRegistryDirectory(aggregate, "goldenBullTypes", "config/culture/golden-bulls");
         archiveMigratedDoctrineAliases(aggregate);
     }
 
@@ -460,6 +538,10 @@ final class ConfigurationFiles {
     }
 
     private void saveRegistryDirectory(FileConfiguration aggregate, String type) {
+        saveRegistryDirectory(aggregate, type, "config/culture/" + type);
+    }
+
+    private void saveRegistryDirectory(FileConfiguration aggregate, String type, String directory) {
         ConfigurationSection registry = aggregate.getConfigurationSection(type + ".registry");
         if (registry == null) return;
         for (String id : registry.getKeys(false)) {
@@ -467,7 +549,7 @@ final class ConfigurationFiles {
             if (entry == null) continue;
             Map<String, Object> values = new LinkedHashMap<>(
                     (Map<String, Object>) copyYamlValue(entry.getValues(false)));
-            File existingFile = resolve(registryFilePath("config/culture/" + type, id));
+            File existingFile = resolve(registryFilePath(directory, id));
             if (existingFile.isFile()) {
                 FileConfiguration existing = load(existingFile);
                 Map<String, Object> existingValues = new LinkedHashMap<>(

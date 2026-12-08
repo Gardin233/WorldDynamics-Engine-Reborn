@@ -10,14 +10,20 @@ public record DiseaseStatus(double severity, double immunity, double treatmentEf
     }
 
     public DiseaseStatus {
-        severity = normalize(severity);
-        immunity = normalize(immunity);
-        treatmentEfficiency = normalize(treatmentEfficiency);
+        severity = normalizePercentage(severity);
+        immunity = normalizePercentage(immunity);
+        treatmentEfficiency = normalizeEfficiency(treatmentEfficiency);
     }
 
-    private static double normalize(double value) {
+    private static double normalizePercentage(double value) {
         if (!Double.isFinite(value)) return 0.0D;
         double bounded = Math.max(0.0D, Math.min(100.0D, value));
         return BigDecimal.valueOf(bounded).setScale(4, RoundingMode.HALF_UP).doubleValue();
+    }
+
+    private static double normalizeEfficiency(double value) {
+        if (!Double.isFinite(value)) return 0.0D;
+        return BigDecimal.valueOf(Math.max(0.0D, value))
+                .setScale(4, RoundingMode.HALF_UP).doubleValue();
     }
 }

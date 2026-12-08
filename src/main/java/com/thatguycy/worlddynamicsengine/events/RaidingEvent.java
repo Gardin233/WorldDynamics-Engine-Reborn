@@ -159,12 +159,14 @@ final class RaidingEvent implements AttackGameEvent {
             try {
                 type = EntityType.valueOf(key.toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException exception) {
-                plugin.getLogger().warning("Ignoring unknown raid mob type in config/events/raiding.yml: " + key);
+                plugin.getLogger().warning(
+                        "Ignoring unknown raid mob type in config/events/town-events/raiding.yml: " + key);
                 continue;
             }
             int cost = section.getInt(key, 0);
             if (!RaidComposition.isRaidType(type) || cost <= 0) {
-                plugin.getLogger().warning("Ignoring invalid raid mob cost in config/events/raiding.yml: " + key);
+                plugin.getLogger().warning(
+                        "Ignoring invalid raid mob cost in config/events/town-events/raiding.yml: " + key);
                 continue;
             }
             costs.put(type, cost);

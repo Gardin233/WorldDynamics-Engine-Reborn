@@ -260,7 +260,7 @@ public class MyTabCompleter implements TabCompleter {
                     completions.addAll(WorldDynamicsEngine.getInstance().getEconomyBridge().currencies());
                 }
             } else if (rootArg.equals("ideology") && args.length == 2) {
-                completions.addAll(Arrays.asList("help", "menu", "create", "info", "list", "setplayer", "setnation", "settown", "setmemes", "abdicate", "excommunicate", "treasury", "donate", "settithe", "governance", "cardinal", "vote", "church", "council", "ritual", "split"));
+                completions.addAll(Arrays.asList("help", "menu", "create", "info", "list", "setplayer", "setnation", "settown", "setmemes", "abdicate", "excommunicate", "treasury", "donate", "settithe", "governance", "cardinal", "bull", "vote", "church", "council", "ritual", "split"));
             } else if (rootArg.equals("ideology") && args.length == 3) {
                 switch (args[1].toLowerCase()) {
                     case "info":
@@ -272,6 +272,7 @@ public class MyTabCompleter implements TabCompleter {
                     case "settithe":
                     case "governance":
                     case "cardinal":
+                    case "bull":
                     case "vote":
                         completions.addAll(religionManager.getAllReligionNames());
                         break;
@@ -315,6 +316,9 @@ public class MyTabCompleter implements TabCompleter {
                     completions.addAll(Arrays.asList("lifetime", "cardinal", "synodal"));
                 } else if (args[1].equalsIgnoreCase("cardinal")) {
                     completions.addAll(Arrays.asList("appoint", "revoke"));
+                } else if (args[1].equalsIgnoreCase("bull")) {
+                    var goldenBulls = WorldDynamicsEngine.getInstance().getGoldenBullManager();
+                    if (goldenBulls != null) completions.addAll(goldenBulls.getConfiguredBullIds());
                 } else if (args[1].equalsIgnoreCase("vote")) {
                     completions.add("abstain");
                     TownyUniverse.getInstance().getResidents().forEach(resident -> completions.add(resident.getName()));

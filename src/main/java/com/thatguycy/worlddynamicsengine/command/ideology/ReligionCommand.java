@@ -12,6 +12,7 @@ import com.thatguycy.worlddynamicsengine.manager.governance.ResidentManager;
 import com.thatguycy.worlddynamicsengine.manager.governance.TownManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.governance.IdeologyTreasuryManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.governance.IdeologyChurchManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.governance.GoldenBullManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.ritual.IdeologyRitualManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.religion.ReligionManager;
 import com.thatguycy.worlddynamicsengine.model.IdeologyCouncilProposal;
@@ -95,6 +96,7 @@ public class ReligionCommand implements CommandExecutor {
             case "settithe" -> handleSetTithe(sender, args, plugin);
             case "governance" -> handleGovernance(sender, args);
             case "cardinal" -> handleCardinal(sender, args);
+            case "bull" -> handleGoldenBull(sender, args, plugin);
             case "vote" -> handleElectionVote(sender, args);
             case "church" -> handleChurch(sender, args);
             case "council" -> handleCouncil(sender, args);
@@ -277,6 +279,72 @@ public class ReligionCommand implements CommandExecutor {
             WorldDynamicsEngine.getInstance().getLogger().severe("Failed to update ideology cardinal: " + ex.getMessage());
         }
         return true;
+    }
+
+    private boolean handleGoldenBull(CommandSender sender, String[] args, WorldDynamicsEngine plugin) {
+        if (args.length != 3 && args.length != 4) {
+            sender.sendMessage(TextColors.RED + msg("religion_usage_bull"));
+            return true;
+        }
+        WDEreligion ideology = religionManager.getReligion(args[2]);
+        if (ideology == null) {
+            sender.sendMessage(TextColors.RED + msg("religion_not_found"));
+            return true;
+        }
+        if (args.length == 3) {
+            sender.sendMessage(TextColors.GOLD + msg("religion_bull_status_header", ideology.getReligionName()));
+            for (GoldenBullManager.GoldenBullDefinition definition
+                    : plugin.getGoldenBullManager().getDefinitions()) {
+                boolean issued = ideology.hasGoldenBull(definition.id());
+                boolean activated = issued && definition.enabled()
+                        && (definition.effectType() != GoldenBullManager.EffectType.HOLY_WAR_STRENGTH
+                        || ideology.isGoldenBullActivated(definition.id()));
+                sender.sendMessage(TextColors.YELLOW + msg("religion_bull_status_entry",
+                        msg(definition.nameKey()),
+                        msg(!definition.enabled() ? "religion_bull_disabled"
+                                : issued ? "religion_bull_issued" : "religion_bull_not_issued"),
+                        msg(activated ? "religion_bull_activated_status" : "religion_bull_not_activated")));
+                sender.sendMessage(TextColors.GRAY + msg(definition.descriptionKey()));
+            }
+            return true;
+        }
+
+        Player player = requirePlayer(sender);
+        if (player == null) return true;
+        String bullId = args[3].toLowerCase(Locale.ROOT);
+        var result = plugin.getGoldenBullManager().issue(player, ideology.getReligionName(), bullId);
+        String key = switch (result.status()) {
+            case SUCCESS -> "religion_bull_issue_success";
+            case NOT_FOUND -> "religion_not_found";
+            case NOT_LEADER -> "religion_only_pontiff";
+            case SYNODAL -> "religion_bull_synodal";
+            case INVALID_BULL -> "religion_bull_invalid";
+            case DISABLED -> "religion_bull_disabled";
+            case PERIOD_LOCKED -> result.remainingDays() > 0
+                    ? "religion_bull_period_locked" : "religion_bull_cardinal_term_locked";
+            case TREASURY_DISABLED -> "religion_treasury_unavailable";
+            case INSUFFICIENT_TREASURY -> "religion_bull_insufficient_treasury";
+            case STORAGE_ERROR -> "religion_treasury_storage_error";
+        };
+        if (result.status() == GoldenBullManager.IssueStatus.SUCCESS) {
+            sender.sendMessage(TextColors.GREEN + msg(key, msg(definitionNameKey(bullId, plugin)),
+                    economyBridge.format(result.balance())));
+        } else if (result.status() == GoldenBullManager.IssueStatus.PERIOD_LOCKED
+                && result.remainingDays() > 0) {
+            sender.sendMessage(TextColors.RED + msg(key, result.remainingDays()));
+        } else if (result.status() == GoldenBullManager.IssueStatus.INSUFFICIENT_TREASURY) {
+            sender.sendMessage(TextColors.RED + msg(key, economyBridge.format(
+                    new BigDecimal(plugin.getIdeologyConfig().getString(
+                            "economy.governance.goldenBullCost", "250.00")))));
+        } else {
+            sender.sendMessage(TextColors.RED + msg(key));
+        }
+        return true;
+    }
+
+    private String definitionNameKey(String bullId, WorldDynamicsEngine plugin) {
+        GoldenBullManager.GoldenBullDefinition definition = plugin.getGoldenBullManager().getDefinition(bullId);
+        return definition == null ? "golden_bull_name_" + bullId : definition.nameKey();
     }
 
     private boolean handleElectionVote(CommandSender sender, String[] args) {
@@ -805,6 +873,7 @@ public class ReligionCommand implements CommandExecutor {
         boolean firstFree = isFirstReligionSelection(resident.isReligionChosen(), currentReligion, religion.getReligionName());
         if (requiresPaidConversion(resident.isReligionChosen(), currentReligion, religion.getReligionName())) {
             EconomyBridge.Charge cost = applyIdeologicalAllianceDiscount(resolveResidentNationName(player), plugin.getReligionPlayerConversionCostCharge());
+            cost = plugin.getGoldenBullManager().applyConversionDiscount(religion.getReligionName(), cost);
             if (economyBridge == null) {
                 sender.sendMessage(TextColors.RED + msg("religion_economy_provider_missing"));
                 return true;
@@ -1538,6 +1607,13 @@ public class ReligionCommand implements CommandExecutor {
     public EconomyBridge.Charge getPlayerConversionCharge(Player player) {
         return applyIdeologicalAllianceDiscount(resolveResidentNationName(player),
                 WorldDynamicsEngine.getInstance().getReligionPlayerConversionCostCharge());
+    }
+
+    public EconomyBridge.Charge getPlayerConversionCharge(Player player, String targetIdeology) {
+        EconomyBridge.Charge cost = getPlayerConversionCharge(player);
+        WorldDynamicsEngine plugin = WorldDynamicsEngine.getInstance();
+        return plugin.getGoldenBullManager() == null ? cost
+                : plugin.getGoldenBullManager().applyConversionDiscount(targetIdeology, cost);
     }
 
     private EconomyBridge.Charge applyIdeologicalAllianceDiscount(String nationName, EconomyBridge.Charge baseCharge) {

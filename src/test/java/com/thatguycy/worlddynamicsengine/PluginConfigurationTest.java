@@ -23,6 +23,61 @@ class PluginConfigurationTest {
     private final YamlConfiguration root = new YamlConfiguration();
 
     @Test
+    void removesObsoleteFrameworkSettingFromLegacyRootConfig() {
+        root.set("framework", "towny");
+        var configs = configurationWithoutResources(folder);
+
+        configs.loadAndMigrate();
+
+        assertFalse(root.contains("framework"));
+    }
+
+    @Test
+    void migratesFlatEventConfigsIntoTownAndRoadFolders() throws Exception {
+        writeConfig("config/events/generation.yml", """
+                generation:
+                  check-interval-ticks: 2400
+                """);
+        writeConfig("config/events/raiding.yml", """
+                raiding:
+                  duration-minutes: 75
+                """);
+        writeConfig("config/events/caravan.yml", """
+                caravan:
+                  enabled: true
+                  legacy-setting: 7
+                """);
+        writeConfig("config/events/road-events.yml", """
+                road-events:
+                  enabled: false
+                """);
+        writeConfig("config/events/town-events/caravan.yml", """
+                caravan:
+                  enabled: false
+                """);
+
+        configurationWithoutResources(folder).ensureResources();
+
+        assertFalse(Files.exists(folder.resolve("config/events/generation.yml")));
+        assertFalse(Files.exists(folder.resolve("config/events/raiding.yml")));
+        assertFalse(Files.exists(folder.resolve("config/events/caravan.yml")));
+        assertFalse(Files.exists(folder.resolve("config/events/road-events.yml")));
+        assertEquals(2400, YamlConfiguration.loadConfiguration(
+                folder.resolve("config/events/town-events/generation.yml").toFile())
+                .getInt("generation.check-interval-ticks"));
+        assertEquals(75, YamlConfiguration.loadConfiguration(
+                folder.resolve("config/events/town-events/raiding.yml").toFile())
+                .getInt("raiding.duration-minutes"));
+        assertFalse(YamlConfiguration.loadConfiguration(
+                folder.resolve("config/events/road-events/settings.yml").toFile())
+                .getBoolean("road-events.enabled"));
+        var caravan = YamlConfiguration.loadConfiguration(
+                folder.resolve("config/events/town-events/caravan.yml").toFile());
+        assertFalse(caravan.getBoolean("caravan.enabled"));
+        assertEquals(7, caravan.getInt("caravan.legacy-setting"));
+    }
+
+    @Test
     void exportsOnlyMissingResourcesWithoutOverwritingExistingFiles() throws Exception {
         Files.writeString(folder.resolve("town.yml"), "rally:\n  enabled: false\n");
         var exported = new ArrayList<String>();
@@ -47,20 +102,69 @@ class PluginConfigurationTest {
         assertTrue(exported.contains("config/political/governments/noble_council.yml"));
         assertTrue(exported.contains("config/political/governments/monarchic_parliament.yml"));
         assertTrue(exported.contains("config/culture/doctrines/gardin233/wder/war.yml"));
+        assertTrue(exported.contains("config/culture/golden-bulls/fight_for_faith.yml"));
+        assertTrue(exported.contains("config/culture/golden-bulls/divine_right.yml"));
+        assertTrue(exported.contains("config/culture/golden-bulls/faithful_devotion.yml"));
+        assertTrue(exported.contains("config/culture/golden-bulls/church_freedom.yml"));
+        assertTrue(exported.contains("config/culture/golden-bulls/eternal_wisdom.yml"));
         assertFalse(exported.contains("config/culture/doctrines/namespace/wde/war.yml"));
         assertTrue(exported.contains("config/culture/inspirations/arrow_armor_piercing.yml"));
         assertTrue(exported.contains("config/culture/inspirations/loyalty_trade.yml"));
         assertTrue(exported.contains("config/culture/collapses/wild_outburst.yml"));
+        assertTrue(exported.contains("config/culture/collapses/arson.yml"));
+        assertTrue(exported.contains("config/culture/collapses/overeating.yml"));
+        assertTrue(exported.contains("config/culture/collapses/insulting_pleasure.yml"));
+        assertTrue(exported.contains("config/culture/collapses/cold_indifference.yml"));
+        assertTrue(exported.contains("config/culture/collapses/self_doubt.yml"));
+        assertTrue(exported.contains("config/culture/collapses/humming_whispers.yml"));
+        assertTrue(exported.contains("config/culture/collapses/photophobia.yml"));
         assertTrue(exported.contains("lang/en/messages.yml"));
         assertFalse(exported.contains("lang/es/messages.yml"));
         assertTrue(exported.contains("lang/tynan/zh/event-quests.yml"));
         assertTrue(exported.contains("lang/tynan/en/event-quests.yml"));
         assertTrue(exported.contains("config/background/stages.yml"));
+        assertTrue(exported.contains("config/events/town-events/generation.yml"));
+        assertTrue(exported.contains("config/events/town-events/caravan.yml"));
+        assertTrue(exported.contains("config/events/road-events/settings.yml"));
+        assertTrue(exported.contains("config/events/road-events/blocking-vindicator.yml"));
         assertTrue(exported.contains("lang/zh_cn/message.yml"));
         assertTrue(exported.contains("lang/zh_cn/history.yml"));
         assertTrue(Files.exists(folder.resolve("town.yml")));
         assertEquals("rally:\n  enabled: false\n", Files.readString(folder.resolve("town.yml")));
         assertFalse(Files.exists(folder.resolve("config/political/town.yml")));
+    }
+
+    @Test
+    void loadsAndSavesGoldenBullsAsIndependentCultureRegistryFiles() throws Exception {
+        writeConfig("config/culture/settings.yml", """
+                religionEnabled: true
+                goldenBulls:
+                  lifetime:
+                    cooldownDays: 20
+                """);
+        writeConfig("config/culture/golden-bulls/custom_devotion.yml", """
+                id: custom_devotion
+                enabled: true
+                effect: PERSISTENT_MOOD_BONUS
+                moodBonus: 8
+                """);
+        var files = new ConfigurationFiles(
+                folder::toFile, (path, replace) -> {}, () -> Logger.getLogger("PluginConfigurationTest"));
+        Path settingsPath = folder.resolve("config/culture/settings.yml");
+
+        var aggregate = files.loadCultureConfig(settingsPath.toFile());
+
+        assertTrue(aggregate.getBoolean("goldenBullTypes.registry.custom_devotion.enabled"));
+        assertEquals(8, aggregate.getInt("goldenBullTypes.registry.custom_devotion.moodBonus"));
+        assertEquals(20, aggregate.getInt("goldenBulls.lifetime.cooldownDays"));
+        files.saveCultureConfig(aggregate, settingsPath.toFile());
+
+        var savedSettings = YamlConfiguration.loadConfiguration(settingsPath.toFile());
+        var savedBull = YamlConfiguration.loadConfiguration(folder.resolve(
+                "config/culture/golden-bulls/custom_devotion.yml").toFile());
+        assertFalse(savedSettings.contains("goldenBullTypes"));
+        assertEquals("custom_devotion", savedBull.getString("id"));
+        assertEquals(8, savedBull.getInt("moodBonus"));
     }
 
     @Test

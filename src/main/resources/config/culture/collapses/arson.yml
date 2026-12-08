@@ -1,0 +1,10 @@
+id: arson
+enabled: true
+severity: severe
+weight: 1.0
+durationSeconds: 180
+fireIntervalSeconds: 5
+fireRadius: 6
+tntSearchRadius: 12
+tntSearchIntervalTicks: 20
+moveSpeed: 0.11

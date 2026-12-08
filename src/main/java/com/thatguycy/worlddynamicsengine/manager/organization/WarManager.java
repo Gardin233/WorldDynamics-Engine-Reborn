@@ -1500,6 +1500,9 @@ public final class WarManager {
         var warMood = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin)
                 .getWarMoodDoctrineManager();
         if (warMood != null) warMood.refreshWarParticipants(warState);
+        var goldenBulls = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin)
+                .getGoldenBullManager();
+        if (goldenBulls != null) goldenBulls.activateForWar(warState);
     }
 
     private Map<String, MilitaryWarState> readActiveMilitaryWars(WDEorg org) {

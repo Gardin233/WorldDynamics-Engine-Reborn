@@ -36,12 +36,16 @@ final class PluginConfiguration {
     /**
      * 保存插件运行期间使用的功能开关和运行时配置状态。
      */
-    record RuntimeFlags(String framework, boolean govEnabled, boolean orgEnabled, boolean armyEnabled,
+    record RuntimeFlags(boolean govEnabled, boolean orgEnabled, boolean armyEnabled,
                         boolean religionEnabled, int nationOrgLimit, String userLang) {}
 
     void loadAndMigrate() {
         loadModuleConfigs();
         migrateLegacyConfigIfNeeded();
+        if (getConfig().contains("framework")) {
+            getConfig().set("framework", null);
+            saveConfig();
+        }
         ensureNationGovernmentDefaults();
         migrateDefaultPrices();
     }
@@ -86,7 +90,6 @@ final class PluginConfiguration {
     }
 
     RuntimeFlags readConfigSettings() {
-        String framework = getConfig().getString("framework", "towny");
         boolean govEnabled = getConfig().getBoolean("govEnabled", true);
         boolean orgEnabled = getConfig().getBoolean("orgEnabled", true);
         boolean armyEnabled = getConfig().getBoolean("armyEnabled", true);
@@ -412,7 +415,7 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
         }
         if (lettersChanged) saveConfig();
         String userLang = getConfig().getString("locale", "zh_cn");
-        return new RuntimeFlags(framework, govEnabled, orgEnabled, armyEnabled, religionEnabled, nationOrgLimit, userLang);
+        return new RuntimeFlags(govEnabled, orgEnabled, armyEnabled, religionEnabled, nationOrgLimit, userLang);
     }
 
     void migrateLegacyDataFolderIfNeeded() {
