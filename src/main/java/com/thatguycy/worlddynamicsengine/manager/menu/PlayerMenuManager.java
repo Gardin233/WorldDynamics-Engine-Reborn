@@ -303,7 +303,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
                     player.sendMessage(text("peace.no_authority"));
                     return;
                 }
-                var incoming = plugin.getOrgManager().getWarManager().getIncomingPeaceTreaties(actor).stream()
+                var incoming = plugin.getWarManager().getIncomingPeaceTreaties(actor).stream()
                         .filter(t -> first.equalsIgnoreCase(t.proposal().getProposerNationName())
                                 && (second == null || second.equalsIgnoreCase(t.organization())))
                         .findFirst().orElse(null);
@@ -357,7 +357,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
             return;
         }
         String nation = home.getNationOrNull() == null ? "" : home.getNationOrNull().getName();
-        var wars = plugin.getOrgManager().getWarManager();
+        var wars = plugin.getWarManager();
         for (var details : wars.getVisibleWarDetails(nation, home.getName())) {
             if (details.enemyParticipants().stream().anyMatch(target::equalsIgnoreCase)) {
                 openWarDetail(player, details.focusKey(), 0);
@@ -371,7 +371,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
         var home = playerTown(player);
         if (home == null) { player.sendMessage(text("management.no_town")); return; }
         String nation = home.getNationOrNull() == null ? "" : home.getNationOrNull().getName();
-        var wars = plugin.getOrgManager().getWarManager().getWarFocusOptions(nation, home.getName());
+        var wars = plugin.getWarManager().getWarFocusOptions(nation, home.getName());
         String currentFocus = plugin.getWarScoreboardManager().getFocusedWarKey(player);
         MenuView menu = menu(player, text("war.title"));
         int start = paginate(menu, wars.size(), page, p -> openWarMenu(player, p));
@@ -411,7 +411,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
             return;
         }
         String nation = home.getNationOrNull() == null ? "" : home.getNationOrNull().getName();
-        var details = plugin.getOrgManager().getWarManager().getWarFocusDetails(focusKey, nation, home.getName());
+        var details = plugin.getWarManager().getWarFocusDetails(focusKey, nation, home.getName());
         if (details == null) {
             player.sendMessage(text("stale"));
             openWarMenu(player, returnPage);
@@ -486,7 +486,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
         List<String> reasons = Arrays.stream(com.thatguycy.worlddynamicsengine.model.war.WarReason.values())
                 .filter(r -> !("town".equalsIgnoreCase(scope) && targetTown == null) || r == WarReason.INDEPENDENCE)
                 .filter(r -> !("town".equalsIgnoreCase(scope) && r == WarReason.DESTROY_THREAT))
-                .filter(r -> plugin.getOrgManager().getWarManager().warReasonFailure(r,
+                .filter(r -> plugin.getWarStartJudge().warReasonFailure(r,
                         r == WarReason.INDEPENDENCE && "town".equalsIgnoreCase(scope) && home != null
                                 ? "town:" + home.getName() : actor,
                         r == WarReason.INDEPENDENCE && "town".equalsIgnoreCase(scope) ? target : targetNation) == null)
@@ -497,15 +497,14 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
             WarReason selectedReason = WarReason.parse(reason);
             if (WarGoalType.forReason(selectedReason) == WarGoalType.CAPTURE_TOWN
                     && "nation".equalsIgnoreCase(scope)) {
-                List<String> goalTowns = plugin.getOrgManager()
-                        .getWarManager().getWarGoalTownOptions(selectedReason, actor, targetNation);
+                List<String> goalTowns = plugin.getWarStartJudge().getWarGoalTownOptions(selectedReason, actor, targetNation);
                 managementChoices(player, text("war.goal_select_town"), goalTowns, 0,
                         townName -> confirmWarDeclaration(player, organization, scope, target, reason,
                                 townName, null, refresh), refresh);
                 return;
             }
             if (selectedReason == WarReason.DESTROY_THREAT && "nation".equalsIgnoreCase(scope)) {
-                List<String> organizations = plugin.getOrgManager().getWarManager().getThreatOrganizationOptions(targetNation);
+                List<String> organizations = plugin.getWarStartJudge().getThreatOrganizationOptions(targetNation);
                 if (organizations.size() == 1) {
                     confirmWarDeclaration(player, organization, scope, target, reason,
                             null, organizations.getFirst(), refresh);
@@ -1092,7 +1091,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
     private void openOrganizationWarVotes(Player player, WDEorg org, int page) {
         if (!orgPermission(player, org, "viewer")) { player.sendMessage(text("stale")); return; }
         MenuView menu = menu(player, text("orgmenu.war_proposals"));
-        var proposals = plugin.getOrgManager().getWarManager().getActiveMilitaryWarProposals(org);
+        var proposals = plugin.getOrgManager().getActiveMilitaryWarProposals(org);
         int start = paginate(menu, proposals.size(), page, p -> openOrganizationWarVotes(player, org, p));
         for (int i = start; i < Math.min(start + 45, proposals.size()); i++) {
             var proposal = proposals.get(i);
@@ -1102,7 +1101,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
             button(menu, i - start, Material.IRON_SWORD, proposal.getTargetNationName(), lore, () ->
                     managementChoices(player, text("orgmenu.war_proposals"), List.of("yes", "no"), 0, decision ->
                             managementSubmit(player, () -> orgPermission(player, org, "member")
-                                            && plugin.getOrgManager().getWarManager().getActiveMilitaryWarProposals(org).stream().anyMatch(current ->
+                                            && plugin.getOrgManager().getActiveMilitaryWarProposals(org).stream().anyMatch(current ->
                                                     current.getTargetNationName().equals(proposal.getTargetNationName())
                                                             && current.getCreatedAt() == proposal.getCreatedAt()
                                                             && current.getProposerNationName().equals(proposal.getProposerNationName())),
@@ -1118,7 +1117,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
         if (!orgPermission(player, org, "viewer")) { player.sendMessage(text("stale")); return; }
         MenuView menu = menu(player, text("orgmenu.wars"));
         if (org.isSovereignEmpire()) {
-            var wars = plugin.getOrgManager().getWarManager().getActiveMilitaryWars(null).stream()
+            var wars = plugin.getWarManager().getActiveMilitaryWars(null).stream()
                     .filter(w -> w.getAttackerNationNames().stream().anyMatch(org::hasMemberNation)
                             || w.getDefenderNationNames().stream().anyMatch(org::hasMemberNation)).toList();
             int start = paginate(menu, wars.size(), page, p -> openOrganizationWars(player, org, p));
@@ -1129,7 +1128,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
                         () -> openPeaceTreaty(player, null));
             }
         } else {
-            var wars = plugin.getOrgManager().getWarManager().getActiveMilitaryWars(org);
+            var wars = plugin.getWarManager().getActiveMilitaryWars(org);
             int start = paginate(menu, wars.size(), page, p -> openOrganizationWars(player, org, p));
             for (int i = start; i < Math.min(start + 45, wars.size()); i++) {
                 var war = wars.get(i);
@@ -1175,7 +1174,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
         };
         BooleanSupplier subjectExists = () -> orgPermission(player, org, "viewer") && manager.isSovereignSubjectNation(org, nation);
         BooleanSupplier chairman = () -> subjectExists.getAsBoolean() && orgPermission(player, org, "chairman");
-        BooleanSupplier peace = () -> subjectExists.getAsBoolean() && !manager.getWarManager().hasActiveIndependenceWar(org, nation);
+        BooleanSupplier peace = () -> subjectExists.getAsBoolean() && !plugin.getWarManager().hasActiveIndependenceWar(org, nation);
         BooleanSupplier ownSubject = () -> subjectExists.getAsBoolean() && nation.equalsIgnoreCase(orgActor(player));
         boolean garrison = manager.isGarrisonSubject(org, nation);
         button(menu, 4, Material.PLAYER_HEAD, nation, subjectSummary(org, nation), null);
@@ -1198,7 +1197,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
             if (record == null) { player.sendMessage(text("stale")); return; }
             managementChoices(player, text("management.towns"), record.getTownNames(), 0, value -> openTownManagement(player, value), refresh);
         });
-        var war = manager.getWarManager().getActiveMilitaryWars(null).stream().filter(w -> w.getReason() == WarReason.INDEPENDENCE
+        var war = plugin.getWarManager().getActiveMilitaryWars(null).stream().filter(w -> w.getReason() == WarReason.INDEPENDENCE
                 && w.getDefenderNationName().equalsIgnoreCase(nation)).findFirst().orElse(null);
         List<String> warInfo = new ArrayList<>(war == null ? List.of(text("orgmenu.no_independence_war"))
                 : List.of(text("orgmenu.independence_war_score",
@@ -1225,18 +1224,18 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
                     () -> chairman.getAsBoolean() && peace.getAsBoolean(), List.of(text("orgmenu.forced_tribute", formatOrgCharge(manager.getForcedTributeCharge(org, nation)))),
                     refresh);
             subjectAction(menu, 33, player, org, nation, "grantindependence", "orgmenu.grant_independence",
-                    () -> chairman.getAsBoolean() && manager.getWarManager().hasActiveIndependenceWar(org, nation),
+                    () -> chairman.getAsBoolean() && plugin.getWarManager().hasActiveIndependenceWar(org, nation),
                     List.of(text("orgmenu.grant_warning")), refresh);
         }
         if (ownSubject.getAsBoolean()) {
             boolean dominion = manager.getSubjectAutonomyTier(org, nation) == SovereignSubjectState.AutonomyTier.DOMINION;
             String promotionTitle = text(dominion ? "orgmenu.peaceful_independence" : "orgmenu.promote");
-            button(menu, 37, manager.canPromoteSubjectAutonomy(org, nation) && peace.getAsBoolean() ? Material.EMERALD : Material.BARRIER,
+            button(menu, 37, plugin.getWarApplication().canPromoteSubjectAutonomy(org, nation) && peace.getAsBoolean() ? Material.EMERALD : Material.BARRIER,
                     promotionTitle, List.of(text(dominion ? "orgmenu.peaceful_independence_rules" : "orgmenu.promote_rules"),
                             text("orgmenu.upgrade_cost", formatOrgCharge(manager.getSovereignAutonomyUpgradeCharge()))),
                     () -> managementSubmit(player, () -> ownSubject.getAsBoolean() && peace.getAsBoolean()
                                     && dominion == (manager.getSubjectAutonomyTier(org, nation) == SovereignSubjectState.AutonomyTier.DOMINION)
-                                    && manager.canPromoteSubjectAutonomy(org, nation),
+                                    && plugin.getWarApplication().canPromoteSubjectAutonomy(org, nation),
                             promotionTitle, refresh, "org", "promoteautonomy", orgName));
             button(menu, 38, Material.RED_BANNER, text("orgmenu.independence"), List.of(text("orgmenu.independence_warning")), () ->
                     managementSubmit(player, () -> ownSubject.getAsBoolean() && peace.getAsBoolean(), text("orgmenu.independence_warning"),
@@ -1268,11 +1267,10 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
             player.sendMessage(text("peace.no_authority"));
             return;
         }
-        List<WarManager.PeaceTreatyMenuTarget> targets = plugin.getOrgManager()
-                .getWarManager().getPeaceTreatyMenuTargets(actor, plugin.getNationManager()).stream()
+        List<WarManager.PeaceTreatyMenuTarget> targets = plugin.getWarManager().getPeaceTreatyMenuTargets(actor, plugin.getNationManager()).stream()
                 .filter(t -> organization == null || t.organization().equalsIgnoreCase(organization)).toList();
         if (targets.isEmpty()) {
-            if (!plugin.getOrgManager().getWarManager().getIncomingPeaceTreaties(actor).isEmpty()) {
+            if (!plugin.getWarManager().getIncomingPeaceTreaties(actor).isEmpty()) {
                 openPeaceInbox(player, organization);
                 return;
             }
@@ -1294,21 +1292,21 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
     }
 
     private WarManager.PeaceTreatyMenuPreview treatyPreview(TreatyDraft draft) {
-        return plugin.getOrgManager().getWarManager().previewPeaceTreaty(
+        return plugin.getWarManager().previewPeaceTreaty(
                 plugin.getOrgManager().getOrganization(draft.target.organization()), draft.actor,
                 draft.target.targetNation(), draft.type, new ArrayList<>(draft.clauses.values()), plugin.getNationManager());
     }
 
     private List<WarManager.PeaceTreatyMenuClauseOption> treatyOptions(
             TreatyDraft draft, WarManager.PeaceTreatyProposalState.ProposalType direction) {
-        return plugin.getOrgManager().getWarManager().getPeaceTreatyMenuClauseOptions(
+        return plugin.getWarManager().getPeaceTreatyMenuClauseOptions(
                 plugin.getOrgManager().getOrganization(draft.target.organization()), draft.actor,
                 draft.target.targetNation(), direction,
                 direction == draft.type ? new ArrayList<>(draft.clauses.values()) : List.of(), plugin.getNationManager());
     }
 
     private boolean canIncludeTreatyClause(TreatyDraft draft, WarManager.PeaceTreatyClauseState clause) {
-        return plugin.getOrgManager().getWarManager().canIncludePeaceTreatyMenuClause(
+        return plugin.getWarManager().canIncludePeaceTreatyMenuClause(
                 plugin.getOrgManager().getOrganization(draft.target.organization()), draft.actor,
                 draft.target.targetNation(), draft.type, new ArrayList<>(draft.clauses.values()),
                 clause, plugin.getNationManager());
@@ -1316,7 +1314,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
 
     private void openTreaty(Player player, TreatyDraft draft) {
         if (!treatyAuthority(player, draft)) return;
-        var currentTarget = plugin.getOrgManager().getWarManager().getPeaceTreatyMenuTargets(draft.actor, plugin.getNationManager())
+        var currentTarget = plugin.getWarManager().getPeaceTreatyMenuTargets(draft.actor, plugin.getNationManager())
                 .stream().filter(t -> t.equals(draft.target)).findFirst().orElse(null);
         if (currentTarget == null) {
             player.sendMessage(text("stale"));
@@ -1324,7 +1322,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
             return;
         }
         // 先保留独立前置条款，再逐项移除因状态变化或分数上限失效的草稿内容。
-        var selected = new ArrayList<>(plugin.getOrgManager().getWarManager().normalizePeaceTreatyClauses(draft.actor,
+        var selected = new ArrayList<>(plugin.getWarManager().normalizePeaceTreatyClauses(draft.actor,
                 draft.target.targetNation(), draft.type, new ArrayList<>(draft.clauses.values()), plugin.getNationManager()));
         if (selected.size() != draft.clauses.size()) player.sendMessage(text("peace.dissolution_cancelled"));
         selected.sort(Comparator.comparing(clause ->
@@ -1409,7 +1407,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
     }
 
     private void drawTreatyNations(Player player, MenuView menu, TreatyDraft draft, boolean attackers) {
-        var validTargets = plugin.getOrgManager().getWarManager().getPeaceTreatyMenuTargets(draft.actor, plugin.getNationManager());
+        var validTargets = plugin.getWarManager().getPeaceTreatyMenuTargets(draft.actor, plugin.getNationManager());
         List<String> nations = (attackers ? draft.target.attackers() : draft.target.defenders()).stream()
                 .filter(name -> validTargets.stream().anyMatch(t -> t.organization().equals(draft.target.organization())
                         && t.targetNation().equals(name) && t.attackers().equals(draft.target.attackers())
@@ -1423,7 +1421,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
             int slot = 18 + index / 2 * 9 + index % 2 + (attackers ? 0 : 7);
             button(menu, slot, Material.PLAYER_HEAD, text(attackers ? "peace.attacker" : "peace.defender", name),
                     List.of(text(name.equals(draft.target.targetNation()) ? "selected" : "peace.select_target")), () -> {
-                        var target = plugin.getOrgManager().getWarManager().getPeaceTreatyMenuTargets(draft.actor, plugin.getNationManager())
+                        var target = plugin.getWarManager().getPeaceTreatyMenuTargets(draft.actor, plugin.getNationManager())
                                 .stream().filter(t -> t.organization().equals(draft.target.organization())
                                         && t.targetNation().equals(name)
                                         && t.attackers().equals(draft.target.attackers())
@@ -1459,7 +1457,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
 
     private void openTreatyWars(Player player, TreatyDraft draft, int page) {
         if (!treatyAuthority(player, draft)) return;
-        var targets = plugin.getOrgManager().getWarManager().getPeaceTreatyMenuTargets(draft.actor, plugin.getNationManager()).stream()
+        var targets = plugin.getWarManager().getPeaceTreatyMenuTargets(draft.actor, plugin.getNationManager()).stream()
                 .filter(t -> draft.organization == null || draft.organization.equalsIgnoreCase(t.organization())).toList();
         MenuView menu = menu(player, text("peace.wars"));
         int start = paginate(menu, targets.size(), page, p -> openTreatyWars(player, draft, p));
@@ -1643,7 +1641,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
         if (!actor.equals(treatyActor(player)) || !plugin.orgEnabled) {
             player.sendMessage(text("peace.no_authority")); player.closeInventory(); return;
         }
-        var incoming = plugin.getOrgManager().getWarManager().getIncomingPeaceTreaties(actor).stream()
+        var incoming = plugin.getWarManager().getIncomingPeaceTreaties(actor).stream()
                 .filter(t -> organization == null || organization.equalsIgnoreCase(t.organization())).toList();
         MenuView menu = menu(player, text("peace.inbox"));
         int start = paginate(menu, incoming.size(), page, p -> openPeaceInboxPage(player, actor, organization, p));
@@ -1697,7 +1695,7 @@ public class PlayerMenuManager implements Listener, MenuPageContext {
             player.sendMessage(text("peace.no_authority")); player.closeInventory(); return;
         }
         // 不得使用旧物品栏中的确认状态接受替换提案。
-        boolean current = plugin.getOrgManager().getWarManager().getIncomingPeaceTreaties(actor).stream()
+        boolean current = plugin.getWarManager().getIncomingPeaceTreaties(actor).stream()
                 .anyMatch(t -> t.organization().equals(incoming.organization())
                         && t.proposal().getWarKey().equals(incoming.proposal().getWarKey())
                         && t.proposal().toMap().equals(incoming.proposal().toMap()));

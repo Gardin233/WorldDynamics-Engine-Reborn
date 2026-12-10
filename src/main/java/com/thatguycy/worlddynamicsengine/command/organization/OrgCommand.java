@@ -1,6 +1,10 @@
 package com.thatguycy.worlddynamicsengine.command.organization;
 
 import com.thatguycy.worlddynamicsengine.manager.organization.WarManager;
+import com.thatguycy.worlddynamicsengine.manager.organization.WarApplication;
+import com.thatguycy.worlddynamicsengine.manager.organization.MilitaryWarProposalState;
+import com.thatguycy.worlddynamicsengine.manager.organization.MilitaryWarVoteResult;
+import com.palmergames.bukkit.towny.TownyAPI;
 import com.palmergames.bukkit.towny.object.Government;
 import com.palmergames.bukkit.towny.object.Nation;
 import com.palmergames.bukkit.towny.object.Resident;
@@ -265,10 +269,10 @@ public class OrgCommand implements CommandExecutor {
             sender.sendMessage(TextColors.YELLOW + msg("org_info_pending_nation_applications") + TextColors.WHITE + String.join(", ", pendingInfo));
         }
 
-        List<WarManager.MilitaryWarProposalState> warProposals = orgManager.getWarManager().getActiveMilitaryWarProposals(org);
+        List<MilitaryWarProposalState> warProposals = orgManager.getActiveMilitaryWarProposals(org);
         if (!warProposals.isEmpty()) {
             List<String> warProposalLines = new ArrayList<>();
-            for (WarManager.MilitaryWarProposalState proposal : warProposals) {
+            for (MilitaryWarProposalState proposal : warProposals) {
                 warProposalLines.add(msg("org_info_pending_war_entry",
                         proposal.getTargetNationName(),
                         proposal.getProposerNationName(),
@@ -297,7 +301,7 @@ public class OrgCommand implements CommandExecutor {
             }
         }
 
-        List<WarManager.MilitaryWarState> activeWars = orgManager.getWarManager().getActiveMilitaryWars(org);
+        List<WarManager.MilitaryWarState> activeWars = WorldDynamicsEngine.getInstance().getWarManager().getActiveMilitaryWars(org);
         if (!activeWars.isEmpty()) {
             List<String> warLines = new ArrayList<>();
             for (WarManager.MilitaryWarState state : activeWars) {
@@ -445,7 +449,7 @@ public class OrgCommand implements CommandExecutor {
             return true;
         }
 
-        String conflictingNation = orgManager.getWarManager().findMilitaryJoinConflict(org, applicantNation, nationManager);
+        String conflictingNation = orgManager.findMilitaryJoinConflict(org, applicantNation, nationManager);
         if (conflictingNation != null) {
             sender.sendMessage(TextColors.RED + msg("org_military_join_conflict", conflictingNation));
             return true;
@@ -497,7 +501,7 @@ public class OrgCommand implements CommandExecutor {
             return true;
         }
 
-        String conflictingNation = orgManager.getWarManager().findMilitaryJoinConflict(org, applicantNation, nationManager);
+        String conflictingNation = orgManager.findMilitaryJoinConflict(org, applicantNation, nationManager);
         if (conflictingNation != null) {
             orgManager.rejectNationApplication(org, applicantNation);
             sender.sendMessage(TextColors.RED + msg("org_military_join_conflict", conflictingNation));
@@ -546,7 +550,7 @@ public class OrgCommand implements CommandExecutor {
             orgManager.rejectNationApplication(org, applicantNation);
             return true;
         }
-        String conflictingNation = orgManager.getWarManager().findMilitaryJoinConflict(org, applicantNation, nationManager);
+        String conflictingNation = orgManager.findMilitaryJoinConflict(org, applicantNation, nationManager);
         if ("accept".equalsIgnoreCase(args[4]) && conflictingNation != null) {
             orgManager.rejectNationApplication(org, applicantNation);
             sender.sendMessage(TextColors.RED + msg("org_military_join_conflict", conflictingNation));
@@ -617,7 +621,7 @@ public class OrgCommand implements CommandExecutor {
                 return true;
             }
 
-            if (orgManager.getWarManager().hasActiveIndependenceWar(org, actorNation)) {
+            if (WorldDynamicsEngine.getInstance().getWarManager().hasActiveIndependenceWar(org, actorNation)) {
                 sender.sendMessage(TextColors.RED + msg("org_independence_war_already_active", actorNation));
                 return true;
             }
@@ -953,7 +957,7 @@ public class OrgCommand implements CommandExecutor {
         }
 
         String rebelNation = args[3];
-        WarManager.IndependenceWarResolutionResult result = orgManager.getWarManager().surrenderIndependenceWar(org, rebelNation);
+        WarManager.IndependenceWarResolutionResult result = WorldDynamicsEngine.getInstance().getWarApplication().surrenderIndependenceWar(org, rebelNation);
         if (result == null) {
             sender.sendMessage(TextColors.RED + msg("org_independence_war_not_found", rebelNation));
             return true;
@@ -979,12 +983,6 @@ public class OrgCommand implements CommandExecutor {
             return true;
         }
 
-        String actorNation = getAuthorizedNationName(player);
-        if (actorNation == null || !org.hasMemberNation(actorNation)) {
-            sender.sendMessage(TextColors.RED + msg("common_no_authority"));
-            return true;
-        }
-
         String targetNation = args[3];
         var reason = com.thatguycy.worlddynamicsengine.model.war.WarReason.parse(args[4]);
         String goalTownName = null;
@@ -1003,34 +1001,14 @@ public class OrgCommand implements CommandExecutor {
             sender.sendMessage(TextColors.RED + msg("war_reason_required"));
             return true;
         }
-        String reasonError = orgManager.getWarManager().warReasonFailure(reason, actorNation, targetNation);
-        if (reasonError != null) {
-            sender.sendMessage(TextColors.RED + msg(reasonError));
+        var declaration = WorldDynamicsEngine.getInstance().getWarApplication().declareNationWar(player, playerNation(player),
+                targetNation, nationManager, WarApplication.Authority.ALLIANCE, org, reason, goalTownName, goalOrganizationName);
+        if (declaration.vote() == null) {
+            var failure = declaration.war();
+            sender.sendMessage(TextColors.RED + msg(failure.getFailureMessageKey(), failure.getFailureMessageArgs()));
             return true;
         }
-        String goalError = orgManager.getWarManager().validateWarGoalSelection(reason, actorNation, targetNation,
-                goalTownName, goalOrganizationName);
-        if (goalError != null) {
-            sender.sendMessage(TextColors.RED + msg(goalError));
-            return true;
-        }
-        if (org.hasMemberNation(targetNation)) {
-            sender.sendMessage(TextColors.RED + msg("org_war_vote_target_member"));
-            return true;
-        }
-
-        if (nationManager.getNation(targetNation) == null) {
-            sender.sendMessage(TextColors.RED + msg("nation_not_found_with_name", targetNation));
-            return true;
-        }
-        if (orgManager.isNationNeutral(actorNation) || nationManager.isNationPeaceProtected(targetNation)) {
-            sender.sendMessage(TextColors.RED + msg("org_neutral_war_forbidden"));
-            return true;
-        }
-
-        WarManager.MilitaryWarVoteResult result = orgManager.getWarManager().startMilitaryWarVote(org, actorNation, targetNation,
-                nationManager, reason, goalTownName, goalOrganizationName);
-        return handleMilitaryWarVoteResult(sender, org, targetNation, result, true);
+        return handleMilitaryWarVoteResult(sender, org, targetNation, declaration.vote(), true);
     }
 
     private boolean handleVoteWar(CommandSender sender, WDEorg org, String[] args) {
@@ -1049,23 +1027,24 @@ public class OrgCommand implements CommandExecutor {
             return true;
         }
 
-        String actorNation = getAuthorizedNationName(player);
-        if (actorNation == null || !org.hasMemberNation(actorNation)) {
-            sender.sendMessage(TextColors.RED + msg("common_no_authority"));
-            return true;
-        }
-
         Boolean vote = parseBooleanVote(args[4]);
         if (vote == null) {
             sender.sendMessage(TextColors.RED + msg("common_vote_yes_no"));
             return true;
         }
 
-        WarManager.MilitaryWarVoteResult result = orgManager.getWarManager().castMilitaryWarVote(org, args[3], actorNation, vote, nationManager);
+        MilitaryWarVoteResult result = WorldDynamicsEngine.getInstance().getWarApplication()
+                .vote(player, playerNation(player), org, args[3], vote, nationManager);
         return handleMilitaryWarVoteResult(sender, org, args[3], result, false);
     }
 
-    private boolean handleMilitaryWarVoteResult(CommandSender sender, WDEorg org, String targetNation, WarManager.MilitaryWarVoteResult result, boolean startedByProposal) {
+    private String playerNation(Player player) {
+        var town = TownyAPI.getInstance().getTown(player);
+        var nation = town == null ? null : town.getNationOrNull();
+        return nation == null ? null : nation.getName();
+    }
+
+    private boolean handleMilitaryWarVoteResult(CommandSender sender, WDEorg org, String targetNation, MilitaryWarVoteResult result, boolean startedByProposal) {
         if (result == null) {
             sender.sendMessage(TextColors.RED + msg("org_war_vote_not_found", targetNation));
             return true;
@@ -1073,7 +1052,7 @@ public class OrgCommand implements CommandExecutor {
 
         switch (result.getStatus()) {
             case INVALID -> sender.sendMessage(TextColors.RED + (result.getFailureMessageKey() != null
-                    ? msg(result.getFailureMessageKey()) : org.hasMemberNation(targetNation)
+                    ? msg(result.getFailureMessageKey(), result.getFailureMessageArgs()) : org.hasMemberNation(targetNation)
                     ? msg("war_target_same_military_alliance", targetNation)
                     : msg("org_war_vote_invalid")));
             case ALREADY_PENDING -> sender.sendMessage(TextColors.RED + msg("org_war_vote_already_pending", targetNation));

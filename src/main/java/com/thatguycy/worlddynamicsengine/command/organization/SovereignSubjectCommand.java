@@ -64,7 +64,7 @@ public class SovereignSubjectCommand {
 
         SovereignSubjectState.AutonomyTier currentTier = orgManager.getSubjectAutonomyTier(org, actorNation);
         boolean peacefulIndependence = currentTier == SovereignSubjectState.AutonomyTier.DOMINION;
-        if (peacefulIndependence && orgManager.getWarManager().isNationInActiveWar(actorNation)) {
+        if (peacefulIndependence && WorldDynamicsEngine.getInstance().getWarManager().isNationInActiveWar(actorNation)) {
             sender.sendMessage(TextColors.RED + msg("org_subject_peaceful_independence_blocked_by_war"));
             return true;
         }
@@ -87,7 +87,7 @@ public class SovereignSubjectCommand {
         }
 
         if (peacefulIndependence) {
-            if (!orgManager.peacefullyReleaseDominion(org, actorNation)) {
+            if (!WorldDynamicsEngine.getInstance().getWarApplication().peacefullyReleaseDominion(org, actorNation)) {
                 sender.sendMessage(TextColors.RED + msg("org_subject_autonomy_upgrade_failed"));
                 return true;
             }
@@ -96,7 +96,7 @@ public class SovereignSubjectCommand {
             return true;
         }
 
-        SovereignSubjectState.AutonomyTier upgradedTier = orgManager.promoteSubjectAutonomy(org, actorNation);
+        SovereignSubjectState.AutonomyTier upgradedTier = WorldDynamicsEngine.getInstance().getWarApplication().promoteSubjectAutonomy(org, actorNation);
         if (upgradedTier == null) {
             sender.sendMessage(TextColors.RED + msg("org_subject_autonomy_upgrade_failed"));
             return true;
@@ -230,7 +230,7 @@ public class SovereignSubjectCommand {
             return true;
         }
 
-        if (!orgManager.setSubjectWarParticipationRequired(org, targetNation, enabled)) {
+        if (!WorldDynamicsEngine.getInstance().getWarApplication().setSubjectWarParticipationRequired(org, targetNation, enabled)) {
             sender.sendMessage(TextColors.YELLOW + msg("org_subject_war_duty_unchanged",
                     targetNation,
                     enabled ? msg("common_enabled") : msg("common_disabled")));
@@ -353,7 +353,7 @@ public class SovereignSubjectCommand {
     }
 
     private boolean isIndependenceWarActive(CommandSender sender, WDEorg org, String nationName) {
-        if (!orgManager.getWarManager().hasActiveIndependenceWar(org, nationName)) {
+        if (!WorldDynamicsEngine.getInstance().getWarManager().hasActiveIndependenceWar(org, nationName)) {
             return false;
         }
         sender.sendMessage(TextColors.RED + msg("org_subject_control_blocked_by_war", nationName));

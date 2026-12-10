@@ -31,7 +31,7 @@ public final class MenuActionExecutor {
         if (!canManageTreaty(player, actor)) {
             return WarManager.PeaceTreatyProposalResult.invalid("common_no_authority");
         }
-        return wars().proposePeaceTreaty(plugin.getOrgManager().getOrganization(scope), actor, target,
+        return plugin.getWarApplication().proposePeaceTreaty(plugin.getOrgManager().getOrganization(scope), actor, target,
                 type, clauses, plugin.getNationManager());
     }
 
@@ -40,7 +40,7 @@ public final class MenuActionExecutor {
         if (!canManageTreaty(player, actor)) {
             return WarManager.PeaceTreatyReviewResult.invalid("common_no_authority");
         }
-        return wars().reviewPeaceTreaty(plugin.getOrgManager().getOrganization(incoming.organization()), actor,
+        return plugin.getWarApplication().reviewPeaceTreaty(plugin.getOrgManager().getOrganization(incoming.organization()), actor,
                 incoming.proposal().getProposerNationName(), accept, plugin.getNationManager());
     }
 
@@ -68,6 +68,6 @@ public final class MenuActionExecutor {
     }
 
     private WarManager wars() {
-        return plugin.getOrgManager().getWarManager();
+        return plugin.getWarManager();
     }
 }

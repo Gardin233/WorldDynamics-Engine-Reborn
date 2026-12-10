@@ -13,17 +13,20 @@ public final class WarLedger implements ConfigurationSerializable {
     public final Map<String, Object> wars = new LinkedHashMap<>();
     public final Map<String, Object> treaties = new LinkedHashMap<>();
     public final Map<String, Object> townTruces = new LinkedHashMap<>();
+    public final Map<String, Object> pendingResolutions = new LinkedHashMap<>();
     public WarLedger() {}
     public WarLedger(Map<String, Object> data) {
         copy(data.get("wars"), wars);
         copy(data.get("treaties"), treaties);
         copy(data.get("townTruces"), townTruces);
+        copy(data.get("pendingResolutions"), pendingResolutions);
     }
     private static void copy(Object raw, Map<String, Object> target) {
         if (raw instanceof Map<?, ?> map) map.forEach((key, value) -> target.put(String.valueOf(key), value));
     }
     @Override public Map<String, Object> serialize() {
         return Map.of("wars", new LinkedHashMap<>(wars), "treaties", new LinkedHashMap<>(treaties),
-                "townTruces", new LinkedHashMap<>(townTruces));
+                "townTruces", new LinkedHashMap<>(townTruces),
+                "pendingResolutions", new LinkedHashMap<>(pendingResolutions));
     }
 }

@@ -274,7 +274,7 @@ public final class AdminCommand implements CommandExecutor {
             }
             audit.record(sender, args, "SUCCESS");
         } catch (AdminFailure ex) {
-            send(sender, ex.getMessage());
+            send(sender, ex.getMessage(), ex.arguments);
             audit.record(sender, args, "REJECTED " + ex.getMessage());
         } catch (IllegalArgumentException ex) {
             send(sender, "admin_invalid_argument");
@@ -558,8 +558,8 @@ public final class AdminCommand implements CommandExecutor {
             case "transfer" -> {
                 size(a, 6); confirm(a[5]);
                 WDEnation destination = nation(a[4]);
-                require(!plugin.getOrgManager().getWarManager().isNationInActiveWar(t.getNationName())
-                        && !plugin.getOrgManager().getWarManager().isNationInActiveWar(destination.getNationName()), "admin_operation_blocked");
+                require(!plugin.getWarManager().isNationInActiveWar(t.getNationName())
+                        && !plugin.getWarManager().isNationInActiveWar(destination.getNationName()), "admin_operation_blocked");
                 require(plugin.getTownManager().transferTownToNation(t.getTownName(), destination.getNationName()), "admin_operation_blocked");
             }
             default -> throw new AdminFailure("admin_invalid_argument");
@@ -594,23 +594,23 @@ public final class AdminCommand implements CommandExecutor {
             }
             case "dissolve" -> {
                 size(a, 5); confirm(a[4]);
-                require(o.getMemberNationNames().stream().noneMatch(manager.getWarManager()::isNationInActiveWar), "admin_operation_blocked");
+                require(o.getMemberNationNames().stream().noneMatch(plugin.getWarManager()::isNationInActiveWar), "admin_operation_blocked");
                 manager.removeOrganization(o);
             }
             case "addnation" -> {
                 size(a, 5); WDEnation n = nation(a[4]);
-                require(!manager.getWarManager().isNationInActiveWar(n.getNationName()), "admin_operation_blocked");
+                require(!plugin.getWarManager().isNationInActiveWar(n.getNationName()), "admin_operation_blocked");
                 require(!o.isSovereignEmpire() || manager.getSovereignEmpireByNation(n.getNationName()) == null, "admin_operation_blocked");
-                require(manager.canNationJoinOrganization(o, n.getNationName(), plugin.getNationManager())
+                require(manager.findMilitaryJoinConflict(o, n.getNationName(), plugin.getNationManager()) == null
                         && manager.addMemberNation(o, n.getNationName()), "admin_operation_blocked");
             }
             case "removenation", "independence", "chairman" -> {
                 size(a, 6); confirm(a[5]); WDEnation n = nation(a[4]);
                 require(o.hasMemberNation(n.getNationName()), "admin_not_found");
-                if (action.equals("chairman")) require(manager.adminSetChairman(o, n.getNationName()), "admin_operation_blocked");
+                if (action.equals("chairman")) require(plugin.getWarApplication().adminSetChairman(o, n.getNationName()), "admin_operation_blocked");
                 else {
                     require(!o.getChairmanNationName().equalsIgnoreCase(n.getNationName())
-                            && !manager.getWarManager().isNationInActiveWar(n.getNationName()), "admin_operation_blocked");
+                            && !plugin.getWarManager().isNationInActiveWar(n.getNationName()), "admin_operation_blocked");
                     if (action.equals("independence")) require(o.isSovereignEmpire(), "admin_invalid_argument");
                     manager.removeMemberNationAndAdjust(o, n.getNationName());
                 }
@@ -628,7 +628,7 @@ public final class AdminCommand implements CommandExecutor {
                     case "garrison", "duty" -> value = String.valueOf(enabled(value));
                     default -> throw new AdminFailure("admin_invalid_argument");
                 }
-                require(manager.adminSetSubject(o, nation(a[4]).getNationName(), field, value), "admin_operation_blocked");
+                require(plugin.getWarApplication().adminSetSubject(o, nation(a[4]).getNationName(), field, value), "admin_operation_blocked");
             }
             default -> throw new AdminFailure("admin_invalid_argument");
         }
@@ -642,19 +642,17 @@ public final class AdminCommand implements CommandExecutor {
                 size(a, action.equals("start") ? 7 : 6); confirm(a[a.length - 1]);
                 String first = nation(a[3]).getNationName(), second = nation(a[4]).getNationName();
                 require(!first.equalsIgnoreCase(second), "admin_invalid_argument");
-                if (action.equals("end")) require(manager.getWarManager().adminEndMilitaryWar(first, second), "admin_not_found");
+                if (action.equals("end")) require(plugin.getWarManager().adminEndMilitaryWar(first, second), "admin_not_found");
                 else {
-                    require(!manager.getWarManager().hasActiveWarBetween(first, second)
-                            && !plugin.getNationManager().hasActiveWarTruce(first, second), "admin_operation_blocked");
                     var reason = com.thatguycy.worlddynamicsengine.model.war.WarReason.parse(a[5]);
-                    require(manager.getWarManager().validWarReason(reason, second), "admin_invalid_argument");
-                    require(manager.getWarManager().handleMilitaryAllianceWar(first, second, plugin.getNationManager(), reason)
-                            .getHostilePairsApplied() > 0, "admin_operation_blocked");
-                    manager.saveOrganizations();
+                    require(reason != null, "admin_invalid_argument");
+                    var result = plugin.getWarStartJudge()
+                            .startAdministrativeWar(first, second, plugin.getNationManager(), reason);
+                    if (!result.isSuccess()) throw new AdminFailure(result.getFailureMessageKey(), result.getFailureMessageArgs());
                 }
             }
             case "score" -> {
-                size(a, 7); require(manager.getWarManager().adminSetMilitaryScores(nation(a[3]).getNationName(), nation(a[4]).getNationName(),
+                size(a, 7); require(plugin.getWarManager().adminSetMilitaryScores(nation(a[3]).getNationName(), nation(a[4]).getNationName(),
                         number(a[5], Double.MAX_VALUE), number(a[6], Double.MAX_VALUE)), "admin_not_found");
             }
             case "truce" -> {
@@ -666,21 +664,21 @@ public final class AdminCommand implements CommandExecutor {
             }
             case "independencestart" -> {
                 size(a, 6); confirm(a[5]); WDEorg o = org(a[3]); String subject = nation(a[4]).getNationName();
-                require(manager.isSovereignSubjectNation(o, subject) && manager.getWarManager().startIndependenceWar(o, subject), "admin_operation_blocked");
+                require(manager.isSovereignSubjectNation(o, subject) && plugin.getWarApplication().startIndependenceWar(o, subject, plugin.getNationManager()), "admin_operation_blocked");
             }
             case "independenceend" -> {
                 size(a, 7); confirm(a[6]);
-                require(manager.getWarManager().adminResolveIndependence(org(a[3]), nation(a[4]).getNationName(),
+                require(plugin.getWarApplication().adminResolveIndependence(org(a[3]), nation(a[4]).getNationName(),
                         WarManager.IndependenceWarOutcome.valueOf(a[5].toUpperCase(Locale.ROOT))), "admin_not_found");
             }
             case "independencescore" -> {
                 size(a, 7);
-                require(manager.getWarManager().adminSetIndependenceScores(org(a[3]), nation(a[4]).getNationName(),
+                require(plugin.getWarManager().adminSetIndependenceScores(org(a[3]), nation(a[4]).getNationName(),
                         number(a[5], Double.MAX_VALUE), number(a[6], Double.MAX_VALUE)), "admin_not_found");
             }
             case "reviewtreaty" -> {
                 size(a, 8); confirm(a[7]);
-                var result = manager.getWarManager().reviewPeaceTreaty(org(a[3]), nation(a[4]).getNationName(), nation(a[5]).getNationName(),
+                var result = plugin.getWarApplication().reviewPeaceTreaty(org(a[3]), nation(a[4]).getNationName(), nation(a[5]).getNationName(),
                         choice(a[6], "accept", "reject"), plugin.getNationManager());
                 require(result.getStatus() != WarManager.PeaceTreatyReviewResult.Status.INVALID, "admin_operation_blocked");
             }
@@ -1011,6 +1009,11 @@ public final class AdminCommand implements CommandExecutor {
      * 在管理员命令内部携带可展示的校验失败原因，不把业务拒绝视为服务端故障。
      */
     private static final class AdminFailure extends RuntimeException {
-        private AdminFailure(String key) { super(key); }
+        private final Object[] arguments;
+
+        private AdminFailure(String key, Object... arguments) {
+            super(key);
+            this.arguments = arguments;
+        }
     }
 }

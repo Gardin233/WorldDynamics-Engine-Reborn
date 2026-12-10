@@ -1,5 +1,6 @@
 unknownsub: 'Unknown Subcommand.'
 war_reason_independence_invalid: 'Independence requires a town targeting its nation or a subject nation targeting its empire chairman.'
+war_subject_declaration_forbidden: 'Subject nations cannot declare external wars. They may only wage a war of independence against their own overlord.'
 war_reason_requires_democracy: 'Only democratic nations may export revolution.'
 war_reason_requires_different_ideologies: 'Holy war requires both nations to have different ideologies. Nations without an ideology or sharing the same ideology are ineligible.'
 war_reason_requires_threat_chairman: 'Banning an illegal organization requires targeting a sovereign empire or military alliance chairman nation, not an ordinary member.'

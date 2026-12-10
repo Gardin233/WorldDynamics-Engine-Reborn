@@ -180,7 +180,7 @@ public class MyTabCompleter implements TabCompleter {
                             .filter(r -> !("town".equalsIgnoreCase(args[2]) && targetTown == null)
                                     || r == com.thatguycy.worlddynamicsengine.model.war.WarReason.INDEPENDENCE)
                             .filter(r -> !("town".equalsIgnoreCase(args[2]) && r == com.thatguycy.worlddynamicsengine.model.war.WarReason.DESTROY_THREAT))
-                            .filter(r -> orgManager.getWarManager().warReasonFailure(r,
+                            .filter(r -> WorldDynamicsEngine.getInstance().getWarStartJudge().warReasonFailure(r,
                                     r == com.thatguycy.worlddynamicsengine.model.war.WarReason.INDEPENDENCE
                                             && "town".equalsIgnoreCase(args[2]) && home != null ? "town:" + home.getName() : actorNation,
                                     r == com.thatguycy.worlddynamicsengine.model.war.WarReason.INDEPENDENCE
@@ -191,9 +191,9 @@ public class MyTabCompleter implements TabCompleter {
                     var reason = com.thatguycy.worlddynamicsengine.model.war.WarReason.parse(args[4]);
                     if (reason != null && com.thatguycy.worlddynamicsengine.model.war.WarGoalType.forReason(reason)
                             == com.thatguycy.worlddynamicsengine.model.war.WarGoalType.CAPTURE_TOWN) {
-                        completions.addAll(orgManager.getWarManager().getWarGoalTownOptions(reason, actorNation, args[3]));
+                        completions.addAll(WorldDynamicsEngine.getInstance().getWarStartJudge().getWarGoalTownOptions(reason, actorNation, args[3]));
                     } else if (reason == com.thatguycy.worlddynamicsengine.model.war.WarReason.DESTROY_THREAT) {
-                        completions.addAll(orgManager.getWarManager().getThreatOrganizationOptions(args[3]));
+                        completions.addAll(WorldDynamicsEngine.getInstance().getWarStartJudge().getThreatOrganizationOptions(args[3]));
                     }
                 }
             } else if (rootArg.equals("help") && args.length == 2) {
@@ -590,7 +590,7 @@ public class MyTabCompleter implements TabCompleter {
                             orgManager.getAllOrganizations().stream()
                                     .filter(org -> org.getOrganizationName().equalsIgnoreCase(args[2]))
                                     .findFirst()
-                                    .ifPresent(org -> orgManager.getWarManager().getActiveIndependenceWars(org)
+                                    .ifPresent(org -> WorldDynamicsEngine.getInstance().getWarManager().getActiveIndependenceWars(org)
                                             .forEach(war -> completions.add(war.getRebelNationName())));
                         } catch (Exception ignored) {
                         }
@@ -618,7 +618,7 @@ public class MyTabCompleter implements TabCompleter {
             } else if (args.length == 5 && args[0].equalsIgnoreCase("org")) {
                 if (args[1].equalsIgnoreCase("declarewar")) {
                     Arrays.stream(com.thatguycy.worlddynamicsengine.model.war.WarReason.values())
-                            .filter(r -> orgManager.getWarManager().warReasonFailure(r, actorNation, args[3]) == null)
+                            .filter(r -> WorldDynamicsEngine.getInstance().getWarStartJudge().warReasonFailure(r, actorNation, args[3]) == null)
                             .map(r -> r.name().toLowerCase(java.util.Locale.ROOT)).forEach(completions::add);
                 } else if (args[1].equalsIgnoreCase("votejoin")) {
                     completions.addAll(Arrays.asList("yes", "no"));
@@ -659,9 +659,9 @@ public class MyTabCompleter implements TabCompleter {
                 var reason = com.thatguycy.worlddynamicsengine.model.war.WarReason.parse(args[4]);
                 if (reason != null && com.thatguycy.worlddynamicsengine.model.war.WarGoalType.forReason(reason)
                         == com.thatguycy.worlddynamicsengine.model.war.WarGoalType.CAPTURE_TOWN) {
-                    completions.addAll(orgManager.getWarManager().getWarGoalTownOptions(reason, actorNation, args[3]));
+                    completions.addAll(WorldDynamicsEngine.getInstance().getWarStartJudge().getWarGoalTownOptions(reason, actorNation, args[3]));
                 } else if (reason == com.thatguycy.worlddynamicsengine.model.war.WarReason.DESTROY_THREAT) {
-                    completions.addAll(orgManager.getWarManager().getThreatOrganizationOptions(args[3]));
+                    completions.addAll(WorldDynamicsEngine.getInstance().getWarStartJudge().getThreatOrganizationOptions(args[3]));
                 }
             }
         }

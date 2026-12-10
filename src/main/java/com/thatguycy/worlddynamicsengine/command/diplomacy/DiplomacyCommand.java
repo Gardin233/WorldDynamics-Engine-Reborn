@@ -1,5 +1,7 @@
 package com.thatguycy.worlddynamicsengine.command.diplomacy;
 
+import com.thatguycy.worlddynamicsengine.command.war.WarCommand;
+import com.thatguycy.worlddynamicsengine.manager.organization.WarApplication;
 import com.palmergames.bukkit.towny.exceptions.NotRegisteredException;
 import com.palmergames.bukkit.towny.object.Nation;
 import com.palmergames.bukkit.towny.object.Resident;
@@ -116,7 +118,7 @@ public class DiplomacyCommand implements CommandExecutor {
             return true;
         }
 
-        if (!hasDiplomaticAuthority(sender)) {
+        if (!"unfriendly".equalsIgnoreCase(args[3]) && !hasDiplomaticAuthority(sender)) {
             sender.sendMessage(TextColors.RED + msg("diplomacy_no_authority_relation"));
             return true;
         }
@@ -132,31 +134,32 @@ public class DiplomacyCommand implements CommandExecutor {
             return true;
         }
 
-        if ("unfriendly".equalsIgnoreCase(relation) && orgManager != null && !orgManager.getMilitaryAlliancesByNation(senderNation.getName()).isEmpty()) {
-            sender.sendMessage(TextColors.RED + msg("diplomacy_military_alliance_requires_vote"));
-            return true;
-        }
-
         if ("unfriendly".equals(relation)) {
             if (args.length != 5) {
                 sender.sendMessage(TextColors.RED + msg("war_reason_required"));
                 return true;
             }
+            if (!(sender instanceof Player player) || orgManager == null) {
+                sender.sendMessage(TextColors.RED + msg("diplomacy_no_authority_relation"));
+                return true;
+            }
             var reason = com.thatguycy.worlddynamicsengine.model.war.WarReason.parse(args[4]);
-            String reasonError = orgManager.getWarManager().warReasonFailure(reason, senderNation.getName(), targetNationName);
-            if (reasonError != null) {
-                sender.sendMessage(TextColors.RED + msg(reasonError));
-                return true;
-            }
-            var warResult = orgManager.getWarManager().handleMilitaryAllianceWar(senderNation.getName(), targetNationName, nationManager, reason);
-            if (!warResult.isSuccess()) {
+            var declaration = WorldDynamicsEngine.getInstance().getWarApplication().declareNationWar(player, senderNation.getName(),
+                    targetNationName, nationManager, WarApplication.Authority.DIPLOMATIC, null, reason, null, null);
+            var warResult = declaration.war();
+            if (declaration.vote() != null) {
+                WarCommand.sendMilitaryWarVoteResult(WorldDynamicsEngine.getInstance(), player,
+                        declaration.alliance(), targetNationName, declaration.vote());
+            } else if (!warResult.isSuccess()) {
                 sender.sendMessage(TextColors.RED + msg(warResult.getFailureMessageKey(), warResult.getFailureMessageArgs()));
-                return true;
+            } else {
+                sender.sendMessage(TextColors.GREEN + msg("diplomacy_relation_set", relation, targetNationName));
             }
+            return true;
         }
         if (!"unfriendly".equalsIgnoreCase(relation)
                 && orgManager != null
-                && orgManager.getWarManager().hasActiveWarBetween(senderNation.getName(), targetNationName)) {
+                && WorldDynamicsEngine.getInstance().getWarManager().hasActiveWarBetween(senderNation.getName(), targetNationName)) {
             sender.sendMessage(TextColors.RED + msg("diplomacy_relation_locked_by_war", targetNationName));
             return true;
         }
@@ -697,7 +700,7 @@ public class DiplomacyCommand implements CommandExecutor {
         if (diplomatNation == null || destinationNation == null) {
             return new VisitResult(false, zeroCharge, "diplomacy_visit_not_permitted");
         }
-        if (orgManager != null && orgManager.getWarManager().hasActiveWarBetween(diplomatNationName, destinationNationName)) {
+        if (orgManager != null && WorldDynamicsEngine.getInstance().getWarManager().hasActiveWarBetween(diplomatNationName, destinationNationName)) {
             return new VisitResult(false, zeroCharge, "diplomacy_visit_not_permitted");
         }
         if (orgManager != null && orgManager.isNationTradeSanctionedBy(diplomatNationName, destinationNationName)) {

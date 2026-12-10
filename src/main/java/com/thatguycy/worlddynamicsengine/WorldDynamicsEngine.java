@@ -72,6 +72,9 @@ import com.thatguycy.worlddynamicsengine.manager.history.TownHistoryManager;
 import com.thatguycy.worlddynamicsengine.manager.inn.InnManager;
 import com.thatguycy.worlddynamicsengine.manager.menu.PlayerMenuManager;
 import com.thatguycy.worlddynamicsengine.manager.organization.OrgManager;
+import com.thatguycy.worlddynamicsengine.manager.organization.WarApplication;
+import com.thatguycy.worlddynamicsengine.manager.organization.WarManager;
+import com.thatguycy.worlddynamicsengine.manager.organization.WarStartJudge;
 import com.thatguycy.worlddynamicsengine.manager.storage.DataStorageManager;
 import com.thatguycy.worlddynamicsengine.manager.text.TynanTextCompositionManager;
 import com.thatguycy.worlddynamicsengine.manager.war.WarScoreboardManager;
@@ -116,6 +119,9 @@ public class WorldDynamicsEngine extends JavaPlugin {
     private BackgroundEditor builtInBackgroundEditor;
     private PlayerMenuManager playerMenuManager;
     private OrgManager orgManager;
+    private WarManager warManager;
+    private WarStartJudge warStartJudge;
+    private WarApplication warApplication;
     private final CultureModule cultureModule = new CultureModule(this);
     private CraftEngineIntegration craftEngineIntegration;
     private PlayerDropManager playerDropManager;
@@ -188,7 +194,11 @@ public class WorldDynamicsEngine extends JavaPlugin {
         getServer().getServicesManager().register(
                 BackgroundSystem.class, backgroundManager, this, ServicePriority.Normal);
         orgManager = new OrgManager(this, townManager);
-        warScoringRegistry = new WarScoringRegistryImpl(this, orgManager.getWarManager());
+        warManager = new WarManager(this, townManager, orgManager, dataStorageManager);
+        warStartJudge = new WarStartJudge(this, townManager, orgManager, warManager);
+        warApplication = new WarApplication(orgManager, warManager, warStartJudge);
+        warApplication.migrateLegacyState();
+        warScoringRegistry = new WarScoringRegistryImpl(this, warManager);
         getServer().getServicesManager().register(
                 WarScoringRegistry.class, warScoringRegistry, this, ServicePriority.Normal);
         cultureModule.initializeCore();
@@ -196,7 +206,7 @@ public class WorldDynamicsEngine extends JavaPlugin {
         cultureModule.initializeActions();
         registerPlaceholders();
         cultureModule.initializeEffects();
-        warScoreboardManager = new WarScoreboardManager(this, orgManager.getWarManager());
+        warScoreboardManager = new WarScoreboardManager(this, warManager);
         cultureModule.initializeTreasury();
         innManager = new InnManager(this);
         playerMenuManager = new PlayerMenuManager(this);
@@ -286,6 +296,7 @@ public class WorldDynamicsEngine extends JavaPlugin {
         nationManager.saveNations();
         residentManager.saveResidents();
         orgManager.saveOrganizations();
+        warManager.saveLedger();
         cultureModule.save();
         if (governmentPositionRegistry != null) {
             governmentPositionRegistry.clearAllPermissionAttachments();
@@ -376,6 +387,18 @@ public class WorldDynamicsEngine extends JavaPlugin {
 
     public OrgManager getOrgManager() {
         return orgManager;
+    }
+
+    public WarManager getWarManager() {
+        return warManager;
+    }
+
+    public WarStartJudge getWarStartJudge() {
+        return warStartJudge;
+    }
+
+    public WarApplication getWarApplication() {
+        return warApplication;
     }
 
     public BackgroundManager getBackgroundManager() {
@@ -817,13 +840,14 @@ public class WorldDynamicsEngine extends JavaPlugin {
         if (innManager != null) innManager.start();
         residentManager.syncWithTowny();
         cultureModule.startResidentTasks();
-        orgManager.enforceNeutralityOnStartup();
+        warApplication.enforceNeutralityOnStartup();
         townManager.enableAutoSave();
         if (townWealthManager != null) townWealthManager.start();
         if (eventManager != null) eventManager.start();
         nationManager.enableAutoSave();
         residentManager.enableAutoSave();
         orgManager.enableAutoSave();
+        warApplication.startCycles(this);
         cultureModule.startGovernanceTasks();
         if (backgroundManager != null) {
             getServer().getScheduler().runTask(this, () -> getServer().getOnlinePlayers().forEach(player -> {
@@ -939,6 +963,9 @@ public class WorldDynamicsEngine extends JavaPlugin {
         }
         if (orgManager != null) {
             orgManager.saveOrganizations();
+        }
+        if (warManager != null) {
+            warManager.saveLedger();
         }
         cultureModule.save();
     }

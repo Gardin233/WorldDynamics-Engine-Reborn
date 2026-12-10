@@ -158,7 +158,7 @@ public final class RallyCommand implements CommandExecutor {
     }
 
     private boolean locked(Player player) {
-        return plugin.getOrgManager() != null && plugin.getOrgManager().getWarManager().isRespawnLocked(player.getUniqueId())
+        return plugin.getOrgManager() != null && plugin.getWarManager().isRespawnLocked(player.getUniqueId())
                 || plugin.getBackgroundSystem() != null && plugin.getBackgroundSystem().shouldLockMovement(player);
     }
 

@@ -117,7 +117,7 @@ public final class WarMoodDoctrineManager {
     private void refreshTowns(Collection<Town> towns, boolean clearResidentsOutsideTowns) {
         long now = System.currentTimeMillis();
         long longPeaceThresholdMillis = getLongPeaceThresholdMillis();
-        List<WarManager.MilitaryWarState> activeWars = plugin.getOrgManager().getWarManager().getActiveMilitaryWars(null);
+        List<WarManager.MilitaryWarState> activeWars = plugin.getWarManager().getActiveMilitaryWars(null);
         Set<UUID> residentsInTowns = new HashSet<>();
         boolean townRecordsChanged = false;
 

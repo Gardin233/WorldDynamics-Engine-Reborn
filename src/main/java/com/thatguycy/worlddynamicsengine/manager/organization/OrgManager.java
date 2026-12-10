@@ -39,7 +39,7 @@ import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
 
 /**
- * 管理国家集团及附属关系，并与 WarManager 协调跨域操作。
+ * 管理国家集团、附属关系和组织内部表决。
  */
 public class OrgManager {
     private static final String STORAGE_CATEGORY = "organizations";
@@ -71,20 +71,187 @@ public class OrgManager {
     private final TownManager townManager;
     private final DataStorageManager dataStorageManager;
     private final Map<String, WDEorg> organizations;
-    private final WarManager warManager;
 
     public OrgManager(JavaPlugin plugin, TownManager townManager) {
         this.plugin = plugin;
         this.townManager = townManager;
         this.dataStorageManager = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin).getDataStorageManager();
         this.organizations = new LinkedHashMap<>();
-        this.warManager = new WarManager(plugin, townManager, this, dataStorageManager);
         loadOrganizations();
-        warManager.migrateLegacyPeaceTreatyTributes();
     }
 
-    public WarManager getWarManager() {
-        return warManager;
+    public List<MilitaryWarProposalState> getActiveMilitaryWarProposals(WDEorg org) {
+        return new ArrayList<>(MilitaryWarProposalStore.read(org).values());
+    }
+
+    OrganizationWarSnapshot snapshotForDeclaration(String actor, String target) {
+        var attackers = getMilitaryAlliancesByNation(actor).stream().map(OrgManager::snapshotAlliance).toList();
+        var defenders = getMilitaryAlliancesByNation(target).stream().map(OrgManager::snapshotAlliance).toList();
+        var all = getAllOrganizations();
+        var empires = all.stream().filter(WDEorg::isSovereignEmpire)
+                .map(org -> new OrganizationWarSnapshot.Empire(org.getChairmanNationName(),
+                        org.getMemberNationNames().stream().filter(n -> isSubjectWarParticipationRequired(org, n)).toList()))
+                .toList();
+        Set<String> participants = new LinkedHashSet<>();
+        if (actor != null) participants.add(actor);
+        if (target != null) participants.add(target);
+        attackers.forEach(a -> participants.addAll(a.members()));
+        defenders.forEach(a -> participants.addAll(a.members()));
+        empires.forEach(e -> participants.addAll(e.requiredSubjects()));
+        participants.removeIf(n -> !isNationNeutral(n));
+        var threats = all.stream().filter(org -> org.isSovereignEmpire() || isMilitaryAlliance(org))
+                .map(org -> new OrganizationWarSnapshot.Threat(org.getOrganizationName(), org.getChairmanNationName()))
+                .toList();
+        return new OrganizationWarSnapshot(attackers, defenders, empires, participants, subjectOverlord(actor),
+                actor != null && target != null && isNationTradeSanctionedBy(actor, target), threats);
+    }
+
+    String subjectOverlord(String nation) {
+        var empire = getSovereignEmpireByNation(nation);
+        return isSovereignSubjectNation(empire, nation) ? empire.getChairmanNationName() : null;
+    }
+
+    private static OrganizationWarSnapshot.Alliance snapshotAlliance(WDEorg org) {
+        return new OrganizationWarSnapshot.Alliance(org.getOrganizationName(), new LinkedHashSet<>(org.getMemberNationNames()));
+    }
+
+    List<String> removeConflictingAllianceMembers(String allianceName, Set<String> members) {
+        WDEorg alliance = getOrganization(allianceName);
+        if (alliance == null || !isMilitaryAlliance(alliance)) return List.of();
+        List<String> removed = new ArrayList<>();
+        for (String member : members) {
+            if (alliance.hasMemberNation(member)) {
+                removeMemberNationAndAdjust(alliance, member);
+                removed.add(member + " -> " + allianceName);
+            }
+        }
+        return removed;
+    }
+
+    void applyWarResolution(WarResolution resolution) {
+        for (var change : resolution.organizationChanges()) {
+            WDEorg org = getOrganization(change.organization());
+            if (org == null) continue;
+            switch (change.kind()) {
+                case DISSOLVE -> removeOrganization(org);
+                case REMOVE_MEMBER -> {
+                    if (org.hasMemberNation(change.nation())) removeMemberNationAndAdjust(org, change.nation());
+                }
+                case INSTALL_VASSAL -> {
+                    if (!org.isSovereignEmpire() || org.hasMemberNation(change.nation())) continue;
+                    org.addMemberNation(change.nation());
+                    org.getPendingNationApplications().removeIf(change.nation()::equalsIgnoreCase);
+                    org.getPendingNationVotes().remove(change.nation());
+                    Map<String, SovereignSubjectState> states = readSovereignSubjectStates(org);
+                    states.put(change.nation(), new SovereignSubjectState(SovereignSubjectState.AutonomyTier.PUPPET,
+                            getDefaultSubjectSuppression(), false, false));
+                    writeSovereignSubjectStates(org, states);
+                }
+            }
+        }
+        saveOrganizationState();
+    }
+
+    record WarBallot(MilitaryWarVoteResult.Status status, MilitaryWarProposalState proposal,
+                     String failureKey, ApprovedWarRequest approvedRequest) {
+        WarBallot(MilitaryWarVoteResult.Status status, MilitaryWarProposalState proposal) {
+            this(status, proposal, null, null);
+        }
+    }
+
+    WarBallot startMilitaryWarVote(WDEorg org, String proposerNationName,
+            String targetNationName, NationManager nationManager, WarReason reason,
+            String goalTownName, String goalOrganizationName) {
+        if (org == null || proposerNationName == null || targetNationName == null || nationManager == null
+                || !isMilitaryAlliance(org) || !org.hasMemberNation(proposerNationName)) {
+            return new WarBallot(MilitaryWarVoteResult.Status.INVALID, null);
+        }
+        Map<String, MilitaryWarProposalState> proposals = MilitaryWarProposalStore.read(org);
+        if (MilitaryWarProposalStore.findKey(proposals, targetNationName) != null) {
+            return new WarBallot(MilitaryWarVoteResult.Status.ALREADY_PENDING, null);
+        }
+
+        MilitaryWarProposalState proposal = new MilitaryWarProposalState(targetNationName, proposerNationName,
+                goalTownName, goalOrganizationName);
+        proposal.reason = reason;
+        proposal.getVotes().put(proposerNationName, true);
+        proposals.put(targetNationName, proposal);
+        return resolveMilitaryWarVote(org, proposal, proposals, nationManager);
+    }
+
+    WarBallot castMilitaryWarVote(WDEorg org, String targetNationName, String voterNationName, boolean support, NationManager nationManager) {
+        if (org == null || targetNationName == null || voterNationName == null || nationManager == null
+                || !isMilitaryAlliance(org)
+                || !org.hasMemberNation(voterNationName)) {
+            return new WarBallot(MilitaryWarVoteResult.Status.INVALID, null);
+        }
+        if (isNationNeutral(voterNationName)) return new WarBallot(MilitaryWarVoteResult.Status.PEACE_PROTECTED, null);
+
+        Map<String, MilitaryWarProposalState> proposals = MilitaryWarProposalStore.read(org);
+        String key = MilitaryWarProposalStore.findKey(proposals, targetNationName);
+        if (key == null) {
+            return new WarBallot(MilitaryWarVoteResult.Status.NOT_FOUND, null);
+        }
+
+        MilitaryWarProposalState proposal = proposals.get(key);
+        proposal.getVotes().keySet().removeIf(voterNationName::equalsIgnoreCase);
+        proposal.getVotes().put(voterNationName, support);
+        return resolveMilitaryWarVote(org, proposal, proposals, nationManager);
+    }
+
+    private WarBallot resolveMilitaryWarVote(WDEorg org, MilitaryWarProposalState proposal, Map<String, MilitaryWarProposalState> proposals, NationManager nationManager) {
+        String proposer = proposal.getProposerNationName();
+        String target = proposal.getTargetNationName();
+        if (!org.hasMemberNation(proposer)) {
+            closeProposal(org, target, proposals);
+            return new WarBallot(MilitaryWarVoteResult.Status.INVALID, null, "common_no_authority", null);
+        }
+        if (isNationNeutral(proposer) || isNationNeutral(target)) {
+            closeProposal(org, target, proposals);
+            return new WarBallot(MilitaryWarVoteResult.Status.PEACE_PROTECTED, proposal);
+        }
+        double totalWeight = 0.0D;
+        double yesWeight = 0.0D;
+        double noWeight = 0.0D;
+
+        for (String memberNationName : org.getMemberNationNames()) {
+            if (isNationNeutral(memberNationName)) continue;
+            double weight = getNationWeight(org, memberNationName, nationManager);
+            totalWeight += weight;
+
+            Boolean vote = findVoteIgnoreCase(proposal.getVotes(), memberNationName);
+            if (vote == null) {
+                continue;
+            }
+            if (vote) {
+                yesWeight += weight;
+            } else {
+                noWeight += weight;
+            }
+        }
+
+        if (yesWeight > totalWeight / 2.0D) {
+            closeProposal(org, target, proposals);
+            return new WarBallot(MilitaryWarVoteResult.Status.APPROVED, proposal, null,
+                    new ApprovedWarRequest(proposer, target, proposal.getReason(),
+                            proposal.getGoalTownName(), proposal.getGoalOrganizationName()));
+        }
+
+        if (noWeight >= totalWeight / 2.0D) {
+            closeProposal(org, target, proposals);
+            return new WarBallot(MilitaryWarVoteResult.Status.REJECTED, proposal);
+        }
+
+        MilitaryWarProposalStore.write(org, proposals);
+        saveOrganizationState();
+        return new WarBallot(MilitaryWarVoteResult.Status.PENDING, proposal);
+    }
+
+    private void closeProposal(WDEorg org, String target, Map<String, MilitaryWarProposalState> proposals) {
+        String key = MilitaryWarProposalStore.findKey(proposals, target);
+        if (key != null) proposals.remove(key);
+        MilitaryWarProposalStore.write(org, proposals);
+        saveOrganizationState();
     }
 
     public void loadOrganizations() {
@@ -92,11 +259,9 @@ public class OrgManager {
         organizations.putAll(dataStorageManager.loadStringKeyed(STORAGE_CATEGORY, WDEorg.class));
         boolean changed = false;
         for (WDEorg org : organizations.values()) {
-            changed |= warManager.migrateOrganizationWars(org);
             changed |= synchronizeSovereignSubjectStates(org);
             changed |= synchronizeIdeologicalAllianceSettings(org);
         }
-        changed |= warManager.migrateLegacyIndependenceWarSides();
         if (changed) {
             saveOrganizations();
         }
@@ -104,7 +269,10 @@ public class OrgManager {
     }
 
     public void saveOrganizations() {
-        warManager.saveLedger();
+        saveOrganizationState();
+    }
+
+    void saveOrganizationState() {
         dataStorageManager.saveStringKeyed(STORAGE_CATEGORY, organizations);
     }
 
@@ -479,15 +647,12 @@ public class OrgManager {
         }
 
         SovereignSubjectState state = getSubjectState(org, nationName);
-        return state.getSuppression() <= 0
-                && !warManager.hasActiveIndependenceWar(org, nationName)
-                && (state.getAutonomyTier().canPromote() || !warManager.isNationInActiveWar(nationName));
+        return state.getSuppression() <= 0;
     }
 
-    public boolean peacefullyReleaseDominion(WDEorg org, String nationName) {
+    boolean peacefullyReleaseDominion(WDEorg org, String nationName) {
         if (!canPromoteSubjectAutonomy(org, nationName)
-                || getSubjectAutonomyTier(org, nationName) != SovereignSubjectState.AutonomyTier.DOMINION
-                || warManager.isNationInActiveWar(nationName)) {
+                || getSubjectAutonomyTier(org, nationName) != SovereignSubjectState.AutonomyTier.DOMINION) {
             return false;
         }
 
@@ -496,8 +661,8 @@ public class OrgManager {
         return true;
     }
 
-    public boolean adminSetSubject(WDEorg org, String nationName, String field, String value) {
-        if (!isSovereignSubjectNation(org, nationName) || warManager.isNationInActiveWar(nationName)) return false;
+    boolean adminSetSubject(WDEorg org, String nationName, String field, String value) {
+        if (!isSovereignSubjectNation(org, nationName)) return false;
         Map<String, SovereignSubjectState> states = readSovereignSubjectStates(org);
         String key = findSubjectStateKey(states, nationName);
         if (key == null) return false;
@@ -527,9 +692,8 @@ public class OrgManager {
         return true;
     }
 
-    public boolean adminSetChairman(WDEorg org, String nationName) {
-        if (org == null || !org.hasMemberNation(nationName)
-                || org.getMemberNationNames().stream().anyMatch(warManager::isNationInActiveWar)) return false;
+    boolean adminSetChairman(WDEorg org, String nationName) {
+        if (org == null || !org.hasMemberNation(nationName)) return false;
         Nation chairman = resolveTownyNation(nationName);
         if (chairman == null || chairman.getKing() == null) return false;
         org.setChairmanNationName(nationName);
@@ -549,7 +713,7 @@ public class OrgManager {
         return state.getSuppression() >= 100 && state.getAutonomyTier().canDemote();
     }
 
-    public SovereignSubjectState.AutonomyTier promoteSubjectAutonomy(WDEorg org, String nationName) {
+    SovereignSubjectState.AutonomyTier promoteSubjectAutonomy(WDEorg org, String nationName) {
         if (!canPromoteSubjectAutonomy(org, nationName)) {
             return null;
         }
@@ -629,11 +793,11 @@ public class OrgManager {
         return state.isGarrisonState() || state.isWarParticipationRequired();
     }
 
-    public boolean setSubjectWarParticipationRequired(WDEorg org, String nationName, boolean required) {
+    boolean setSubjectWarParticipationRequired(WDEorg org, String nationName, boolean required, boolean independenceCombat) {
         if (!isSovereignSubjectNation(org, nationName)) {
             return false;
         }
-        if (required && isNationNeutral(nationName) && warManager.getActiveIndependenceWars(org).isEmpty()) return false;
+        if (required && isNationNeutral(nationName) && !independenceCombat) return false;
 
         Map<String, SovereignSubjectState> states = readSovereignSubjectStates(org);
         String key = findSubjectStateKey(states, nationName);
@@ -676,9 +840,9 @@ public class OrgManager {
     }
 
     public EconomyBridge.Charge getSovereignAutonomyUpgradeCharge() {
-        FileConfiguration config = warManager.getWarConfiguration();
         com.thatguycy.worlddynamicsengine.WorldDynamicsEngine engine =
                 (com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin;
+        FileConfiguration config = engine.getWarConfig();
 
         String amountText = config.getString("sovereignEmpire.subjectControl.autonomyUpgradeCost.amount", "2500.00");
         BigDecimal amount;
@@ -1116,12 +1280,35 @@ public class OrgManager {
                 .count();
     }
 
-    public boolean isNationAtOrgLimit(String nationName, int nationOrgLimit) {
-        return nationOrgLimit >= 0 && getNationOrganizationCount(nationName) >= nationOrgLimit;
+    public String findMilitaryJoinConflict(WDEorg org, String nationName, NationManager nationManager) {
+        if (org == null || nationName == null || !isMilitaryAlliance(org)) {
+            return null;
+        }
+
+        WDEnation joiningNation = nationManager.getNation(nationName);
+        if (joiningNation == null) {
+            return nationName;
+        }
+
+        for (String memberNationName : org.getMemberNationNames()) {
+            if (memberNationName == null || memberNationName.equalsIgnoreCase(nationName)) {
+                continue;
+            }
+
+            WDEnation memberNation = nationManager.getNation(memberNationName);
+            if (memberNation == null) {
+                continue;
+            }
+
+            if (isUnfriendly(joiningNation, memberNationName) || isUnfriendly(memberNation, nationName)) {
+                return memberNationName;
+            }
+        }
+        return null;
     }
 
-    public boolean canNationJoinOrganization(WDEorg org, String nationName, NationManager nationManager) {
-        return warManager.findMilitaryJoinConflict(org, nationName, nationManager) == null;
+    public boolean isNationAtOrgLimit(String nationName, int nationOrgLimit) {
+        return nationOrgLimit >= 0 && getNationOrganizationCount(nationName) >= nationOrgLimit;
     }
 
     public void enableAutoSave() {
@@ -1131,8 +1318,6 @@ public class OrgManager {
                 saveOrganizations();
             }
         }.runTaskTimer(plugin, 0L, 20L * 60 * 5);
-
-        warManager.startGoalTracking();
 
         long maintenanceIntervalTicks = getOrganizationMaintenanceIntervalTicks();
         if (maintenanceIntervalTicks > 0L) {
@@ -1164,17 +1349,6 @@ public class OrgManager {
             }.runTaskTimer(plugin, sovereignSubjectControlTicks, sovereignSubjectControlTicks);
         }
 
-        long sovereignWarParticipationTicks = getSovereignWarParticipationCheckTicks();
-        if (sovereignWarParticipationTicks > 0L) {
-            new BukkitRunnable() {
-                @Override
-                public void run() {
-                    processSovereignWarParticipation();
-                }
-            }.runTaskTimer(plugin, sovereignWarParticipationTicks, sovereignWarParticipationTicks);
-        }
-
-        warManager.startWarCycles();
     }
 
     Boolean findVoteIgnoreCase(Map<String, Boolean> votes, String nationName) {
@@ -1381,7 +1555,7 @@ public class OrgManager {
         }
     }
 
-    private void processSovereignWarParticipation() {
+    void processSovereignWarParticipation(Map<String, Boolean> empiresInCombat) {
         NationManager nationManager = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin).getNationManager();
         if (nationManager == null) {
             return;
@@ -1393,7 +1567,8 @@ public class OrgManager {
         }
 
         for (WDEorg org : organizations.values()) {
-            if (!org.isSovereignEmpire() || !isSovereignEmpireInCombat(org, nationManager)) {
+            Boolean independenceCombat = empiresInCombat.get(org.getOrganizationName());
+            if (!org.isSovereignEmpire() || independenceCombat == null) {
                 continue;
             }
 
@@ -1406,7 +1581,6 @@ public class OrgManager {
                 if (!isSovereignSubjectNation(org, memberNation) || !isGarrisonSubject(org, memberNation)) {
                     continue;
                 }
-                boolean independenceCombat = !warManager.getActiveIndependenceWars(org).isEmpty();
                 if (isNationNeutral(memberNation) && !independenceCombat) continue;
 
                 if (hasSubjectPlayerNearChairmanCommander(memberNation, chairmanCommander,
@@ -1490,23 +1664,7 @@ public class OrgManager {
                 .toList();
     }
 
-    Set<String> findOverlappingMemberNations(WDEorg first, WDEorg second) {
-        Set<String> overlapping = new LinkedHashSet<>();
-        if (first == null || second == null) {
-            return overlapping;
-        }
-
-        for (String firstNation : first.getMemberNationNames()) {
-            for (String secondNation : second.getMemberNationNames()) {
-                if (firstNation != null && secondNation != null && firstNation.equalsIgnoreCase(secondNation)) {
-                    overlapping.add(firstNation);
-                }
-            }
-        }
-        return overlapping;
-    }
-
-    private long getSovereignWarParticipationCheckTicks() {
+    long getSovereignWarParticipationCheckTicks() {
         long seconds = Math.max(0L, getOrganizationConfiguration().getLong("sovereignEmpire.warParticipation.checkIntervalSeconds", 180L));
         return seconds <= 0L ? -1L : seconds * 20L;
     }
@@ -1614,14 +1772,12 @@ public class OrgManager {
         return candidates;
     }
 
-    public List<String> enforceNeutralNation(String nationName) {
+    List<String> enforceNeutralNation(String nationName) {
         List<String> removedAlliances = new ArrayList<>();
         if (!isNationNeutral(nationName)) return removedAlliances;
 
-        // 空联盟从存储中移除前，先清除其共享战争记录。
-        warManager.clearWarsForNeutralNation(nationName);
         for (WDEorg org : getAllOrganizations()) {
-            warManager.clearWarProposalsForNeutralNation(org, nationName);
+            MilitaryWarProposalStore.clearForNeutralNation(org, nationName);
             if (!isMilitaryAlliance(org)) continue;
             org.getPendingNationApplications().removeIf(name -> nationName.equalsIgnoreCase(name));
             org.getPendingNationVotes().keySet().removeIf(name -> nationName.equalsIgnoreCase(name));
@@ -1637,7 +1793,7 @@ public class OrgManager {
         return removedAlliances;
     }
 
-    public void enforceNeutralityOnStartup() {
+    Set<String> knownOrganizationNations() {
         Set<String> knownNations = new LinkedHashSet<>();
         for (WDEnation nation : ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin)
                 .getNationManager().getAllNations()) knownNations.add(nation.getNationName());
@@ -1645,31 +1801,7 @@ public class OrgManager {
             knownNations.addAll(org.getMemberNationNames());
             knownNations.addAll(org.getPendingNationApplications());
         }
-        for (String nation : knownNations) {
-            if (isNationNeutral(nation)) enforceNeutralNation(nation);
-        }
-    }
-
-    private boolean isSovereignEmpireInCombat(WDEorg org, NationManager nationManager) {
-        if (org == null || !org.isSovereignEmpire()) {
-            return false;
-        }
-
-        if (!warManager.getActiveIndependenceWars(org).isEmpty()) {
-            return true;
-        }
-
-        for (String memberNation : org.getMemberNationNames()) {
-            for (WDEorg existing : getAllOrganizations()) {
-                for (WarManager.MilitaryWarState warState : warManager.getActiveMilitaryWars(existing)) {
-                    if (warState.getAttackerNationNames().stream().anyMatch(nation -> nation.equalsIgnoreCase(memberNation))
-                            || warState.getDefenderNationNames().stream().anyMatch(nation -> nation.equalsIgnoreCase(memberNation))) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
+        return Set.copyOf(knownNations);
     }
 
     private Player getOnlineChairmanArmyCommander(WDEorg org, NationManager nationManager) {

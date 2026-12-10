@@ -314,8 +314,8 @@ public final class GoldenBullManager {
 
     public void activateForOngoingWars() {
         var organizations = plugin.getOrgManager();
-        if (organizations == null || organizations.getWarManager() == null) return;
-        for (WarManager.MilitaryWarState war : organizations.getWarManager().getActiveMilitaryWars(null)) {
+        if (organizations == null || plugin.getWarManager() == null) return;
+        for (WarManager.MilitaryWarState war : plugin.getWarManager().getActiveMilitaryWars(null)) {
             activateForWar(war);
         }
     }

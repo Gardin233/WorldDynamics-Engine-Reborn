@@ -66,7 +66,7 @@ public class PeaceTreatyCommand {
             return true;
         }
 
-        WarManager.PeaceTreatyProposalResult result = orgManager.getWarManager().proposePeaceTreaty(org, actorNation, targetNation, proposalType, clauses, nationManager);
+        WarManager.PeaceTreatyProposalResult result = WorldDynamicsEngine.getInstance().getWarApplication().proposePeaceTreaty(org, actorNation, targetNation, proposalType, clauses, nationManager);
         if (!result.isSuccess()) {
             sender.sendMessage(TextColors.RED + msg(result.getMessageKey()));
             return true;
@@ -112,7 +112,7 @@ public class PeaceTreatyCommand {
             return true;
         }
 
-        WarManager.PeaceTreatyReviewResult result = orgManager.getWarManager().reviewPeaceTreaty(org, actorNation, targetNation, accept, nationManager);
+        WarManager.PeaceTreatyReviewResult result = WorldDynamicsEngine.getInstance().getWarApplication().reviewPeaceTreaty(org, actorNation, targetNation, accept, nationManager);
         if (result.getStatus() == WarManager.PeaceTreatyReviewResult.Status.INVALID) {
             sender.sendMessage(TextColors.RED + msg(result.getMessageKey()));
             return true;
@@ -217,7 +217,7 @@ public class PeaceTreatyCommand {
             }
             Nation nation = resident.getTown().getNationOrNull();
             if (resident.getTown().getMayor() != null && resident.getTown().getMayor().equals(resident)
-                    && orgManager.getWarManager().isTownInActiveWar(resident.getTown().getName())) {
+                    && WorldDynamicsEngine.getInstance().getWarManager().isTownInActiveWar(resident.getTown().getName())) {
                 return "town:" + resident.getTown().getName();
             }
             return nation == null ? null : nation.getName();

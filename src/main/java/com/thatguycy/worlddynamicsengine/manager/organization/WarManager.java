@@ -5,12 +5,12 @@ import com.palmergames.bukkit.towny.object.Nation;
 import com.palmergames.bukkit.towny.object.Resident;
 import com.palmergames.bukkit.towny.object.Town;
 import com.palmergames.bukkit.towny.TownyAPI;
+import com.thatguycy.worlddynamicsengine.manager.organization.WarResolution.OrganizationChange;
 import com.palmergames.bukkit.towny.TownyUniverse;
 import com.thatguycy.worlddynamicsengine.manager.governance.NationManager;
 import com.thatguycy.worlddynamicsengine.manager.governance.TownManager;
 import com.thatguycy.worlddynamicsengine.manager.storage.DataStorageManager;
 import com.thatguycy.worlddynamicsengine.manager.war.WarOccupation;
-import com.thatguycy.worlddynamicsengine.model.organization.SovereignSubjectState;
 import com.thatguycy.worlddynamicsengine.model.war.WarGoalState;
 import com.thatguycy.worlddynamicsengine.model.war.WarGoalType;
 import com.thatguycy.worlddynamicsengine.model.war.WarReason;
@@ -49,8 +49,9 @@ public final class WarManager {
     private final Set<String> observedWarGoalControls = new LinkedHashSet<>();
     private final WarLedger warLedger;
     private final WarStateStore warStateStore;
+    private boolean scopedWarStateDirty;
 
-    WarManager(JavaPlugin plugin, TownManager townManager, OrgManager organizations, DataStorageManager storage) {
+    public WarManager(JavaPlugin plugin, TownManager townManager, OrgManager organizations, DataStorageManager storage) {
         this(plugin, townManager, organizations, storage,
                 storage.loadStringKeyed("wars", WarLedger.class).getOrDefault("ledger", new WarLedger()));
     }
@@ -65,8 +66,39 @@ public final class WarManager {
         this.warStateStore = new WarStateStore(warLedger);
     }
 
-    void saveLedger() {
+    public void saveLedger() {
         storage.saveEntity("wars", "ledger", warLedger);
+    }
+
+    private void saveWarState() {
+        saveLedger();
+        if (scopedWarStateDirty) {
+            organizations.saveOrganizationState();
+            scopedWarStateDirty = false;
+        }
+    }
+
+    List<WarResolution> pendingResolutions() {
+        return warLedger.pendingResolutions.entrySet().stream()
+                .map(entry -> WarResolution.fromStoredChanges(entry.getKey(), entry.getValue())).toList();
+    }
+
+    void acknowledgeResolution(UUID id) {
+        String key = id.toString();
+        Object pending = warLedger.pendingResolutions.remove(key);
+        if (pending == null) return;
+        try {
+            saveLedger();
+        } catch (RuntimeException ex) {
+            warLedger.pendingResolutions.put(key, pending);
+            throw ex;
+        }
+    }
+
+    private void queueResolution(WarResolution resolution) {
+        if (!resolution.organizationChanges().isEmpty()) {
+            warLedger.pendingResolutions.putIfAbsent(resolution.id().toString(), resolution.toStoredChanges());
+        }
     }
 
     boolean migrateOrganizationWars(WDEorg org) {
@@ -243,7 +275,7 @@ public final class WarManager {
             }
         }
         for (String key : keys) clearMilitaryWarAcrossOrganizations(key);
-        organizations.saveOrganizations();
+        saveWarState();
         return !keys.isEmpty();
     }
 
@@ -266,11 +298,11 @@ public final class WarManager {
             }
             writeActiveMilitaryWars(org, wars);
         }
-        if (changed) organizations.saveOrganizations();
+        if (changed) saveWarState();
         return changed;
     }
 
-    public boolean adminResolveIndependence(WDEorg org, String nationName, IndependenceWarOutcome outcome) {
+    boolean adminResolveIndependence(WDEorg org, String nationName, IndependenceWarOutcome outcome) {
         if (!hasActiveIndependenceWar(org, nationName)) return false;
         if (outcome == IndependenceWarOutcome.SUCCESS) return surrenderIndependenceWar(org, nationName) != null;
         return adminEndMilitaryWar(nationName, org.getChairmanNationName());
@@ -279,76 +311,6 @@ public final class WarManager {
     public boolean adminSetIndependenceScores(WDEorg org, String nationName, double rebel, double empire) {
         return hasActiveIndependenceWar(org, nationName)
                 && adminSetMilitaryScores(nationName, org.getChairmanNationName(), rebel, empire);
-    }
-
-    public MilitaryWarVoteResult startMilitaryWarVote(WDEorg org, String proposerNationName, String targetNationName, NationManager nationManager) {
-        return startMilitaryWarVote(org, proposerNationName, targetNationName, nationManager, WarReason.CONQUEST);
-    }
-
-    public MilitaryWarVoteResult startMilitaryWarVote(WDEorg org, String proposerNationName, String targetNationName,
-                                                       NationManager nationManager, WarReason reason) {
-        return startMilitaryWarVote(org, proposerNationName, targetNationName, nationManager, reason, null, null);
-    }
-
-    public MilitaryWarVoteResult startMilitaryWarVote(WDEorg org, String proposerNationName,
-            String targetNationName, NationManager nationManager, WarReason reason,
-            String goalTownName, String goalOrganizationName) {
-        if (org == null || proposerNationName == null || targetNationName == null || !organizations.isMilitaryAlliance(org)
-                || !org.hasMemberNation(proposerNationName) || org.hasMemberNation(targetNationName)) {
-            return MilitaryWarVoteResult.invalid();
-        }
-        String reasonError = warReasonFailure(reason, proposerNationName, targetNationName);
-        if (reasonError != null) return MilitaryWarVoteResult.invalid(reasonError);
-        String goalError = validateWarGoalSelection(reason, proposerNationName, targetNationName,
-                goalTownName, goalOrganizationName);
-        if (goalError != null) return MilitaryWarVoteResult.invalid(goalError);
-        if (organizations.isNationNeutral(proposerNationName) || organizations.isNationNeutral(targetNationName)) {
-            return MilitaryWarVoteResult.peaceProtected();
-        }
-        if (hasActiveWarBetween(proposerNationName, targetNationName)) {
-            return MilitaryWarVoteResult.activeWar();
-        }
-        if (nationManager != null && nationManager.hasActiveWarTruce(proposerNationName, targetNationName)) {
-            return MilitaryWarVoteResult.truce();
-        }
-
-        Map<String, MilitaryWarProposalState> proposals = readMilitaryWarProposals(org);
-        if (findMilitaryWarProposalKey(proposals, targetNationName) != null) {
-            return MilitaryWarVoteResult.alreadyPending();
-        }
-
-        MilitaryWarProposalState proposal = new MilitaryWarProposalState(targetNationName, proposerNationName,
-                goalTownName, goalOrganizationName);
-        proposal.reason = reason;
-        proposal.getVotes().put(proposerNationName, true);
-        proposals.put(targetNationName, proposal);
-        writeMilitaryWarProposals(org, proposals);
-        organizations.saveOrganizations();
-        return resolveMilitaryWarVote(org, proposal, proposals, nationManager);
-    }
-
-    public MilitaryWarVoteResult castMilitaryWarVote(WDEorg org, String targetNationName, String voterNationName, boolean support, NationManager nationManager) {
-        if (org == null || targetNationName == null || voterNationName == null || !organizations.isMilitaryAlliance(org)
-                || !org.hasMemberNation(voterNationName)) {
-            return MilitaryWarVoteResult.invalid();
-        }
-        if (organizations.isNationNeutral(voterNationName)) return MilitaryWarVoteResult.peaceProtected();
-
-        Map<String, MilitaryWarProposalState> proposals = readMilitaryWarProposals(org);
-        String key = findMilitaryWarProposalKey(proposals, targetNationName);
-        if (key == null) {
-            return MilitaryWarVoteResult.notFound();
-        }
-
-        MilitaryWarProposalState proposal = proposals.get(key);
-        proposal.getVotes().put(voterNationName, support);
-        writeMilitaryWarProposals(org, proposals);
-        organizations.saveOrganizations();
-        return resolveMilitaryWarVote(org, proposal, proposals, nationManager);
-    }
-
-    public List<MilitaryWarProposalState> getActiveMilitaryWarProposals(WDEorg org) {
-        return new ArrayList<>(readMilitaryWarProposals(org).values());
     }
 
     public List<MilitaryWarState> getActiveMilitaryWars(WDEorg org) {
@@ -433,7 +395,7 @@ public final class WarManager {
                 changed = true;
             }
         }
-        if (changed) organizations.saveOrganizations();
+        if (changed) saveWarState();
     }
 
     public List<WarFocusOption> getWarFocusOptions(String nation, String town) {
@@ -570,7 +532,24 @@ public final class WarManager {
         return false;
     }
 
-    public PeaceTreatyProposalResult proposePeaceTreaty(WDEorg org,
+    WarStatusSnapshot snapshotForDeclaration(String actor, String target, Set<String> attackers,
+                                            Set<String> defenders, NationManager nations, boolean townWar) {
+        Set<WarStatusSnapshot.Pair> truces = new LinkedHashSet<>();
+        if (townWar ? hasActiveTownTruce(actor, target) : nations.hasActiveWarTruce(actor, target)) {
+            truces.add(new WarStatusSnapshot.Pair(actor, target));
+        }
+        if (!townWar) {
+            for (String a : attackers) for (String d : defenders) {
+                if (!a.equalsIgnoreCase(d) && nations.hasActiveWarTruce(a, d)) {
+                    truces.add(new WarStatusSnapshot.Pair(a, d));
+                }
+            }
+        }
+        boolean active = readActiveMilitaryWars(null).values().stream().anyMatch(war -> war.containsOpposingNations(actor, target));
+        return new WarStatusSnapshot(active, truces);
+    }
+
+    PeaceTreatyProposalResult proposePeaceTreaty(WDEorg org,
                                                         String actorNationName,
                                                         String targetNationName,
                                                         PeaceTreatyProposalState.ProposalType proposalType,
@@ -618,7 +597,7 @@ public final class WarManager {
         Map<String, PeaceTreatyProposalState> proposals = readPeaceTreatyProposals(org);
         proposals.put(context.getWarKey(), proposal);
         writePeaceTreatyProposals(org, proposals);
-        organizations.saveOrganizations();
+        saveWarState();
         if (proposalType == PeaceTreatyProposalState.ProposalType.DEMAND
                 && PeaceTreatyRules.hasQualifyingRaidingTerms(clauses)) {
             MilitaryWarState updatedWar = recordEconomicTermsDemand(context.getWarKey(), actorNationName);
@@ -652,7 +631,7 @@ public final class WarManager {
         }
         wars.put(warKey, war);
         writeActiveMilitaryWars(null, wars);
-        organizations.saveOrganizations();
+        saveWarState();
         return war;
     }
 
@@ -900,7 +879,7 @@ public final class WarManager {
         return options;
     }
 
-    public PeaceTreatyReviewResult reviewPeaceTreaty(WDEorg org,
+    PeaceTreatyReviewResult reviewPeaceTreaty(WDEorg org,
                                                      String actorNationName,
                                                      String targetNationName,
                                                      boolean accept,
@@ -927,7 +906,7 @@ public final class WarManager {
         if (!accept) {
             proposals.remove(context.getWarKey());
             writePeaceTreatyProposals(org, proposals);
-            organizations.saveOrganizations();
+            saveWarState();
             return PeaceTreatyReviewResult.rejected(proposal);
         }
 
@@ -946,23 +925,26 @@ public final class WarManager {
         }
 
         var history = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin).getNationHistoryManager();
-        boolean executed;
+        WarResolution resolution;
         if (history != null) history.beginSettlement();
         try {
-            executed = executePeaceTreaty(context, proposal, nationManager);
-            if (history != null) history.treaty(proposal, executed);
+            resolution = executePeaceTreaty(context, proposal, nationManager);
+            if (resolution != null) {
+                proposals.remove(context.getWarKey());
+                writePeaceTreatyProposals(org, proposals);
+                queueResolution(resolution);
+                saveWarState();
+            }
+            if (history != null) history.treaty(proposal, resolution != null);
         } catch (RuntimeException ex) {
             if (history != null) history.treaty(proposal, false);
             throw ex;
         } finally {
             if (history != null) history.endSettlement();
         }
-        if (!executed) {
+        if (resolution == null) {
             return PeaceTreatyReviewResult.invalid("org_peace_treaty_transfer_town_invalid");
         }
-        proposals.remove(context.getWarKey());
-        writePeaceTreatyProposals(org, proposals);
-        organizations.saveOrganizations();
         return PeaceTreatyReviewResult.accepted(proposal);
     }
 
@@ -989,17 +971,7 @@ public final class WarManager {
         return List.of();
     }
 
-    public boolean startIndependenceWar(WDEorg org, String rebelNationName) {
-        return org != null && handleMilitaryAllianceWar(rebelNationName, org.getChairmanNationName(),
-                ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin).getNationManager(),
-                WarReason.INDEPENDENCE).isSuccess();
-    }
-
-    public void prepareIndependenceWarHostilities(WDEorg org, String rebelNationName, NationManager nationManager) {
-        // 独立战争现在作为单独的战争状态跟踪，而不再持久化为外交态度。
-    }
-
-    public IndependenceWarResolutionResult surrenderIndependenceWar(WDEorg org, String rebelNationName) {
+    IndependenceWarResolutionResult surrenderIndependenceWar(WDEorg org, String rebelNationName) {
         if (!hasActiveIndependenceWar(org, rebelNationName)) return null;
         MilitaryWarState war = getActiveMilitaryWars(null).stream().filter(w -> w.reason == WarReason.INDEPENDENCE
                 && w.getDefenderNationName().equalsIgnoreCase(rebelNationName)).findFirst().orElse(null);
@@ -1011,10 +983,11 @@ public final class WarManager {
             history.record(org.getChairmanNationName(), "WAR_DEFEAT",
                     Map.of("opponent", rebelNationName, "war", war.getWarKey()));
         }
-        organizations.removeMemberNationAndAdjust(org, rebelNationName);
         createWarTrucesBetweenSides(war.getAttackerNationNames(), war.getDefenderNationNames(), 40, nations);
         clearMilitaryWarAcrossOrganizations(war.getWarKey());
-        organizations.saveOrganizations();
+        queueResolution(new WarResolution(UUID.randomUUID(),
+                List.of(OrganizationChange.removeMember(org.getOrganizationName(), rebelNationName))));
+        saveWarState();
         return new IndependenceWarResolutionResult(org, new IndependenceWarState(rebelNationName), IndependenceWarOutcome.SUCCESS);
     }
 
@@ -1057,7 +1030,7 @@ public final class WarManager {
         }
 
         if (changed) {
-            organizations.saveOrganizations();
+            saveWarState();
         }
     }
 
@@ -1087,7 +1060,7 @@ public final class WarManager {
         }
         if (changed) {
             writeActiveMilitaryWars(null, wars);
-            organizations.saveOrganizations();
+            saveWarState();
         }
     }
 
@@ -1102,195 +1075,7 @@ public final class WarManager {
             scoreRegularOccupation(war, census);
         }
         writeActiveMilitaryWars(null, wars);
-        organizations.saveOrganizations();
-    }
-
-    public String findMilitaryJoinConflict(WDEorg org, String nationName, NationManager nationManager) {
-        if (org == null || nationName == null || !organizations.isMilitaryAlliance(org)) {
-            return null;
-        }
-
-        WDEnation joiningNation = nationManager.getNation(nationName);
-        if (joiningNation == null) {
-            return nationName;
-        }
-
-        for (String memberNationName : org.getMemberNationNames()) {
-            if (memberNationName == null || memberNationName.equalsIgnoreCase(nationName)) {
-                continue;
-            }
-
-            WDEnation memberNation = nationManager.getNation(memberNationName);
-            if (memberNation == null) {
-                continue;
-            }
-
-            if (organizations.isUnfriendly(joiningNation, memberNationName) || organizations.isUnfriendly(memberNation, nationName)) {
-                return memberNationName;
-            }
-        }
-        return null;
-    }
-
-    public MilitaryWarResult handleMilitaryAllianceWar(String attackerNationName, String defenderNationName, NationManager nationManager) {
-        return handleMilitaryAllianceWar(attackerNationName, defenderNationName, nationManager, WarReason.CONQUEST);
-    }
-
-    public MilitaryWarResult handleMilitaryAllianceWar(String attackerNationName, String defenderNationName,
-                                                       NationManager nationManager, WarReason reason) {
-        return handleMilitaryAllianceWar(attackerNationName, defenderNationName, nationManager, reason, null, null);
-    }
-
-    public MilitaryWarResult handleMilitaryAllianceWar(String attackerNationName, String defenderNationName,
-            NationManager nationManager, WarReason reason, String goalTownName, String goalOrganizationName) {
-        MilitaryWarResult result = new MilitaryWarResult();
-        if (attackerNationName == null || defenderNationName == null || nationManager == null
-                || attackerNationName.equalsIgnoreCase(defenderNationName)) {
-            result.fail("war_declaration_blocked");
-            return result;
-        }
-        if (organizations.isNationNeutral(attackerNationName)) {
-            result.fail("org_neutral_war_forbidden");
-            return result;
-        }
-        if (organizations.isNationNeutral(defenderNationName)) {
-            result.fail("diplomacy_target_nation_peace_protected", defenderNationName);
-            return result;
-        }
-
-        List<WDEorg> attackerAlliances = organizations.getMilitaryAlliancesByNation(attackerNationName);
-        List<WDEorg> defenderAlliances = organizations.getMilitaryAlliancesByNation(defenderNationName);
-        if (attackerAlliances.stream().anyMatch(a -> a.hasMemberNation(defenderNationName))) {
-            result.fail("war_target_same_military_alliance", defenderNationName);
-            return result;
-        }
-        if (hasActiveWarBetween(attackerNationName, defenderNationName)) {
-            result.fail("org_war_vote_already_active", defenderNationName);
-            return result;
-        }
-        String reasonError = warReasonFailure(reason, attackerNationName, defenderNationName);
-        if (reasonError != null) {
-            result.fail(reasonError);
-            return result;
-        }
-        String goalError = validateWarGoalSelection(reason, attackerNationName, defenderNationName,
-                goalTownName, goalOrganizationName);
-        if (goalError != null) {
-            result.fail(goalError);
-            return result;
-        }
-        if (nationManager.hasActiveWarTruce(attackerNationName, defenderNationName)) {
-            result.fail("org_war_vote_target_truce", defenderNationName);
-            return result;
-        }
-        for (String a : declarationSide(attackerNationName, attackerAlliances, reason, true, attackerNationName)) {
-            for (String d : declarationSide(defenderNationName, defenderAlliances, reason, false, attackerNationName)) {
-                if (!a.equalsIgnoreCase(d) && nationManager.hasActiveWarTruce(a, d)) {
-                    result.fail("org_war_vote_target_truce", defenderNationName);
-                    return result;
-                }
-            }
-        }
-
-        result.attackerAllianceInvolved = reason == WarReason.INDEPENDENCE
-                ? !defenderAlliances.isEmpty() : !attackerAlliances.isEmpty();
-        result.defenderAllianceInvolved = reason == WarReason.INDEPENDENCE
-                ? !attackerAlliances.isEmpty() : !defenderAlliances.isEmpty();
-
-        if (!attackerAlliances.isEmpty() && !defenderAlliances.isEmpty()) {
-            for (WDEorg attackerAlliance : attackerAlliances) {
-                for (WDEorg defenderAlliance : defenderAlliances) {
-                    for (String overlappingNation : organizations.findOverlappingMemberNations(attackerAlliance, defenderAlliance)) {
-                        organizations.removeMemberNationAndAdjust(attackerAlliance, overlappingNation);
-                        result.removedFromAttackerAlliances.add(overlappingNation + " -> " + attackerAlliance.getOrganizationName());
-                    }
-                }
-            }
-            attackerAlliances = organizations.getMilitaryAlliancesByNation(attackerNationName);
-        }
-
-        Set<String> declaredSide = declarationSide(attackerNationName, attackerAlliances,
-                reason, true, attackerNationName);
-        Set<String> targetSide = declarationSide(defenderNationName, defenderAlliances,
-                reason, false, attackerNationName);
-        Set<String> attackerSide = reason == WarReason.INDEPENDENCE ? targetSide : declaredSide;
-        Set<String> defenderSide = reason == WarReason.INDEPENDENCE ? declaredSide : targetSide;
-        defenderSide.removeAll(attackerSide);
-        String warDefenderLeader = reason == WarReason.INDEPENDENCE ? attackerNationName : defenderNationName;
-        String warAttackerLeader = reason == WarReason.INDEPENDENCE ? defenderNationName : attackerNationName;
-        if (defenderSide.isEmpty() || !defenderSide.contains(warDefenderLeader)) {
-            result.fail("war_target_same_military_alliance", defenderNationName);
-            return result;
-        }
-        for (String attacker : attackerSide) for (String defender : defenderSide) {
-            if (nationManager.hasActiveWarTruce(attacker, defender)) {
-                result.fail("org_war_vote_target_truce", defenderNationName);
-                return result;
-            }
-        }
-
-        result.hostilePairsApplied = attackerSide.size() * defenderSide.size();
-        MilitaryWarState warState = new MilitaryWarState(
-                warAttackerLeader,
-                warDefenderLeader,
-                attackerSide,
-                defenderSide,
-                System.currentTimeMillis());
-        warState.reason = reason;
-        warState.setWarGoal(createWarGoalState(reason, attackerNationName, defenderNationName,
-                goalTownName, goalOrganizationName, attackerSide, defenderSide,
-                attackerAlliances.isEmpty() && defenderAlliances.isEmpty()
-                        && attackerSide.size() == 1 && defenderSide.size() == 1,
-                nationManager));
-        applyHostileRelationsBetweenSides(attackerSide, defenderSide, nationManager);
-        recordMilitaryWarState(reason == WarReason.INDEPENDENCE ? defenderAlliances : attackerAlliances, warState);
-        broadcastMilitaryWarStarted(warState);
-
-        return result;
-    }
-
-    private Set<String> declarationSide(String nation, List<WDEorg> alliances, WarReason reason,
-                                        boolean attacker, String rebel) {
-        if (reason != WarReason.INDEPENDENCE) return collectWarSide(nation, alliances);
-        if (attacker) return new LinkedHashSet<>(Set.of(rebel));
-        Set<String> side = collectWarSide(nation, alliances);
-        side.removeIf(member -> member.equalsIgnoreCase(rebel));
-        return side;
-    }
-
-    public MilitaryWarResult declareTownIndependence(Town town, String target, NationManager nations) {
-        MilitaryWarResult result = new MilitaryWarResult();
-        var engine = (com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin;
-        if (!engine.isRegularTownWarParticipationAllowed()) {
-            result.fail("war_town_regular_disabled"); return result;
-        }
-        String actor = town == null ? null : "town:" + town.getName();
-        String error = warReasonFailure(WarReason.INDEPENDENCE, actor, target);
-        if (error != null) { result.fail(error); return result; }
-        if (town.isNeutral() || organizations.isNationNeutral(target)) {
-            result.fail("org_neutral_war_forbidden"); return result;
-        }
-        if (hasActiveWarBetween(actor, target)) {
-            result.fail("org_war_vote_already_active", target); return result;
-        }
-        if (nations.hasActiveWarTruce(actor, target)) {
-            result.fail("org_war_vote_target_truce", target); return result;
-        }
-        Set<String> attackers = collectWarSide(target, organizations.getMilitaryAlliancesByNation(target));
-        for (String attacker : attackers) {
-            if (nations.hasActiveWarTruce(actor, attacker)) {
-                result.fail("org_war_vote_target_truce", attacker); return result;
-            }
-        }
-        MilitaryWarState war = new MilitaryWarState(target, actor, attackers, Set.of(actor), System.currentTimeMillis());
-        war.reason = WarReason.INDEPENDENCE;
-        war.setWarGoal(createWarGoalState(WarReason.INDEPENDENCE, actor, target, null, null,
-                attackers, Set.of(actor),
-                organizations.getMilitaryAlliancesByNation(target).isEmpty() && attackers.size() == 1, nations));
-        recordMilitaryWarState(List.of(), war);
-        broadcastMilitaryWarStarted(war);
-        result.hostilePairsApplied = attackers.size();
-        return result;
+        saveWarState();
     }
 
     private void processWarGoalProgress(Map<String, Map<String, int[]>> census) {
@@ -1317,7 +1102,7 @@ public final class WarManager {
                 changed = true;
             }
         }
-        if (changed) organizations.saveOrganizations();
+        if (changed) saveWarState();
     }
 
     private boolean isTownControlledByAttackers(MilitaryWarState war, WarGoalState goal,
@@ -1343,23 +1128,6 @@ public final class WarManager {
                 && goal.getAttackerDefeatedPlayers() >= required;
     }
 
-    private Set<String> collectWarSide(String primaryNation, List<WDEorg> alliances) {
-        Set<String> nations = new LinkedHashSet<>();
-        nations.add(primaryNation);
-        for (WDEorg alliance : alliances) {
-            nations.addAll(alliance.getMemberNationNames());
-        }
-        for (WDEorg empire : organizations.getAllOrganizations()) {
-            if (empire.isSovereignEmpire() && nations.contains(empire.getChairmanNationName())) {
-                for (String subject : empire.getMemberNationNames()) {
-                    if (organizations.isSubjectWarParticipationRequired(empire, subject)) nations.add(subject);
-                }
-            }
-        }
-        nations.removeIf(organizations::isNationNeutral);
-        return nations;
-    }
-
     private void applyHostileRelationsBetweenSides(Set<String> attackers, Set<String> defenders, NationManager manager) {
         for (String attacker : attackers) for (String defender : defenders) {
             WDEnation a = manager.getNation(attacker), d = manager.getNation(defender);
@@ -1367,61 +1135,6 @@ public final class WarManager {
             if (d != null) d.setDiplomaticRelation(attacker, "unfriendly");
         }
         manager.saveNations();
-    }
-
-    public TownWarStartResult startTownWarDetailed(Town attacker, Town defender, WarReason reason) {
-        var engine = (com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin;
-        if (!engine.isRegularTownWarParticipationAllowed() || attacker == null || defender == null
-                || attacker == defender || reason == null || reason == WarReason.INDEPENDENCE
-                || reason == WarReason.DESTROY_THREAT) {
-            if (!engine.isRegularTownWarParticipationAllowed()) {
-                return TownWarStartResult.failed("war_town_regular_disabled");
-            }
-            if (attacker == null || defender == null) {
-                return TownWarStartResult.failed("town_not_found_generic");
-            }
-            return TownWarStartResult.failed("war_reason_invalid");
-        }
-        if (attacker.isNeutral() || defender.isNeutral()) {
-            return TownWarStartResult.failed("war_town_neutral_blocked");
-        }
-        var aNation = attacker.getNationOrNull();
-        var dNation = defender.getNationOrNull();
-        String reasonError = warReasonFailure(reason, aNation == null ? null : aNation.getName(),
-                dNation == null ? null : dNation.getName());
-        if (reasonError != null) return TownWarStartResult.failed(reasonError);
-        String goalTownName = WarGoalType.forReason(reason) == WarGoalType.CAPTURE_TOWN
-                ? defender.getName() : null;
-        String goalDefenderId = dNation == null ? "town:" + defender.getName() : dNation.getName();
-        String goalError = validateWarGoalSelection(reason, aNation == null ? null : aNation.getName(),
-                goalDefenderId, goalTownName, null);
-        if (goalError != null) return TownWarStartResult.failed(goalError);
-        String a = "town:" + attacker.getName(), d = "town:" + defender.getName();
-        if (warLedger.townTruces.get(townTruceKey(a, d)) instanceof Map<?, ?> truce) {
-            Map<String, Object> entry = new LinkedHashMap<>();
-            truce.forEach((key, value) -> entry.put(String.valueOf(key), value));
-            if (engine.getWarTruceClock().isActive(entry)) {
-                return TownWarStartResult.failed("war_town_target_truce", defender.getName());
-            }
-        }
-        if (attacker.getNationOrNull() != null && attacker.getNationOrNull() == defender.getNationOrNull()) {
-            return TownWarStartResult.failed("war_town_same_nation");
-        }
-        if (getActiveMilitaryWars(null).stream().anyMatch(w -> w.containsOpposingNations(a, d))) {
-            return TownWarStartResult.failed("war_town_already_active", defender.getName());
-        }
-        MilitaryWarState war = new MilitaryWarState(a, d, Set.of(a), Set.of(d), System.currentTimeMillis());
-        war.reason = reason;
-        war.setWarGoal(createWarGoalState(reason, aNation == null ? a : aNation.getName(),
-                goalDefenderId, goalTownName, null,
-                Set.of(a), Set.of(d), false, ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin).getNationManager()));
-        recordMilitaryWarState(List.of(), war);
-        broadcastMilitaryWarStarted(war);
-        return TownWarStartResult.success();
-    }
-
-    public boolean startTownWar(Town attacker, Town defender, WarReason reason) {
-        return startTownWarDetailed(attacker, defender, reason).isStarted();
     }
 
     public void recordTownWarKill(Player killer, Player victim) {
@@ -1451,7 +1164,7 @@ public final class WarManager {
             warLedger.wars.put(war.getWarKey(), war.toMap());
             changed = true;
         }
-        if (changed) organizations.saveOrganizations();
+        if (changed) saveWarState();
     }
 
     private String participantIdentity(MilitaryWarState war, Town town) {
@@ -1470,6 +1183,13 @@ public final class WarManager {
         return a.compareTo(d) <= 0 ? a + "|" + d : d + "|" + a;
     }
 
+    boolean hasActiveTownTruce(String first, String second) {
+        if (!(warLedger.townTruces.get(townTruceKey(first, second)) instanceof Map<?, ?> truce)) return false;
+        Map<String, Object> entry = new LinkedHashMap<>();
+        truce.forEach((key, value) -> entry.put(String.valueOf(key), value));
+        return ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin).getWarTruceClock().isActive(entry);
+    }
+
     public boolean surrenderTownWar(Town surrendering, Town other) {
         if (surrendering == null || other == null) return false;
         String a = "town:" + surrendering.getName(), d = "town:" + other.getName();
@@ -1479,7 +1199,7 @@ public final class WarManager {
         keys.forEach(this::clearMilitaryWarAcrossOrganizations);
         var engine = (com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin;
         warLedger.townTruces.put(townTruceKey(a, d), engine.getWarTruceClock().createDeadline(0));
-        organizations.saveOrganizations();
+        saveWarState();
         return true;
     }
 
@@ -1517,10 +1237,24 @@ public final class WarManager {
         }
     }
 
-    private void recordMilitaryWarState(List<WDEorg> orgs, MilitaryWarState warState) {
+    void openApprovedWar(WarDeclaration declaration, NationManager nations) {
+        var war = new MilitaryWarState(declaration.attackerLeader(), declaration.defenderLeader(),
+                declaration.attackers(), declaration.defenders(), System.currentTimeMillis());
+        war.reason = declaration.reason();
+        war.setWarGoal(createWarGoalState(declaration.reason(), declaration.declarer(), declaration.target(),
+                declaration.goalTown(), declaration.goalOrganization(), war.getAttackerNationNames(),
+                war.getDefenderNationNames(), declaration.bilateral(), nations));
+        if (declaration.setHostilities()) {
+            applyHostileRelationsBetweenSides(war.getAttackerNationNames(), war.getDefenderNationNames(), nations);
+        }
+        recordMilitaryWarState(war);
+        broadcastMilitaryWarStarted(war);
+    }
+
+    private void recordMilitaryWarState(MilitaryWarState warState) {
         if (warState == null) return;
         warLedger.wars.put(warState.getWarKey(), warState.toMap());
-        organizations.saveOrganizations();
+        saveLedger();
         var history = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin).getNationHistoryManager();
         if (history != null) history.warStarted(warState);
         var warMood = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin)
@@ -1545,6 +1279,7 @@ public final class WarManager {
 
     private void writePeaceTreatyProposals(WDEorg org, Map<String, PeaceTreatyProposalState> proposals) {
         warStateStore.writeTreaties(org, proposals);
+        if (org != null) scopedWarStateDirty = true;
     }
 
     private WarContext resolveWarContext(WDEorg org, String actorNationName, String targetNationName) {
@@ -1788,7 +1523,7 @@ public final class WarManager {
                 if (clause.getType() == PeaceTreatyClauseState.ClauseType.ALLOW_INDEPENDENCE
                         && (war == null || war.reason != WarReason.INDEPENDENCE
                         || !war.getDefenderNationName().equalsIgnoreCase(beneficiaryNationName)
-                        || warReasonFailure(WarReason.INDEPENDENCE, beneficiaryNationName, concedingNationName) != null)) {
+                        || !IndependenceWarRule.isValid(beneficiaryNationName, concedingNationName, organizations.subjectOverlord(beneficiaryNationName)))) {
                     return "org_peace_treaty_allow_independence_invalid";
                 }
             }
@@ -1878,7 +1613,7 @@ public final class WarManager {
                 }
                 case ALLOW_INDEPENDENCE -> {
                     if (!independenceWar || !rebelBeneficiary
-                            || warReasonFailure(WarReason.INDEPENDENCE, beneficiaryNationName, concedingNationName) != null) {
+                            || !IndependenceWarRule.isValid(beneficiaryNationName, concedingNationName, organizations.subjectOverlord(beneficiaryNationName))) {
                         return "org_peace_treaty_allow_independence_invalid";
                     }
                 }
@@ -1926,7 +1661,7 @@ public final class WarManager {
         return null;
     }
 
-    private boolean executePeaceTreaty(WarContext context, PeaceTreatyProposalState proposal, NationManager nationManager) {
+    private WarResolution executePeaceTreaty(WarContext context, PeaceTreatyProposalState proposal, NationManager nationManager) {
         String beneficiaryNationName = proposal.getProposalType() == PeaceTreatyProposalState.ProposalType.DEMAND
                 ? proposal.getProposerNationName()
                 : proposal.getTargetNationName();
@@ -1941,19 +1676,20 @@ public final class WarManager {
         if (proposal.getProposerNationName().startsWith("town:") || proposal.getTargetNationName().startsWith("town:")) {
             if (proposal.getClauses().stream().anyMatch(clause -> clause.getType() == PeaceTreatyClauseState.ClauseType.ALLOW_INDEPENDENCE)) {
                 Town town = TownyAPI.getInstance().getTown(beneficiaryNationName.substring(5));
-                if (town == null) return false;
+                if (town == null) return null;
                 town.removeNation();
-                if (town.getNationOrNull() != null) return false;
+                if (town.getNationOrNull() != null) return null;
                 town.save();
                 townManager.updateTownNation(town.getName(), null);
             }
-            endWarByTreaty(context, proposal, nationManager, false);
-            return true;
+            endWarByTreaty(context, proposal, nationManager);
+            return new WarResolution(UUID.randomUUID(), List.of());
         }
         if (beneficiaryNation == null || concedingNation == null || beneficiaryNationData == null || concedingNationData == null) {
-            return false;
+            return null;
         }
 
+        List<OrganizationChange> organizationChanges = new ArrayList<>();
         boolean grantsIndependence = false;
         for (PeaceTreatyClauseState clause : proposal.getClauses()) {
             if (clause.getType() == PeaceTreatyClauseState.ClauseType.TRANSFER_TOWN) continue;
@@ -1964,13 +1700,20 @@ public final class WarManager {
                     concedingNationData.setReligionChosen(true);
                 }
                 case TRANSFER_TOWN -> { }
-                case DISSOLVE_ALLIANCE -> dissolveMilitaryAlliancesByChairman(concedingNationName);
-                case EXPEL_FROM_ALLIANCE -> expelNationFromAlliances(concedingNationName);
+                case DISSOLVE_ALLIANCE -> organizations.getAllOrganizations().stream()
+                        .filter(org -> organizations.isMilitaryAlliance(org)
+                                && concedingNationName.equalsIgnoreCase(org.getChairmanNationName()))
+                        .map(org -> OrganizationChange.dissolve(org.getOrganizationName())).forEach(organizationChanges::add);
+                case EXPEL_FROM_ALLIANCE -> organizations.getAllOrganizations().stream()
+                        .filter(org -> org.hasMemberNation(concedingNationName)
+                                && !concedingNationName.equalsIgnoreCase(org.getChairmanNationName()))
+                        .map(org -> OrganizationChange.removeMember(org.getOrganizationName(), concedingNationName))
+                        .forEach(organizationChanges::add);
                 case LIBERATE_SUBJECT -> {
                     String subjectNationName = clause.getString("subjectNation");
                     WDEorg sovereignEmpire = getOrganizationByChairmanSovereignEmpire(concedingNationName);
                     if (sovereignEmpire != null) {
-                        organizations.removeMemberNationAndAdjust(sovereignEmpire, subjectNationName);
+                        organizationChanges.add(OrganizationChange.removeMember(sovereignEmpire.getOrganizationName(), subjectNationName));
                     }
                 }
                 case UNCONDITIONAL_PASSAGE -> nationManager.setUnconditionalPassage(concedingNationName, beneficiaryNationName, true);
@@ -1986,15 +1729,15 @@ public final class WarManager {
                     String world = getWarConfiguration().getString("warGoals.regimeLock.world", "world");
                     if (!nationManager.forceNationDemocracyPresident(concedingNationData,
                             clause.getString("president"), durationDays, clock, world)) {
-                        return false;
+                        return null;
                     }
                 }
                 case DISSOLVE_THREAT_ORGANIZATION -> {
                     WDEorg targetOrganization = organizations.getAllOrganizations().stream()
                             .filter(existing -> existing.getOrganizationName().equalsIgnoreCase(clause.getString("organization")))
                             .findFirst().orElse(null);
-                    if (targetOrganization == null) return false;
-                    organizations.removeOrganization(targetOrganization);
+                    if (targetOrganization == null) return null;
+                    organizationChanges.add(OrganizationChange.dissolve(targetOrganization.getOrganizationName()));
                 }
                 case FORCE_VASSALIZE -> { }
             }
@@ -2007,31 +1750,40 @@ public final class WarManager {
             String townName = clause.getString("town");
             if (!townManager.transferTownToNation(townName, clause.getString("destinationNation"))) {
                 plugin.getLogger().severe("Peace treaty town transfer failed: " + townName);
-                return false;
+                return null;
             }
         }
-        endWarByTreaty(context, proposal, nationManager, grantsIndependence);
         if (grantsIndependence) {
             WDEorg empire = organizations.getSovereignEmpireByNation(beneficiaryNationName);
-            if (organizations.isSovereignSubjectNation(empire, beneficiaryNationName)) organizations.removeMemberNationAndAdjust(empire, beneficiaryNationName);
+            if (organizations.isSovereignSubjectNation(empire, beneficiaryNationName)) {
+                organizationChanges.add(OrganizationChange.removeMember(empire.getOrganizationName(), beneficiaryNationName));
+            }
         }
         if (proposal.getClauses().stream().anyMatch(clause ->
-                clause.getType() == PeaceTreatyClauseState.ClauseType.FORCE_VASSALIZE)
-                && !forceVassalize(beneficiaryNationName, concedingNationName, nationManager)) {
-            plugin.getLogger().severe("Peace treaty vassalization failed: " + concedingNationName);
-            return false;
+                clause.getType() == PeaceTreatyClauseState.ClauseType.FORCE_VASSALIZE)) {
+            if (!canForceVassalize(beneficiaryNationName, concedingNationName, nationManager)) {
+                plugin.getLogger().severe("Peace treaty vassalization failed: " + concedingNationName);
+                return null;
+            }
+            WDEorg empire = getOrganizationByChairmanSovereignEmpire(beneficiaryNationName);
+            organizations.getAllOrganizations().stream()
+                    .filter(previous -> previous.isSovereignEmpire() && previous.hasMemberNation(concedingNationName))
+                    .map(previous -> OrganizationChange.removeMember(previous.getOrganizationName(), concedingNationName))
+                    .forEach(organizationChanges::add);
+            organizationChanges.add(OrganizationChange.installVassal(empire.getOrganizationName(), concedingNationName));
         }
         if (nationManager.getTownyNation(concedingNationName) == null) {
             for (WDEorg organization : organizations.getAllOrganizations()) {
                 if (organization.hasMemberNation(concedingNationName)) {
-                    organizations.removeMemberNationAndAdjust(organization, concedingNationName);
+                    organizationChanges.add(OrganizationChange.removeMember(organization.getOrganizationName(), concedingNationName));
                 }
             }
         }
-        return true;
+        endWarByTreaty(context, proposal, nationManager);
+        return new WarResolution(UUID.randomUUID(), organizationChanges.stream().distinct().toList());
     }
 
-    private void endWarByTreaty(WarContext context, PeaceTreatyProposalState proposal, NationManager nationManager, boolean grantsIndependence) {
+    private void endWarByTreaty(WarContext context, PeaceTreatyProposalState proposal, NationManager nationManager) {
         if (context.getWarType() == WarContext.WarType.MILITARY_ALLIANCE) {
             MilitaryWarState warState = context.getMilitaryWarState();
             if (warState == null || proposal == null) {
@@ -2048,8 +1800,6 @@ public final class WarManager {
                 createWarTruce(proposal.getProposerNationName(), proposal.getTargetNationName(), proposal.getTotalPoints(), nationManager);
                 removeNationFromMilitaryWar(context.getWarKey(), exitingNationName);
             }
-            organizations.saveOrganizations();
-            return;
         }
 
     }
@@ -2079,16 +1829,7 @@ public final class WarManager {
                 }
             }
         }
-    }
-
-    void clearWarProposalsForNeutralNation(WDEorg org, String nationName) {
-        Map<String, MilitaryWarProposalState> proposals = readMilitaryWarProposals(org);
-        proposals.entrySet().removeIf(entry -> nationName.equalsIgnoreCase(entry.getValue().getProposerNationName())
-                || nationName.equalsIgnoreCase(entry.getValue().getTargetNationName()));
-        for (MilitaryWarProposalState proposal : proposals.values()) {
-            proposal.getVotes().keySet().removeIf(name -> nationName.equalsIgnoreCase(name));
-        }
-        writeMilitaryWarProposals(org, proposals);
+        if (!affectedWars.isEmpty()) saveWarState();
     }
 
     private void clearMilitaryWarAcrossOrganizations(String warKey) {
@@ -2217,35 +1958,6 @@ public final class WarManager {
         }
     }
 
-    private void dissolveMilitaryAlliancesByChairman(String chairmanNationName) {
-        List<WDEorg> toRemove = new ArrayList<>();
-        for (WDEorg org : organizations.getAllOrganizations()) {
-            if (organizations.isMilitaryAlliance(org) && chairmanNationName.equalsIgnoreCase(org.getChairmanNationName())) {
-                toRemove.add(org);
-            }
-        }
-        for (WDEorg org : toRemove) {
-            organizations.removeOrganization(org);
-        }
-        if (!toRemove.isEmpty()) {
-            organizations.saveOrganizations();
-        }
-    }
-
-    private void expelNationFromAlliances(String nationName) {
-        boolean changed = false;
-        for (WDEorg org : organizations.getAllOrganizations()) {
-            if (!org.hasMemberNation(nationName) || nationName.equalsIgnoreCase(org.getChairmanNationName())) {
-                continue;
-            }
-            organizations.removeMemberNationAndAdjust(org, nationName);
-            changed = true;
-        }
-        if (changed) {
-            organizations.saveOrganizations();
-        }
-    }
-
     private WDEorg getOrganizationByChairmanSovereignEmpire(String chairmanNationName) {
         for (WDEorg org : organizations.getAllOrganizations()) {
             if (org.isSovereignEmpire() && chairmanNationName.equalsIgnoreCase(org.getChairmanNationName())) {
@@ -2260,23 +1972,6 @@ public final class WarManager {
         if (empire == null || beneficiary.equalsIgnoreCase(conceding) || empire.hasMemberNation(conceding)
                 || nations.getTownyNation(conceding) == null
                 || getOrganizationByChairmanSovereignEmpire(conceding) != null) return false;
-        return true;
-    }
-
-    private boolean forceVassalize(String beneficiary, String conceding, NationManager nations) {
-        if (!canForceVassalize(beneficiary, conceding, nations)) return false;
-        WDEorg empire = getOrganizationByChairmanSovereignEmpire(beneficiary);
-        for (WDEorg previous : organizations.getAllOrganizations()) {
-            if (previous.isSovereignEmpire() && previous.hasMemberNation(conceding)) {
-                organizations.removeMemberNationAndAdjust(previous, conceding);
-            }
-        }
-        if (!organizations.addMemberNation(empire, conceding)) return false;
-        Map<String, SovereignSubjectState> states = organizations.readSovereignSubjectStates(empire);
-        states.put(conceding, new SovereignSubjectState(SovereignSubjectState.AutonomyTier.PUPPET,
-                organizations.getDefaultSubjectSuppression(), false, false));
-        organizations.writeSovereignSubjectStates(empire, states);
-        organizations.saveOrganizations();
         return true;
     }
 
@@ -2368,135 +2063,6 @@ public final class WarManager {
         }
     }
 
-    private Map<String, MilitaryWarProposalState> readMilitaryWarProposals(WDEorg org) {
-        Map<String, MilitaryWarProposalState> proposals = new LinkedHashMap<>();
-        if (org == null) {
-            return proposals;
-        }
-
-        Object rawValue = org.getSetting("militaryWarProposals");
-        if (!(rawValue instanceof Map<?, ?> rawMap)) {
-            return proposals;
-        }
-
-        for (Map.Entry<?, ?> entry : rawMap.entrySet()) {
-            if (entry.getKey() == null || !(entry.getValue() instanceof Map<?, ?> proposalMap)) {
-                continue;
-            }
-            MilitaryWarProposalState state = MilitaryWarProposalState.fromMap(String.valueOf(entry.getKey()), proposalMap);
-            proposals.put(state.getTargetNationName(), state);
-        }
-        return proposals;
-    }
-
-    private void writeMilitaryWarProposals(WDEorg org, Map<String, MilitaryWarProposalState> proposals) {
-        if (org == null) {
-            return;
-        }
-
-        if (proposals == null || proposals.isEmpty()) {
-            org.getSettings().remove("militaryWarProposals");
-            return;
-        }
-
-        Map<String, Object> serialized = new LinkedHashMap<>();
-        for (Map.Entry<String, MilitaryWarProposalState> entry : proposals.entrySet()) {
-            serialized.put(entry.getKey(), entry.getValue().toMap());
-        }
-        org.setSetting("militaryWarProposals", serialized);
-    }
-
-    private String findMilitaryWarProposalKey(Map<String, MilitaryWarProposalState> proposals, String targetNationName) {
-        for (String key : proposals.keySet()) {
-            if (key != null && key.equalsIgnoreCase(targetNationName)) {
-                return key;
-            }
-        }
-        return null;
-    }
-
-    private MilitaryWarVoteResult resolveMilitaryWarVote(WDEorg org, MilitaryWarProposalState proposal, Map<String, MilitaryWarProposalState> proposals, NationManager nationManager) {
-        String reasonError = warReasonFailure(proposal.reason, proposal.getProposerNationName(), proposal.getTargetNationName());
-        if (reasonError != null) {
-            String key = findMilitaryWarProposalKey(proposals, proposal.getTargetNationName());
-            if (key != null) proposals.remove(key);
-            writeMilitaryWarProposals(org, proposals);
-            organizations.saveOrganizations();
-            return MilitaryWarVoteResult.invalid(reasonError);
-        }
-        if (organizations.isNationNeutral(proposal.getProposerNationName()) || organizations.isNationNeutral(proposal.getTargetNationName())) {
-            String key = findMilitaryWarProposalKey(proposals, proposal.getTargetNationName());
-            if (key != null) proposals.remove(key);
-            writeMilitaryWarProposals(org, proposals);
-            organizations.saveOrganizations();
-            return MilitaryWarVoteResult.peaceProtected(proposal);
-        }
-        double totalWeight = 0.0D;
-        double yesWeight = 0.0D;
-        double noWeight = 0.0D;
-
-        for (String memberNationName : org.getMemberNationNames()) {
-            if (organizations.isNationNeutral(memberNationName)) continue;
-            double weight = organizations.getNationWeight(org, memberNationName, nationManager);
-            totalWeight += weight;
-
-            Boolean vote = organizations.findVoteIgnoreCase(proposal.getVotes(), memberNationName);
-            if (vote == null) {
-                continue;
-            }
-            if (vote) {
-                yesWeight += weight;
-            } else {
-                noWeight += weight;
-            }
-        }
-
-        if (yesWeight > totalWeight / 2.0D) {
-            if (nationManager != null && nationManager.hasActiveWarTruce(
-                    proposal.getProposerNationName(), proposal.getTargetNationName())) {
-                String key = findMilitaryWarProposalKey(proposals, proposal.getTargetNationName());
-                if (key != null) {
-                    proposals.remove(key);
-                    writeMilitaryWarProposals(org, proposals);
-                }
-                organizations.saveOrganizations();
-                return MilitaryWarVoteResult.truce();
-            }
-            if (nationManager != null && nationManager.isNationPeaceProtected(proposal.getTargetNationName())) {
-                String key = findMilitaryWarProposalKey(proposals, proposal.getTargetNationName());
-                if (key != null) {
-                    proposals.remove(key);
-                    writeMilitaryWarProposals(org, proposals);
-                }
-                organizations.saveOrganizations();
-                return MilitaryWarVoteResult.peaceProtected(proposal);
-            }
-            String key = findMilitaryWarProposalKey(proposals, proposal.getTargetNationName());
-            if (key != null) {
-                proposals.remove(key);
-                writeMilitaryWarProposals(org, proposals);
-            }
-            MilitaryWarResult warResult = handleMilitaryAllianceWar(proposal.getProposerNationName(), proposal.getTargetNationName(),
-                    nationManager, proposal.reason, proposal.getGoalTownName(), proposal.getGoalOrganizationName());
-            if (warResult.getHostilePairsApplied() == 0) return MilitaryWarVoteResult.invalid(warResult.getFailureMessageKey());
-            nationManager.saveNations();
-            organizations.saveOrganizations();
-            return MilitaryWarVoteResult.approved(warResult, proposal);
-        }
-
-        if (noWeight >= totalWeight / 2.0D) {
-            String key = findMilitaryWarProposalKey(proposals, proposal.getTargetNationName());
-            if (key != null) {
-                proposals.remove(key);
-                writeMilitaryWarProposals(org, proposals);
-            }
-            organizations.saveOrganizations();
-            return MilitaryWarVoteResult.rejected(proposal);
-        }
-
-        return MilitaryWarVoteResult.pending(proposal);
-    }
-
     private Map<String, IndependenceWarState> readIndependenceWars(WDEorg org) {
         Map<String, IndependenceWarState> wars = new LinkedHashMap<>();
         if (org == null) {
@@ -2523,6 +2089,7 @@ public final class WarManager {
         if (org == null) {
             return;
         }
+        scopedWarStateDirty = true;
 
         if (wars == null || wars.isEmpty()) {
             clearIndependenceWars(org);
@@ -2550,30 +2117,6 @@ public final class WarManager {
             }
         }
         return null;
-    }
-
-    private IndependenceWarResolutionResult resolveIndependenceWar(WDEorg org, Map<String, IndependenceWarState> wars, IndependenceWarState state, IndependenceWarOutcome outcome) {
-        String key = findIndependenceWarKey(wars, state.getRebelNationName());
-        if (key != null) {
-            wars.remove(key);
-        }
-
-        if (outcome == IndependenceWarOutcome.SUCCESS) {
-            boolean removedChairman = org.getChairmanNationName() != null && org.getChairmanNationName().equalsIgnoreCase(state.getRebelNationName());
-            org.removeMemberNation(state.getRebelNationName());
-            organizations.removeSovereignSubjectState(org, state.getRebelNationName());
-            if (removedChairman && !org.getMemberNationNames().isEmpty()) {
-                org.setChairmanNationName(org.getMemberNationNames().iterator().next());
-            }
-        }
-
-        if (wars.isEmpty()) {
-            clearIndependenceWars(org);
-        } else {
-            writeIndependenceWars(org, wars);
-        }
-
-        return new IndependenceWarResolutionResult(org, state, outcome);
     }
 
     private void applyOccupationCyclePoints(WDEorg org, IndependenceWarState state, Map<String, Map<String, int[]>> census) {
@@ -2703,84 +2246,6 @@ public final class WarManager {
         return false;
     }
 
-    public boolean validWarReason(WarReason reason, String target) {
-        if (reason == null) return false;
-        return reason != WarReason.DESTROY_THREAT || organizations.getAllOrganizations().stream()
-                .anyMatch(org -> (organizations.isMilitaryAlliance(org) || org.isSovereignEmpire())
-                        && org.getChairmanNationName() != null && org.getChairmanNationName().equalsIgnoreCase(target));
-    }
-
-    public String warReasonFailure(WarReason reason, String actor, String target) {
-        if (reason == WarReason.DESTROY_THREAT && !validWarReason(reason, target)) {
-            return "war_reason_requires_threat_chairman";
-        }
-        if (!validWarReason(reason, target)) return "war_reason_invalid";
-        var engine = (com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin;
-        NationManager nations = engine.getNationManager();
-        WDEnation attacker = nations.getNation(actor), defender = nations.getNation(target);
-        return switch (reason) {
-            case INDEPENDENCE -> {
-                if (actor != null && actor.startsWith("town:")) {
-                    Town town = TownyAPI.getInstance().getTown(actor.substring(5));
-                    yield town != null && town.getNationOrNull() != null
-                            && town.getNationOrNull().getName().equalsIgnoreCase(target)
-                            ? null : "war_reason_independence_invalid";
-                }
-                WDEorg empire = organizations.getSovereignEmpireByNation(actor);
-                yield organizations.isSovereignSubjectNation(empire, actor) && empire.getChairmanNationName().equalsIgnoreCase(target)
-                        ? null : "war_reason_independence_invalid";
-            }
-            case HOLY_WAR -> {
-                String ownIdeology = attacker == null ? null : attacker.getReligionName();
-                String enemyIdeology = defender == null ? null : defender.getReligionName();
-                boolean eligible = ownIdeology != null && !ownIdeology.isBlank() && !"None".equalsIgnoreCase(ownIdeology)
-                        && enemyIdeology != null && !enemyIdeology.isBlank() && !"None".equalsIgnoreCase(enemyIdeology)
-                        && !ownIdeology.equalsIgnoreCase(enemyIdeology);
-                yield eligible ? null : "war_reason_requires_different_ideologies";
-            }
-            case EXPORT_REVOLUTION -> attacker != null && "DEMOCRACY".equalsIgnoreCase(attacker.getGovernmentType())
-                    ? null : "war_reason_requires_democracy";
-            case RECONQUEST -> {
-                Nation enemy = nations.getTownyNation(target);
-                boolean eligible = actor != null && enemy != null && enemy.getTowns().stream()
-                        .map(town -> townManager.getTown(town.getName())).filter(java.util.Objects::nonNull)
-                        .anyMatch(town -> com.thatguycy.worlddynamicsengine.manager.war.TownOwnershipHistory.qualifies(engine, town, actor));
-                yield eligible ? null : "war_reason_requires_lost_town";
-            }
-            case TRADE_CONFLICT -> organizations.isNationTradeSanctionedBy(actor, target) ? null : "war_reason_requires_trade_blockade";
-            case HUMILIATE_RIVAL -> hostileToward(attacker, defender, nations) && hostileToward(defender, attacker, nations)
-                    ? null : "war_reason_requires_mutual_hostility";
-            default -> null;
-        };
-    }
-
-    public List<String> getWarGoalTownOptions(WarReason reason, String attackerNationName, String targetNationName) {
-        Nation target = organizations.resolveTownyNation(targetNationName);
-        if (target == null || WarGoalType.forReason(reason) != WarGoalType.CAPTURE_TOWN) return List.of();
-        com.thatguycy.worlddynamicsengine.WorldDynamicsEngine engine =
-                (com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin;
-        return target.getTowns().stream()
-                .map(Town::getName)
-                .filter(name -> {
-                    if (reason != WarReason.RECONQUEST) return true;
-                    WDEtown record = townManager.getTown(name);
-                    return record != null && com.thatguycy.worlddynamicsengine.manager.war.TownOwnershipHistory
-                            .qualifies(engine, record, attackerNationName);
-                })
-                .sorted(String.CASE_INSENSITIVE_ORDER)
-                .toList();
-    }
-
-    public List<String> getThreatOrganizationOptions(String targetNationName) {
-        if (targetNationName == null || targetNationName.isBlank()) return List.of();
-        return organizations.getAllOrganizations().stream()
-                .filter(org -> (organizations.isMilitaryAlliance(org) || org.isSovereignEmpire())
-                        && targetNationName.equalsIgnoreCase(org.getChairmanNationName()))
-                .map(WDEorg::getOrganizationName)
-                .sorted(String.CASE_INSENSITIVE_ORDER)
-                .toList();
-    }
-
     private List<String> getDemocratizationCandidates(WDEnation nation, String excludedKingUuid) {
         Nation townyNation = organizations.resolveTownyNation(nation.getNationName());
         if (townyNation == null) return List.of();
@@ -2813,59 +2278,6 @@ public final class WarManager {
                 .getNationManager().getDemocracyLeadershipCandidates(nation);
     }
 
-    public String validateWarGoalSelection(WarReason reason, String attackerNationName,
-            String targetNationName, String goalTownName, String goalOrganizationName) {
-        WarGoalType goalType = WarGoalType.forReason(reason);
-        if (goalType == WarGoalType.NONE) {
-            return reason == WarReason.TRADE_CONFLICT ? null : "war_goal_reason_unsupported";
-        }
-        if (goalType == WarGoalType.CAPTURE_TOWN) {
-            if (goalTownName == null || goalTownName.isBlank()) return "war_goal_town_required";
-            Town goalTown = TownyAPI.getInstance().getTown(goalTownName);
-            if (goalTown == null) return "war_goal_town_not_target";
-            if (targetNationName != null && targetNationName.startsWith("town:")) {
-                if (!goalTown.getName().equalsIgnoreCase(targetNationName.substring(5))) {
-                    return "war_goal_town_not_target";
-                }
-            } else if (goalTown.getNationOrNull() == null
-                    || !goalTown.getNationOrNull().getName().equalsIgnoreCase(targetNationName)) {
-                return "war_goal_town_not_target";
-            }
-            if (reason == WarReason.RECONQUEST) {
-                WDEtown town = townManager.getTown(goalTown.getName());
-                com.thatguycy.worlddynamicsengine.WorldDynamicsEngine engine =
-                        (com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin;
-                if (town == null || !com.thatguycy.worlddynamicsengine.manager.war.TownOwnershipHistory
-                        .qualifies(engine, town, attackerNationName)) {
-                    return "war_goal_town_not_reconquest";
-                }
-            }
-            return null;
-        }
-        if (goalType == WarGoalType.OCCUPY_CAPITAL) {
-            String capitalOwner = reason == WarReason.INDEPENDENCE
-                    ? attackerNationName : targetNationName;
-            if (capitalOwner != null && capitalOwner.startsWith("town:")) {
-                return TownyAPI.getInstance().getTown(capitalOwner.substring(5)) == null
-                        ? "war_goal_target_capital_missing" : null;
-            }
-            Nation target = organizations.resolveTownyNation(capitalOwner);
-            return target == null || target.getCapital() == null
-                    ? "war_goal_target_capital_missing" : null;
-        }
-        if (reason == WarReason.DESTROY_THREAT) {
-            List<String> candidates = getThreatOrganizationOptions(targetNationName);
-            if (goalOrganizationName == null || goalOrganizationName.isBlank()) {
-                return candidates.size() == 1 ? null : "war_goal_organization_required";
-            }
-            WDEorg organization = organizations.getOrganization(goalOrganizationName);
-            return organization != null && (organizations.isMilitaryAlliance(organization) || organization.isSovereignEmpire())
-                    && targetNationName.equalsIgnoreCase(organization.getChairmanNationName())
-                    ? null : "war_goal_organization_not_target";
-        }
-        return null;
-    }
-
     private WarGoalState createWarGoalState(WarReason reason, String attackerNationName,
             String targetNationName, String goalTownName, String goalOrganizationName,
             Set<String> attackerSide, Set<String> defenderSide, boolean forcedTreatyAllowed,
@@ -2890,12 +2302,6 @@ public final class WarManager {
                 && targetNationName != null && !targetNationName.startsWith("town:")) {
             targetNationNameForGoal = targetNationName;
         }
-        String threatOrganization = goalOrganizationName;
-        if (reason == WarReason.DESTROY_THREAT && (threatOrganization == null || threatOrganization.isBlank())) {
-            List<String> candidates = getThreatOrganizationOptions(targetNationName);
-            if (candidates.size() == 1) threatOrganization = candidates.getFirst();
-        }
-
         Nation defender = organizations.resolveTownyNation(targetNationName);
         String excludedKingUuid = defender == null || defender.getKing() == null
                 ? "" : defender.getKing().getUUID().toString();
@@ -2911,15 +2317,8 @@ public final class WarManager {
         if (enemyPopulation <= 0L && targetNationNameForGoal != null && nationManager != null) {
             enemyPopulation = Math.max(0, nationManager.getNationPopulation(targetNationNameForGoal));
         }
-        return new WarGoalState(type, targetTown, targetNationNameForGoal, threatOrganization,
+        return new WarGoalState(type, targetTown, targetNationNameForGoal, goalOrganizationName,
                 excludedKingUuid, enemyPopulation, forcedTreatyAllowed);
-    }
-
-    private boolean hostileToward(WDEnation actor, WDEnation target, NationManager nations) {
-        if (actor == null || target == null) return false;
-        Nation a = nations.getTownyNation(actor.getNationName()), d = nations.getTownyNation(target.getNationName());
-        return a != null && d != null && a.hasEnemy(d) || actor.getDiplomaticRelations().entrySet().stream()
-                .anyMatch(entry -> entry.getKey().equalsIgnoreCase(target.getNationName()) && "unfriendly".equalsIgnoreCase(entry.getValue()));
     }
 
     private void announceIndependenceWarResolution(WDEorg org, IndependenceWarResolutionResult result) {
@@ -3370,196 +2769,6 @@ public final class WarManager {
                 return fallback;
             }
             return value instanceof Number ? ((Number) value).longValue() : Long.parseLong(String.valueOf(value));
-        }
-    }
-
-    /**
-     * 保存待投票的宣战理由、目标、发起国及成员国表决。
-     */
-    public static class MilitaryWarProposalState {
-        WarReason reason = WarReason.CONQUEST;
-        private final String targetNationName;
-        private final String proposerNationName;
-        private final String goalTownName;
-        private final String goalOrganizationName;
-        private final Map<String, Boolean> votes;
-        private final long createdAt;
-
-        public MilitaryWarProposalState(String targetNationName, String proposerNationName) {
-            this(targetNationName, proposerNationName, null, null, new LinkedHashMap<>(), System.currentTimeMillis());
-        }
-
-        public MilitaryWarProposalState(String targetNationName, String proposerNationName, Map<String, Boolean> votes, long createdAt) {
-            this(targetNationName, proposerNationName, null, null, votes, createdAt);
-        }
-
-        public MilitaryWarProposalState(String targetNationName, String proposerNationName,
-                String goalTownName, String goalOrganizationName) {
-            this(targetNationName, proposerNationName, goalTownName, goalOrganizationName,
-                    new LinkedHashMap<>(), System.currentTimeMillis());
-        }
-
-        private MilitaryWarProposalState(String targetNationName, String proposerNationName,
-                String goalTownName, String goalOrganizationName, Map<String, Boolean> votes, long createdAt) {
-            this.targetNationName = targetNationName;
-            this.proposerNationName = proposerNationName;
-            this.goalTownName = goalTownName == null ? "" : goalTownName;
-            this.goalOrganizationName = goalOrganizationName == null ? "" : goalOrganizationName;
-            this.votes = votes == null ? new LinkedHashMap<>() : new LinkedHashMap<>(votes);
-            this.createdAt = createdAt;
-        }
-
-        public static MilitaryWarProposalState fromMap(String targetNationName, Map<?, ?> map) {
-            Object rawProposerNationName = map.containsKey("proposerNationName") ? map.get("proposerNationName") : "None";
-            String proposerNationName = String.valueOf(rawProposerNationName);
-            Map<String, Boolean> votes = new LinkedHashMap<>();
-            Object rawVotes = map.get("votes");
-            if (rawVotes instanceof Map<?, ?> voteMap) {
-                for (Map.Entry<?, ?> entry : voteMap.entrySet()) {
-                    if (entry.getKey() != null && entry.getValue() != null) {
-                        Object value = entry.getValue();
-                        boolean parsed = value instanceof Boolean ? (Boolean) value : Boolean.parseBoolean(String.valueOf(value));
-                        votes.put(String.valueOf(entry.getKey()), parsed);
-                    }
-                }
-            }
-            long createdAt = map.get("createdAt") instanceof Number number ? number.longValue() : System.currentTimeMillis();
-            Object rawGoalTown = map.get("goalTownName");
-            Object rawGoalOrganization = map.get("goalOrganizationName");
-            MilitaryWarProposalState state = new MilitaryWarProposalState(targetNationName, proposerNationName,
-                    rawGoalTown == null ? null : String.valueOf(rawGoalTown),
-                    rawGoalOrganization == null ? null : String.valueOf(rawGoalOrganization), votes, createdAt);
-            WarReason reason = WarReason.parse(String.valueOf(map.get("reason")));
-            if (reason != null) state.reason = reason;
-            return state;
-        }
-
-        public Map<String, Object> toMap() {
-            Map<String, Object> map = new LinkedHashMap<>();
-            map.put("proposerNationName", proposerNationName);
-            map.put("votes", new LinkedHashMap<>(votes));
-            map.put("createdAt", createdAt);
-            map.put("reason", reason.name());
-            map.put("goalTownName", goalTownName);
-            map.put("goalOrganizationName", goalOrganizationName);
-            return map;
-        }
-
-        public WarReason getReason() { return reason; }
-
-        public String getTargetNationName() {
-            return targetNationName;
-        }
-
-        public String getProposerNationName() {
-            return proposerNationName;
-        }
-
-        public String getGoalTownName() {
-            return goalTownName;
-        }
-
-        public String getGoalOrganizationName() {
-            return goalOrganizationName;
-        }
-
-        public Map<String, Boolean> getVotes() {
-            return votes;
-        }
-
-        public long getCreatedAt() {
-            return createdAt;
-        }
-    }
-
-    /**
-     * 封装宣战投票的处理状态及通过后可创建的战争结果。
-     */
-    public static class MilitaryWarVoteResult {
-        /**
-         * 区分宣战表决的待定、通过、拒绝及无效等处理状态。
-         */
-        public enum Status {
-            INVALID,
-            ALREADY_PENDING,
-            NOT_FOUND,
-            PEACE_PROTECTED,
-            ACTIVE_WAR,
-            TRUCE,
-            PENDING,
-            APPROVED,
-            REJECTED
-        }
-
-        private final Status status;
-        private final MilitaryWarProposalState proposal;
-        private final MilitaryWarResult warResult;
-        private String failureMessageKey;
-
-        private MilitaryWarVoteResult(Status status, MilitaryWarProposalState proposal, MilitaryWarResult warResult) {
-            this.status = status;
-            this.proposal = proposal;
-            this.warResult = warResult;
-        }
-
-        public static MilitaryWarVoteResult invalid() {
-            return new MilitaryWarVoteResult(Status.INVALID, null, null);
-        }
-
-        public static MilitaryWarVoteResult invalid(String key) {
-            var result = invalid();
-            result.failureMessageKey = key;
-            return result;
-        }
-
-        public String getFailureMessageKey() { return failureMessageKey; }
-
-        public static MilitaryWarVoteResult alreadyPending() {
-            return new MilitaryWarVoteResult(Status.ALREADY_PENDING, null, null);
-        }
-
-        public static MilitaryWarVoteResult notFound() {
-            return new MilitaryWarVoteResult(Status.NOT_FOUND, null, null);
-        }
-
-        public static MilitaryWarVoteResult peaceProtected() {
-            return new MilitaryWarVoteResult(Status.PEACE_PROTECTED, null, null);
-        }
-
-        public static MilitaryWarVoteResult peaceProtected(MilitaryWarProposalState proposal) {
-            return new MilitaryWarVoteResult(Status.PEACE_PROTECTED, proposal, null);
-        }
-
-        public static MilitaryWarVoteResult activeWar() {
-            return new MilitaryWarVoteResult(Status.ACTIVE_WAR, null, null);
-        }
-
-        public static MilitaryWarVoteResult truce() {
-            return new MilitaryWarVoteResult(Status.TRUCE, null, null);
-        }
-
-        public static MilitaryWarVoteResult pending(MilitaryWarProposalState proposal) {
-            return new MilitaryWarVoteResult(Status.PENDING, proposal, null);
-        }
-
-        public static MilitaryWarVoteResult approved(MilitaryWarResult warResult, MilitaryWarProposalState proposal) {
-            return new MilitaryWarVoteResult(Status.APPROVED, proposal, warResult);
-        }
-
-        public static MilitaryWarVoteResult rejected(MilitaryWarProposalState proposal) {
-            return new MilitaryWarVoteResult(Status.REJECTED, proposal, null);
-        }
-
-        public Status getStatus() {
-            return status;
-        }
-
-        public MilitaryWarProposalState getProposal() {
-            return proposal;
-        }
-
-        public MilitaryWarResult getWarResult() {
-            return warResult;
         }
     }
 

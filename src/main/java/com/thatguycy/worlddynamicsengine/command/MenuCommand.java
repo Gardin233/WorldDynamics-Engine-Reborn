@@ -103,7 +103,7 @@ final class MenuCommand implements CommandExecutor {
                         var town = TownyAPI.getInstance().getTown(player);
                         if (town != null && organizations != null) {
                             var nation = town.getNationOrNull();
-                            var wars = organizations.getWarManager();
+                            var wars = WorldDynamicsEngine.getInstance().getWarManager();
                             if ("war-detail".equalsIgnoreCase(args[pageIndex])) {
                                 wars.getWarFocusOptions(nation == null ? "" : nation.getName(), town.getName())
                                         .forEach(war -> options.add(war.focusKey()));

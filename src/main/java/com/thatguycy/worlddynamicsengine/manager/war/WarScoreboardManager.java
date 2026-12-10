@@ -29,7 +29,7 @@ public final class WarScoreboardManager {
     private BukkitTask task;
 
     public WarScoreboardManager(WorldDynamicsEngine plugin) {
-        this(plugin, plugin.getOrgManager().getWarManager());
+        this(plugin, plugin.getWarManager());
     }
 
     public WarScoreboardManager(WorldDynamicsEngine plugin, WarManager wars) {

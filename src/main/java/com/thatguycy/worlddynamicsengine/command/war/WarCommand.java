@@ -1,6 +1,7 @@
 package com.thatguycy.worlddynamicsengine.command.war;
 
 import com.thatguycy.worlddynamicsengine.manager.organization.WarManager;
+import com.thatguycy.worlddynamicsengine.manager.organization.WarApplication;
 import com.palmergames.bukkit.towny.TownyAPI;
 import com.thatguycy.worlddynamicsengine.model.war.WarReason;
 import com.thatguycy.worlddynamicsengine.model.war.WarGoalType;
@@ -36,7 +37,7 @@ public final class WarCommand implements CommandExecutor {
             if (town == null || town.getMayor() == null || !town.getMayor().getUUID().equals(player.getUniqueId())) {
                 send(player, "common_no_authority"); return true;
             }
-            send(player, plugin.getOrgManager().getWarManager().surrenderTownWar(town, target) ? "war_town_surrendered" : "war_declaration_blocked");
+            send(player, plugin.getWarManager().surrenderTownWar(town, target) ? "war_town_surrendered" : "war_declaration_blocked");
             return true;
         }
         if (args.length < 5 || !"declare".equalsIgnoreCase(args[1])) {
@@ -44,22 +45,16 @@ public final class WarCommand implements CommandExecutor {
         }
         WarReason reason = WarReason.parse(args[4]);
         if (reason == null) { send(player, "war_reason_invalid"); return true; }
+        var judge = plugin.getWarStartJudge();
         if ("town".equalsIgnoreCase(args[2])) {
             if (args.length != 5) { send(player, "war_usage"); return true; }
-            if (town == null || town.getMayor() == null || !town.getMayor().getUUID().equals(player.getUniqueId())) {
-                send(player, "common_no_authority"); return true;
-            }
             if (reason == WarReason.INDEPENDENCE) {
-                var result = plugin.getOrgManager().getWarManager().declareTownIndependence(town, args[3], plugin.getNationManager());
+                var result = judge.declareTownIndependence(player, town, args[3], plugin.getNationManager());
                 if (result.isSuccess()) send(player, "war_independence_declared", args[3]);
                 else send(player, result.getFailureMessageKey(), result.getFailureMessageArgs());
                 return true;
             }
-            var targetTown = TownyAPI.getInstance().getTown(args[3]);
-            if (targetTown == null) {
-                send(player, "town_not_found", args[3]); return true;
-            }
-            var result = plugin.getOrgManager().getWarManager().startTownWarDetailed(town, targetTown, reason);
+            var result = judge.declareTownWar(player, town, args[3], reason);
             if (result.isStarted()) {
                 send(player, "war_declared", args[3], plugin.getLocaleMessage(reason.messageKey()));
             } else {
@@ -68,17 +63,11 @@ public final class WarCommand implements CommandExecutor {
             return true;
         }
         if (!"nation".equalsIgnoreCase(args[2]) || nation == null) { send(player, "war_usage"); return true; }
-        var data = plugin.getNationManager().getNation(nation.getName());
-        boolean executive = plugin.getNationManager().hasNationExecutiveAuthority(nation.getName(), player.getName());
-        if (data == null || !executive && !player.getName().equalsIgnoreCase(data.getArmyCommander())) {
-            send(player, "common_no_authority"); return true;
-        }
         String target = args[3];
-        var group = plugin.getOrgManager().getOrganization(target);
+        var group = reason == WarReason.DESTROY_THREAT ? plugin.getWarApplication().resolveThreatOrganization(target) : null;
         String goalTownName = null;
         String goalOrganizationName = null;
-        if (reason == WarReason.DESTROY_THREAT && group != null
-                && (group.isSovereignEmpire() || plugin.getOrgManager().isMilitaryAlliance(group))) {
+        if (group != null) {
             goalOrganizationName = group.getOrganizationName();
             target = group.getChairmanNationName();
             if (args.length != 5) { send(player, "war_usage"); return true; }
@@ -90,30 +79,13 @@ public final class WarCommand implements CommandExecutor {
         } else if (args.length != 5) {
             send(player, "war_usage"); return true;
         }
-        if (nation.getName().equalsIgnoreCase(target)) {
-            send(player, "war_reason_invalid"); return true;
-        }
-        if (plugin.getNationManager().getNation(target) == null) {
-            send(player, "nation_not_found_with_name", target); return true;
-        }
-        String reasonError = plugin.getOrgManager().getWarManager().warReasonFailure(reason, nation.getName(), target);
-        if (reasonError != null) {
-            send(player, reasonError); return true;
-        }
-        String goalError = plugin.getOrgManager().getWarManager().validateWarGoalSelection(reason, nation.getName(), target,
+        var declaration = plugin.getWarApplication().declareNationWar(player, nation.getName(), target, plugin.getNationManager(),
+                WarApplication.Authority.NATIONAL, null, reason,
                 goalTownName, goalOrganizationName);
-        if (goalError != null) {
-            send(player, goalError); return true;
-        }
-        var alliances = plugin.getOrgManager().getMilitaryAlliancesByNation(nation.getName());
-        if (!alliances.isEmpty()) {
-            var alliance = alliances.getFirst();
-            var result = plugin.getOrgManager().getWarManager().startMilitaryWarVote(alliance, nation.getName(), target,
-                    plugin.getNationManager(), reason, goalTownName, goalOrganizationName);
-            sendMilitaryWarVoteResult(player, alliance, target, result);
+        if (declaration.vote() != null) {
+            sendMilitaryWarVoteResult(plugin, player, declaration.alliance(), target, declaration.vote());
         } else {
-            var result = plugin.getOrgManager().getWarManager().handleMilitaryAllianceWar(nation.getName(), target,
-                    plugin.getNationManager(), reason, goalTownName, goalOrganizationName);
+            var result = declaration.war();
             if (result.isSuccess()) {
                 send(player, reason == WarReason.INDEPENDENCE ? "war_independence_declared" : "war_declared",
                         reason == WarReason.INDEPENDENCE ? new Object[]{target}
@@ -125,10 +97,10 @@ public final class WarCommand implements CommandExecutor {
         return true;
     }
 
-    private void sendMilitaryWarVoteResult(Player player,
+    public static void sendMilitaryWarVoteResult(WorldDynamicsEngine plugin, Player player,
                                            com.thatguycy.worlddynamicsengine.model.WDEorg alliance,
                                            String target,
-                                           com.thatguycy.worlddynamicsengine.manager.organization.WarManager.MilitaryWarVoteResult result) {
+                                           com.thatguycy.worlddynamicsengine.manager.organization.MilitaryWarVoteResult result) {
         String key = "war_declaration_blocked";
         Object[] args = new Object[0];
         switch (result.getStatus()) {
@@ -165,6 +137,7 @@ public final class WarCommand implements CommandExecutor {
             case INVALID -> {
                 if (result.getFailureMessageKey() != null) {
                     key = result.getFailureMessageKey();
+                    args = result.getFailureMessageArgs();
                 } else if (alliance != null && alliance.hasMemberNation(target)) {
                     key = "war_target_same_military_alliance";
                     args = new Object[]{target};
@@ -174,7 +147,7 @@ public final class WarCommand implements CommandExecutor {
             }
             case NOT_FOUND, REJECTED -> key = "war_declaration_blocked";
         }
-        send(player, key, args);
+        player.sendMessage(plugin.formatLocaleMessage(plugin.userLang, key, args));
     }
 
     private boolean handleFocus(Player player, String[] args) {

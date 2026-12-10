@@ -48,8 +48,8 @@ public class TownyEventListener implements Listener {
     public void onTownySpawn(SpawnEvent event) {
         Town town = TownyAPI.getInstance().getTown(event.getPlayer());
         var nation = town == null ? null : town.getNationOrNull();
-        if (town == null || !(town.hasActiveWar() || orgManager.getWarManager().isTownInActiveWar(town.getName())
-                || nation != null && orgManager.getWarManager().isNationInActiveWar(nation.getName()))) return;
+        if (town == null || !(town.hasActiveWar() || plugin.getWarManager().isTownInActiveWar(town.getName())
+                || nation != null && plugin.getWarManager().isNationInActiveWar(nation.getName()))) return;
         event.setCancelled(true);
         event.setCancelMessage(plugin.getLocaleMessage("war_towny_spawn_blocked"));
     }
@@ -80,7 +80,7 @@ public class TownyEventListener implements Listener {
             orgManager.updateBalance(org, newBalance);
         }
 
-        orgManager.getWarManager().processPeaceTreatyTributes(plugin.getNationManager());
+        plugin.getWarManager().processPeaceTreatyTributes(plugin.getNationManager());
         orgManager.saveOrganizations();
     }
 
@@ -184,23 +184,23 @@ public class TownyEventListener implements Listener {
         if (killer == null || killer.equals(victim)) {
             return;
         }
-        orgManager.getWarManager().recordUnifiedWarKill(killer, victim);
+        plugin.getWarManager().recordUnifiedWarKill(killer, victim);
     }
 
     @EventHandler
     public void onPlayerRespawn(PlayerRespawnEvent event) {
-        if (!orgManager.getWarManager().isWarDefender(event.getPlayer())) {
+        if (!plugin.getWarManager().isWarDefender(event.getPlayer())) {
             return;
         }
 
-        orgManager.getWarManager().registerRespawnLock(event.getPlayer().getUniqueId());
+        plugin.getWarManager().registerRespawnLock(event.getPlayer().getUniqueId());
         event.getPlayer().sendMessage(plugin.formatLocaleMessage(plugin.userLang, "war_defender_respawn_locked",
-                orgManager.getWarManager().getIndependenceWarRespawnLockSeconds()));
+                plugin.getWarManager().getIndependenceWarRespawnLockSeconds()));
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onPlayerMove(PlayerMoveEvent event) {
-        if (!orgManager.getWarManager().isRespawnLocked(event.getPlayer().getUniqueId()) || event.getTo() == null) {
+        if (!plugin.getWarManager().isRespawnLocked(event.getPlayer().getUniqueId()) || event.getTo() == null) {
             return;
         }
 

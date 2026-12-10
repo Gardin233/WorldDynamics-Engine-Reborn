@@ -1,5 +1,6 @@
 unknownsub: '未知子命令。'
 war_reason_independence_invalid: '独立借口只能由城镇向所属国家使用，或由仆从国向本帝国主席国使用。'
+war_subject_declaration_forbidden: '附庸国不能对外宣战，只能对本宗主国发起独立战争。'
 war_reason_requires_democracy: '输出革命只能由民主制国家发起。'
 war_reason_requires_different_ideologies: '圣战要求两国均已设置文化且彼此不同，不能针对无文化归属或同文化国家。'
 war_reason_requires_threat_chairman: '取缔非法组织只能针对主权帝国主席国或军事同盟主席国，不能针对普通成员国。'
