@@ -22,6 +22,80 @@ class CultureConfigRepairOvereatingTest {
     }
 
     @Test
+    void addsWildOutburstToNaturePrimacyWithoutReplacingCustomEffects() {
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("memes.registry.nature_primacy.moodEffects.inspiration",
+                List.of("custom_inspiration"));
+        config.set("memes.registry.nature_primacy.moodEffects.collapse",
+                List.of("custom_collapse"));
+
+        new CultureConfigRepair(config, "default").apply();
+
+        assertEquals(List.of("custom_collapse", "wild_outburst"),
+                config.getStringList("memes.registry.nature_primacy.moodEffects.collapse"));
+        assertEquals(List.of("custom_inspiration", "animal_taming"),
+                config.getStringList("memes.registry.nature_primacy.moodEffects.inspiration"));
+    }
+
+    @Test
+    void addsNoLightLongingToTunnelerWithoutReplacingCustomEffects() {
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("memes.registry.tunneler.moodEffects.collapse", List.of("custom_collapse"));
+
+        new CultureConfigRepair(config, "default").apply();
+
+        assertEquals(List.of("custom_collapse", "no_light_longing"),
+                config.getStringList("memes.registry.tunneler.moodEffects.collapse"));
+    }
+
+    @Test
+    void addsHumanPrimacyEffectsWithoutReplacingCustomEffects() {
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("memes.registry.human_primacy.moodEffects.inspiration", List.of("custom_effect"));
+        config.set("memes.registry.human_primacy.moodEffects.collapse", List.of("custom_collapse"));
+
+        new CultureConfigRepair(config, "default").apply();
+
+        assertTrue(config.getBoolean("mood.inspiration.effects.nonhumanSlayer.enabled"));
+        assertEquals(1D, config.getDouble("mood.inspiration.effects.nonhumanSlayer.weight"), 0D);
+        assertEquals(List.of("custom_effect", "nonhuman_slayer"),
+                config.getStringList("memes.registry.human_primacy.moodEffects.inspiration"));
+        assertTrue(config.getBoolean("mood.collapse.effects.nonhumanFear.enabled"));
+        assertEquals(600, config.getInt("mood.collapse.effects.nonhumanFear.durationSeconds"));
+        assertEquals(List.of("custom_collapse", "nonhuman_fear"),
+                config.getStringList("memes.registry.human_primacy.moodEffects.collapse"));
+    }
+
+    @Test
+    void addsRitualImmersionToRitualistWithoutReplacingCustomEffects() {
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("memes.registry.ritualist.moodEffects.inspiration", List.of("custom_inspiration"));
+        config.set("memes.registry.ritualist.moodEffects.collapse", List.of("dark_vision"));
+
+        new CultureConfigRepair(config, "default").apply();
+
+        assertTrue(config.getBoolean("mood.inspiration.effects.ritualImmersion.enabled"));
+        assertEquals(1D, config.getDouble("mood.inspiration.effects.ritualImmersion.weight"), 0D);
+        assertEquals(List.of("custom_inspiration", "ritual_immersion"),
+                config.getStringList("memes.registry.ritualist.moodEffects.inspiration"));
+        assertEquals(List.of("dark_vision"),
+                config.getStringList("memes.registry.ritualist.moodEffects.collapse"));
+    }
+
+    @Test
+    void addsNervousVomitingToCannibalWithoutReplacingCustomEffects() {
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("memes.registry.cannibal.moodEffects.collapse", List.of("custom_collapse"));
+
+        new CultureConfigRepair(config, "default").apply();
+
+        assertTrue(config.getBoolean("mood.collapse.effects.nervousVomiting.enabled"));
+        assertEquals(300, config.getInt("mood.collapse.effects.nervousVomiting.durationSeconds"));
+        assertEquals(List.of("custom_collapse", "nervous_vomiting"),
+                config.getStringList("memes.registry.cannibal.moodEffects.collapse"));
+    }
+
+    @Test
     void updatesLegacyDefaultInspirationIntervalButPreservesCustomIntervals() {
         YamlConfiguration legacyDefault = new YamlConfiguration();
         legacyDefault.set("mood.inspiration.intervalMinutes", 2);
@@ -102,6 +176,17 @@ class CultureConfigRepairOvereatingTest {
         assertEquals(300, config.getInt("mood.collapse.effects.photophobia.durationSeconds"));
         assertEquals(List.of("custom_effect", "photophobia"),
                 config.getStringList("memes.registry.bloodfeeder.moodEffects.collapse"));
+    }
+
+    @Test
+    void addsWildOutburstToNudistWithoutReplacingCustomEffects() {
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("memes.registry.nudist.moodEffects.collapse", List.of("custom_effect"));
+
+        new CultureConfigRepair(config, "default").apply();
+
+        assertEquals(List.of("custom_effect", "wild_outburst"),
+                config.getStringList("memes.registry.nudist.moodEffects.collapse"));
     }
 
     @Test

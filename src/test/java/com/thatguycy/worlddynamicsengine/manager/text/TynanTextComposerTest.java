@@ -2,6 +2,7 @@ package com.thatguycy.worlddynamicsengine.manager.text;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.InputStream;
@@ -11,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
@@ -24,7 +26,7 @@ class TynanTextComposerTest {
         TynanTextComposer composer = loadComposer("zh");
         TynanCompositionRequest request = new TynanCompositionRequest(
                 "TornadoFromItem",
-                "sculpture",
+                "weapon_melee",
                 Map.of(
                         "COLONIST_nameFull", "Ada Vale",
                         "COLONIST_nameDef", "Ada Vale",
@@ -50,9 +52,50 @@ class TynanTextComposerTest {
         TynanTextComposer englishComposer = loadComposer("en");
 
         assertFalse(chineseComposer.tales("zh", null).isEmpty());
-        assertEquals(8, englishComposer.carriers("en").size());
+        assertEquals(Set.of("weapon_melee", "weapon_gun"),
+                englishComposer.carriers("en").stream()
+                        .map(TynanTextCompositionManager.CarrierOption::id)
+                        .collect(java.util.stream.Collectors.toSet()));
+        assertTrue(englishComposer.carriers("en").stream()
+                .allMatch(TynanTextCompositionManager.CarrierOption::available));
         assertFalse(chineseComposer.styleClauses("zh").isEmpty());
         assertFalse(englishComposer.artStyles("en").isEmpty());
+    }
+
+    @Test
+    void removedFurnitureAndSculptureCarriersCannotBeGenerated() throws Exception {
+        TynanTextComposer composer = loadComposer("zh");
+        for (String carrierId : Set.of("furniture", "sarcophagus", "sculpture", "statue",
+                "cube_sculpture", "void_sculpture")) {
+            TynanCompositionRequest request = new TynanCompositionRequest(
+                    "TornadoFromItem", carrierId, Map.of(), "zh", "light",
+                    "auto", 1D, "auto", "auto", List.of(), true, 1, "removed-carrier");
+            assertThrows(IllegalArgumentException.class, () -> composer.generate(request));
+        }
+    }
+
+    @Test
+    void playerNamesEnterTynanNameSlotsAsOneCompleteName() {
+        YamlConfiguration data = new YamlConfiguration();
+        data.set("carriers", List.of(Map.of(
+                "id", "weapon_melee", "rulePackId", "weapon_rules", "available", true)));
+        data.set("tales", List.of(Map.of(
+                "id", "test_weapon_tale",
+                "carrierIds", List.of("weapon_melee"),
+                "slots", Map.of("roles", List.of(Map.of("prefix", "PAWN"))))));
+        data.set("rulepacks", Map.of("weapon_rules", Map.of("rulesByKeyword", Map.of(
+                "physical_description_root", List.of(Map.of(
+                        "keyword", "physical_description_root",
+                        "en", "[PAWN_nameFull] forged this weapon for [NamePerson]."))))));
+        TynanTextComposer composer = new TynanTextComposer(data);
+        TynanCompositionRequest request = new TynanCompositionRequest(
+                "test_weapon_tale", "weapon_melee", Map.of(), "en", "light",
+                "taleless", 0D, "auto", "auto", List.of(), false, 1, "complete-name");
+
+        String playerName = "Ada Vale North";
+        String generated = composer.generate(request, List.of(playerName)).getFirst().text();
+
+        assertEquals(2, generated.split(Pattern.quote(playerName), -1).length - 1);
     }
 
     @Test
@@ -91,7 +134,7 @@ class TynanTextComposerTest {
     void strictModeResolvesTheOfficialRootTemplate() throws Exception {
         TynanTextComposer composer = loadComposer("en");
         TynanCompositionRequest request = new TynanCompositionRequest(
-                "TornadoFromItem", "sculpture",
+                "TornadoFromItem", "weapon_melee",
                 Map.of("COLONIST_nameDef", "Ada Vale", "PAWN_nameDef", "Ada Vale"),
                 "en", "strict", "tale", 1.0D, "auto", "auto",
                 List.of(), true, 1, "strict-seed");

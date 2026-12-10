@@ -31,6 +31,43 @@ class MentalCollapseEffectSeverityTest {
     void severityAndWeightAreLoadedFromEffectModules() throws IOException {
         var config = ConfigTestFixtures.loadCulture();
 
+        assertEquals("moderate", config.getString("mood.collapse.effects.confession.severity"));
+        assertEquals(180, config.getInt("mood.collapse.effects.confession.durationSeconds"));
+        assertTrue(config.getStringList("mood.collapse.effects.confession.messages").size() >= 2);
+        assertTrue(config.getStringList("memes.registry.nudist.moodEffects.collapse")
+                .contains("wild_outburst"));
+        assertTrue(config.getStringList("memes.registry.animal_personhood.moodEffects.collapse")
+                .contains("wild_outburst"));
+        assertTrue(config.getStringList("memes.registry.nature_primacy.moodEffects.collapse")
+                .contains("wild_outburst"));
+        assertEquals("any", config.getString("mood.collapse.effects.noLightLonging.severity"));
+        assertEquals(180, config.getInt("mood.collapse.effects.noLightLonging.durationSeconds"));
+        assertEquals(1, config.getInt("mood.collapse.effects.noLightLonging.minimumSkyLight"));
+        assertEquals(8, config.getInt("mood.collapse.effects.noLightLonging.minimumBlockLight"));
+        assertEquals(5, config.getInt("mood.collapse.effects.noLightLonging.weaknessLevel"));
+        assertEquals(5, config.getInt("mood.collapse.effects.noLightLonging.miningFatigueLevel"));
+        assertTrue(config.getStringList("memes.registry.darkness.moodEffects.collapse")
+                .contains("no_light_longing"));
+        assertTrue(config.getStringList("memes.registry.tunneler.moodEffects.collapse")
+                .contains("no_light_longing"));
+        assertEquals(MentalCollapseManager.Severity.ANY,
+                MentalCollapseManager.getEffectSeverity("no_light_longing", config));
+        assertEquals(600, config.getInt("mood.collapse.effects.nonhumanFear.durationSeconds"));
+        assertEquals("any", config.getString("mood.collapse.effects.nonhumanFear.severity"));
+        assertTrue(config.getStringList("memes.registry.human_primacy.moodEffects.collapse")
+                .contains("nonhuman_fear"));
+        assertEquals(MentalCollapseManager.Severity.ANY,
+                MentalCollapseManager.getEffectSeverity("nonhuman_fear", config));
+        assertEquals(300, config.getInt("mood.collapse.effects.nervousVomiting.durationSeconds"));
+        assertEquals("any", config.getString("mood.collapse.effects.nervousVomiting.severity"));
+        assertTrue(config.getStringList("memes.registry.cannibal.moodEffects.collapse")
+                .contains("nervous_vomiting"));
+        assertEquals(MentalCollapseManager.Severity.ANY,
+                MentalCollapseManager.getEffectSeverity("nervous_vomiting", config));
+        assertTrue(config.getStringList("memes.registry.original_sin.moodEffects.collapse")
+                .contains("confession"));
+        assertEquals(MentalCollapseManager.Severity.MODERATE,
+                MentalCollapseManager.getEffectSeverity("confession", config));
         assertEquals("any", config.getString("mood.collapse.effects.overeating.severity"));
         assertEquals(60, config.getInt("mood.collapse.effects.overeating.durationSeconds"));
         assertTrue(config.getStringList("memes.registry.loyalty.moodEffects.collapse")
@@ -110,7 +147,26 @@ class MentalCollapseEffectSeverityTest {
     @Test
     void faithCrisisRequiresAnExplicitMemeAssociation() {
         assertTrue(MentalCollapseManager.requiresMemeConfiguration("faith_crisis"));
+        assertTrue(MentalCollapseManager.requiresMemeConfiguration("confession"));
+        assertTrue(MentalCollapseManager.requiresMemeConfiguration("no_light_longing"));
+        assertTrue(MentalCollapseManager.requiresMemeConfiguration("nonhuman_fear"));
+        assertTrue(MentalCollapseManager.requiresMemeConfiguration("nervous_vomiting"));
         assertFalse(MentalCollapseManager.requiresMemeConfiguration("dark_vision"));
+    }
+
+    @Test
+    void noLightLongingTriggersForAnySkyLightOrBlockLightAboveSeven() {
+        assertFalse(MentalCollapseManager.isExposedToLight(0, 7, 1, 8));
+        assertTrue(MentalCollapseManager.isExposedToLight(1, 0, 1, 8));
+        assertTrue(MentalCollapseManager.isExposedToLight(0, 8, 1, 8));
+    }
+
+    @Test
+    void nonhumanFearOnlyDoublesDamageFromNonPlayerSourcesToPlayers() {
+        assertTrue(MentalCollapseManager.isEligibleNonhumanFearDamage(false, 4D));
+        assertFalse(MentalCollapseManager.isEligibleNonhumanFearDamage(true, 4D));
+        assertFalse(MentalCollapseManager.isEligibleNonhumanFearDamage(false, 0D));
+        assertEquals(8D, MentalCollapseManager.doubleNonhumanFearDamage(4D), 0D);
     }
 
     @Test

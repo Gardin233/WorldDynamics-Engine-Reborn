@@ -109,6 +109,8 @@ class PluginConfigurationTest {
         assertTrue(exported.contains("config/culture/golden-bulls/eternal_wisdom.yml"));
         assertFalse(exported.contains("config/culture/doctrines/namespace/wde/war.yml"));
         assertTrue(exported.contains("config/culture/inspirations/arrow_armor_piercing.yml"));
+        assertTrue(exported.contains("config/culture/inspirations/nonhuman_slayer.yml"));
+        assertTrue(exported.contains("config/culture/inspirations/ritual_immersion.yml"));
         assertTrue(exported.contains("config/culture/inspirations/loyalty_trade.yml"));
         assertTrue(exported.contains("config/culture/collapses/wild_outburst.yml"));
         assertTrue(exported.contains("config/culture/collapses/arson.yml"));
@@ -118,6 +120,10 @@ class PluginConfigurationTest {
         assertTrue(exported.contains("config/culture/collapses/self_doubt.yml"));
         assertTrue(exported.contains("config/culture/collapses/humming_whispers.yml"));
         assertTrue(exported.contains("config/culture/collapses/photophobia.yml"));
+        assertTrue(exported.contains("config/culture/collapses/confession.yml"));
+        assertTrue(exported.contains("config/culture/collapses/no_light_longing.yml"));
+        assertTrue(exported.contains("config/culture/collapses/nonhuman_fear.yml"));
+        assertTrue(exported.contains("config/culture/collapses/nervous_vomiting.yml"));
         assertTrue(exported.contains("lang/en/messages.yml"));
         assertFalse(exported.contains("lang/es/messages.yml"));
         assertTrue(exported.contains("lang/tynan/zh/event-quests.yml"));

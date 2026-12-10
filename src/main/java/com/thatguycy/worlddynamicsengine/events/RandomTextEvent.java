@@ -2,7 +2,9 @@ package com.thatguycy.worlddynamicsengine.events;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import com.thatguycy.worlddynamicsengine.api.event.RandomEventContext;
+import com.thatguycy.worlddynamicsengine.integration.craftengine.CraftEngineIntegration;
 import com.thatguycy.worlddynamicsengine.manager.economy.EconomyBridge;
+import com.palmergames.bukkit.towny.object.Resident;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
@@ -12,23 +14,21 @@ import io.papermc.paper.registry.data.dialog.type.DialogType;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
-import java.util.Set;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 
 /** 封装随机文本事件共用的对话、超时、Tynan 文本和奖励逻辑。 */
 abstract class RandomTextEvent implements GameEvent {
-    private static final Set<String> PENDING_TOWNS = new HashSet<>();
-
     protected final WorldDynamicsEngine plugin;
     private final String eventId;
     private final String configPath;
@@ -81,8 +81,7 @@ abstract class RandomTextEvent implements GameEvent {
 
     @Override
     public final boolean isEligible(RandomEventContext context) {
-        return !PENDING_TOWNS.contains(context.townName().toLowerCase(java.util.Locale.ROOT))
-                && canOffer(context);
+        return canOffer(context);
     }
 
     protected boolean canOffer(RandomEventContext context) {
@@ -96,19 +95,14 @@ abstract class RandomTextEvent implements GameEvent {
 
     @Override
     public final EventOccurrence execute(RandomEventContext context) {
-        String townKey = context.townName().toLowerCase(java.util.Locale.ROOT);
-        if (!PENDING_TOWNS.add(townKey)) {
-            return null;
-        }
-
         Player mayor = context.target();
         try {
             String language = mayor.getLocale().toLowerCase(java.util.Locale.ROOT).startsWith("en") ? "en" : "zh";
             long seed = new Random().nextLong();
+            List<String> localPlayerNames = localPlayerNames(context);
             String personName = plugin.getTynanTextCompositionManager()
                     .generateRandomPersonName(language, seed);
             if (!prepareOffer(context, personName)) {
-                PENDING_TOWNS.remove(townKey);
                 onFinished(context, false);
                 return null;
             }
@@ -133,15 +127,25 @@ abstract class RandomTextEvent implements GameEvent {
                 if (!currencyAvailable) {
                     rewardChoices = rewardChoices.stream()
                             .map(choice -> new RandomTextRewardPool.Choice(choice.category(),
-                                    new RandomTextRewardPool.Reward(BigDecimal.ZERO, choice.reward().items())))
+                                    new RandomTextRewardPool.Reward(BigDecimal.ZERO, choice.reward().items(),
+                                            choice.reward().weaponText())))
                             .toList();
                 }
+                List<RandomTextRewardPool.Choice> generatedChoices = new ArrayList<>(rewardChoices.size());
+                for (RandomTextRewardPool.Choice choice : rewardChoices) {
+                    generatedChoices.add(new RandomTextRewardPool.Choice(choice.category(),
+                            generateWeaponText(choice.reward(), language, rewardRandom.nextLong(),
+                                    localPlayerNames)));
+                }
+                rewardChoices = List.copyOf(generatedChoices);
             } else {
                 reward = RandomTextRewardPool.rollSingle(
                         rewardConfig, plugin, singleRewardType, rewardRandom);
                 if (!currencyAvailable) {
-                    reward = new RandomTextRewardPool.Reward(BigDecimal.ZERO, reward.items());
+                    reward = new RandomTextRewardPool.Reward(BigDecimal.ZERO, reward.items(),
+                            reward.weaponText());
                 }
+                reward = generateWeaponText(reward, language, rewardRandom.nextLong(), localPlayerNames);
             }
             String rewardMoney = formatMoney(
                     reward == null ? BigDecimal.ZERO : reward.money(), economy, currency);
@@ -172,7 +176,7 @@ abstract class RandomTextEvent implements GameEvent {
                 generatedText = plugin.getLocaleMessage(
                         mayor.getLocale(), "random_text_event_text_fallback");
             }
-            TextOffer offer = new TextOffer(context, townKey, mayor, currency);
+            TextOffer offer = new TextOffer(context, mayor, currency);
             String title = dialogTitle(personName, context);
             String body = dialogBody(personName, generatedText, rewardSummary,
                     rewardMoney, rewardItem, context);
@@ -183,7 +187,7 @@ abstract class RandomTextEvent implements GameEvent {
             if (threeChoice) {
                 for (RandomTextRewardPool.Choice choice : rewardChoices) {
                     taskChoices.add(new RandomTextTaskManager.TaskChoice(
-                            choiceLabel(choice, mayor, economy, currency),
+                            choiceLabel(choice, economy, currency),
                             clicker -> resolveOffer(clicker, offer, choice.reward())));
                 }
             }
@@ -197,7 +201,6 @@ abstract class RandomTextEvent implements GameEvent {
             return offer;
         } catch (RuntimeException exception) {
             plugin.getEventManager().getRandomTextTaskManager().remove(context.eventId());
-            PENDING_TOWNS.remove(townKey);
             onFinished(context, false);
             plugin.getLogger().warning("Could not create random text event '" + eventId
                     + "': " + exception.getMessage());
@@ -300,21 +303,14 @@ abstract class RandomTextEvent implements GameEvent {
         plugin.getEventManager().finishEvent(offer.context.eventId(), reward != null);
     }
 
-    private String choiceLabel(RandomTextRewardPool.Choice choice, Player mayor,
+    private String choiceLabel(RandomTextRewardPool.Choice choice,
                                EconomyBridge economy, String currency) {
         RandomTextRewardPool.Reward reward = choice.reward();
-        String key = switch (choice.category()) {
-            case ITEMS -> "random_text_reward_choice_items";
-            case MONEY -> "random_text_reward_choice_money";
-            case MIXED -> "random_text_reward_choice_mixed";
-        };
         String money = formatMoney(reward.money(), economy, currency);
         return switch (choice.category()) {
-            case ITEMS -> plugin.formatLocaleMessage(
-                    mayor.getLocale(), key, reward.itemName());
-            case MONEY -> plugin.formatLocaleMessage(mayor.getLocale(), key, money);
-            case MIXED -> plugin.formatLocaleMessage(
-                    mayor.getLocale(), key, money, reward.itemName());
+            case ITEMS -> reward.itemName();
+            case MONEY -> money;
+            case MIXED -> money + " + " + reward.itemName();
         };
     }
 
@@ -331,21 +327,101 @@ abstract class RandomTextEvent implements GameEvent {
         return formatted + " (" + currencyId + ")";
     }
 
+    private RandomTextRewardPool.Reward generateWeaponText(
+            RandomTextRewardPool.Reward reward, String language, long seed,
+            List<String> localPlayerNames) {
+        if (reward == null || reward.items().isEmpty()) {
+            return reward;
+        }
+        ConfigurationSection weaponConfig = plugin.getEventManager().getConfig()
+                .getConfigurationSection("random-text-weapons");
+        ConfigurationSection descriptionConfig = weaponConfig == null
+                ? null : weaponConfig.getConfigurationSection("description");
+        if (weaponConfig == null || descriptionConfig == null
+                || !descriptionConfig.getBoolean("enabled", true)) {
+            return reward;
+        }
+
+        CraftEngineIntegration craftEngine = plugin.getCraftEngineIntegration();
+        List<ItemStack> generatedItems = new ArrayList<>();
+        List<String> generatedDescriptions = new ArrayList<>();
+        int itemIndex = 0;
+        for (ItemStack original : reward.items()) {
+            ItemStack item = original.clone();
+            String craftEngineId = craftEngine == null ? null : craftEngine.getItemId(item);
+            String carrierId = RandomTextWeaponClassifier.carrierId(
+                    item.getType(), craftEngineId, weaponConfig);
+            if (carrierId != null) {
+                try {
+                    String description = plugin.getTynanTextCompositionManager()
+                            .generateRandomWeaponText(language, carrierId,
+                                    seed + itemIndex * 0x9E3779B97F4A7C15L, localPlayerNames)
+                            .text();
+                    if (description != null && !description.isBlank()) {
+                        generatedDescriptions.add(description);
+                        if (descriptionConfig.getBoolean("add-to-lore", true)) {
+                            ItemMeta meta = item.getItemMeta();
+                            if (meta != null) {
+                                List<String> lore = meta.hasLore()
+                                        ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
+                                lore.add(description);
+                                meta.setLore(lore);
+                                item.setItemMeta(meta);
+                            }
+                        }
+                    }
+                } catch (RuntimeException exception) {
+                    plugin.getLogger().warning("Could not generate Tynan text for random-text weapon "
+                            + item.getType() + ": " + exception.getMessage());
+                }
+            }
+            generatedItems.add(item);
+            itemIndex++;
+        }
+        return new RandomTextRewardPool.Reward(
+                reward.money(), generatedItems, String.join("\n", generatedDescriptions));
+    }
+
+    private List<String> localPlayerNames(RandomEventContext context) {
+        if (context == null || context.town() == null) {
+            return List.of();
+        }
+        var eventTown = context.town();
+        var eventNation = eventTown.getNationOrNull();
+        Map<String, String> names = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        addResidentNames(names, eventTown.getResidents());
+        if (eventNation != null) {
+            for (var nationTown : eventNation.getTowns()) {
+                addResidentNames(names, nationTown.getResidents());
+            }
+        }
+        return List.copyOf(names.values());
+    }
+
+    private void addResidentNames(Map<String, String> names, Iterable<Resident> residents) {
+        for (Resident resident : residents) {
+            if (resident == null || !resident.hasTown()) {
+                continue;
+            }
+            if (resident.getName() != null && !resident.getName().isBlank()) {
+                String playerName = resident.getName().trim();
+                names.putIfAbsent(playerName, playerName);
+            }
+        }
+    }
+
     private String singleRewardSummary(Player player, RandomTextRewardPool.Reward reward,
                                        String formattedMoney) {
         boolean hasMoney = reward.money().signum() > 0;
         boolean hasItems = !reward.items().isEmpty();
         if (hasMoney && hasItems) {
-            return plugin.formatLocaleMessage(player.getLocale(),
-                    "random_text_reward_single_mixed", formattedMoney, reward.itemName());
+            return formattedMoney + " + " + reward.itemName();
         }
         if (hasMoney) {
-            return plugin.formatLocaleMessage(player.getLocale(),
-                    "random_text_reward_single_money", formattedMoney);
+            return formattedMoney;
         }
         if (hasItems) {
-            return plugin.formatLocaleMessage(player.getLocale(),
-                    "random_text_reward_single_items", reward.itemName());
+            return reward.itemName();
         }
         return plugin.getLocaleMessage(player.getLocale(), "random_text_reward_single_none");
     }
@@ -391,14 +467,12 @@ abstract class RandomTextEvent implements GameEvent {
      */
     private final class TextOffer implements EventOccurrence {
         private final RandomEventContext context;
-        private final String townKey;
         private final Player mayor;
         private final String currency;
         private boolean closed;
 
-        private TextOffer(RandomEventContext context, String townKey, Player mayor, String currency) {
+        private TextOffer(RandomEventContext context, Player mayor, String currency) {
             this.context = context;
-            this.townKey = townKey;
             this.mayor = mayor;
             this.currency = currency;
         }
@@ -450,7 +524,6 @@ abstract class RandomTextEvent implements GameEvent {
         @Override
         public void finish(boolean successful) {
             closed = true;
-            PENDING_TOWNS.remove(townKey);
             plugin.getEventManager().getRandomTextTaskManager().remove(eventId());
             onFinished(context, successful);
         }

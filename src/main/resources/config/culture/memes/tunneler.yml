@@ -5,3 +5,5 @@ description: "人类应该生活在地下，享受地下深处甜美多汁的果
 moodEffects:
   inspiration:
     - mining_incentive
+  collapse:
+    - no_light_longing

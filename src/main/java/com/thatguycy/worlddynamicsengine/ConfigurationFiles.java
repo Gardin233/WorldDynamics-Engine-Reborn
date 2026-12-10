@@ -25,17 +25,23 @@ final class ConfigurationFiles {
     private static final Map<String, String> INSPIRATION_CONFIG_KEYS = Map.ofEntries(
             Map.entry("arrow_armor_piercing", "arrowArmorPiercing"),
             Map.entry("melee_armor_piercing", "meleeArmorPiercing"),
+            Map.entry("nonhuman_slayer", "nonhumanSlayer"),
             Map.entry("animal_taming", "animalTaming"),
             Map.entry("nightingale", "nightingale"),
             Map.entry("consolation", "consolation"),
             Map.entry("action_incentive", "actionIncentive"),
             Map.entry("mining_incentive", "miningIncentive"),
             Map.entry("stretch", "stretch"),
-            Map.entry("loyalty_trade", "loyaltyTrade"));
+            Map.entry("loyalty_trade", "loyaltyTrade"),
+            Map.entry("ritual_immersion", "ritualImmersion"));
     private static final Map<String, String> COLLAPSE_CONFIG_KEYS = Map.ofEntries(
             Map.entry("sad_wander", "sadWander"),
             Map.entry("dark_vision", "darkVision"),
+            Map.entry("no_light_longing", "noLightLonging"),
+            Map.entry("nonhuman_fear", "nonhumanFear"),
+            Map.entry("nervous_vomiting", "nervousVomiting"),
             Map.entry("crazy_talk", "crazyTalk"),
+            Map.entry("confession", "confession"),
             Map.entry("insulting_pleasure", "insultingPleasure"),
             Map.entry("cold_indifference", "coldIndifference"),
             Map.entry("self_doubt", "selfDoubt"),
@@ -156,6 +162,7 @@ final class ConfigurationFiles {
         for (String event : List.of("children-request", "mislead-enemies", "weird-villager")) {
             resources.add("config/events/random-text/" + event + ".yml");
         }
+        resources.add("config/events/random-text/weapons.yml");
 
         for (String meme : List.of("original_sin", "nature_primacy", "proselytizer", "loyalty",
                 "supremacist", "collectivist", "ritualist", "darkness", "tunneler", "cannibal",

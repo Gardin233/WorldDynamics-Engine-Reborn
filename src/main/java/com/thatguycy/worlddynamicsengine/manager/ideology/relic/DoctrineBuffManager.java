@@ -36,8 +36,18 @@ public final class DoctrineBuffManager {
 
     /** 替换某个来源的持久效果贡献。 */
     public void replacePersistent(Player player, String source, Map<PotionEffectType, Integer> levels) {
+        replace(player, source, levels, true);
+    }
+
+    /** 替换不依赖文化系统开关的持久效果贡献，例如道路移动效果。 */
+    public void replaceSystemPersistent(Player player, String source, Map<PotionEffectType, Integer> levels) {
+        replace(player, source, levels, false);
+    }
+
+    private void replace(Player player, String source, Map<PotionEffectType, Integer> levels,
+                         boolean requiresReligion) {
         requireMainThread();
-        if (!valid(player) || source == null || source.isBlank()) return;
+        if (!valid(player, requiresReligion) || source == null || source.isBlank()) return;
         PlayerState state = players.computeIfAbsent(player.getUniqueId(), ignored -> new PlayerState());
         Map<PotionEffectType, Integer> checked = new HashMap<>();
         if (levels != null) {
@@ -109,8 +119,9 @@ public final class DoctrineBuffManager {
         if (state.sources.isEmpty() && state.applied.isEmpty()) players.remove(player.getUniqueId());
     }
 
-    private boolean valid(Player player) {
-        if (player == null || !plugin.religionEnabled || !player.isOnline() || player.isDead()) {
+    private boolean valid(Player player, boolean requiresReligion) {
+        if (player == null || (requiresReligion && !plugin.religionEnabled)
+                || !player.isOnline() || player.isDead()) {
             if (player != null) clearPlayer(player);
             return false;
         }

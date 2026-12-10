@@ -203,6 +203,12 @@ public class OrgCommand implements CommandExecutor {
                     return true;
                 }
                 return handleTradeSanction(sender, orgManager.getOrganization(args[2]), args);
+            case "discount":
+                if (args.length < 3) {
+                    sender.sendMessage(TextColors.RED + msg("org_usage_trade_shop_discount"));
+                    return true;
+                }
+                return handleTradeShopDiscount(sender, orgManager.getOrganization(args[2]), args);
             default:
                 sender.sendMessage(TextColors.RED + msg("org_usage_subcommands"));
                 return true;
@@ -272,6 +278,19 @@ public class OrgCommand implements CommandExecutor {
         }
 
         if (orgManager.isTradeAlliance(org)) {
+            sender.sendMessage(TextColors.YELLOW + msg("org_info_trade_shop_discount")
+                    + TextColors.WHITE + formatTradeShopDiscountPercent(
+                            orgManager.getTradeAllianceShopDiscountPercent(org)));
+            OrgManager.TradeShopDiscountProposal discountProposal =
+                    orgManager.getTradeAllianceShopDiscountProposal(org);
+            if (discountProposal != null) {
+                OrgManager.TradeShopDiscountVoteTally tally =
+                        orgManager.getTradeShopDiscountVoteTally(org, discountProposal, nationManager);
+                sender.sendMessage(TextColors.YELLOW + msg("org_info_trade_shop_discount_proposal",
+                        formatTradeShopDiscountPercent(discountProposal.discountPercent()),
+                        discountProposal.proposerNationName(),
+                        formatTradeShopDiscountTally(tally)));
+            }
             java.util.Set<String> sanctions = orgManager.getTradeSanctionTargets(org);
             if (!sanctions.isEmpty()) {
                 sender.sendMessage(TextColors.YELLOW + msg("org_info_trade_sanctions") + TextColors.WHITE + String.join(", ", sanctions));
@@ -896,6 +915,17 @@ public class OrgCommand implements CommandExecutor {
         return String.format(Locale.US, "%.0f", amount);
     }
 
+    private String formatTradeShopDiscountPercent(double percent) {
+        return BigDecimal.valueOf(percent).stripTrailingZeros().toPlainString() + "%";
+    }
+
+    private String formatTradeShopDiscountTally(OrgManager.TradeShopDiscountVoteTally tally) {
+        return msg("org_trade_shop_discount_tally",
+                formatCapability(tally.yesWeight()),
+                formatCapability(tally.noWeight()),
+                formatCapability(tally.totalWeight()));
+    }
+
     private String formatWarScore(double amount) {
         return String.format(Locale.US, "%.2f", amount);
     }
@@ -1114,6 +1144,106 @@ public class OrgCommand implements CommandExecutor {
                 targetNation,
                 enabled ? msg("common_enabled") : msg("common_disabled")));
         sender.sendMessage(TextColors.YELLOW + msg("org_trade_sanction_placeholder"));
+        return true;
+    }
+
+    private boolean handleTradeShopDiscount(CommandSender sender, WDEorg org, String[] args) {
+        Player player = requirePlayer(sender, "org_only_players_votejoin");
+        if (player == null || !requireOrganization(sender, org)) {
+            return true;
+        }
+        if (!orgManager.isTradeAlliance(org)) {
+            sender.sendMessage(TextColors.RED + msg("org_trade_shop_discount_only_trade"));
+            return true;
+        }
+        if (args.length < 5) {
+            sender.sendMessage(TextColors.RED + msg("org_usage_trade_shop_discount"));
+            return true;
+        }
+
+        String action = args[3].toLowerCase(Locale.ROOT);
+        String actorNation = getAuthorizedNationName(player);
+        if ("propose".equals(action)) {
+            if (args.length < 5) {
+                sender.sendMessage(TextColors.RED + msg("org_usage_trade_shop_discount"));
+                return true;
+            }
+            if (actorNation == null) {
+                sender.sendMessage(TextColors.RED + msg("common_no_authority"));
+                return true;
+            }
+            if (!actorNation.equalsIgnoreCase(org.getChairmanNationName())) {
+                sender.sendMessage(TextColors.RED + msg("org_trade_shop_discount_propose_only_chairman"));
+                return true;
+            }
+            if (orgManager.getTradeAllianceShopDiscountProposal(org) != null) {
+                sender.sendMessage(TextColors.RED + msg("org_trade_shop_discount_proposal_exists"));
+                return true;
+            }
+
+            double discountPercent;
+            try {
+                discountPercent = Double.parseDouble(args[4]);
+            } catch (NumberFormatException exception) {
+                sender.sendMessage(TextColors.RED + msg("org_trade_shop_discount_invalid_percent"));
+                return true;
+            }
+            if (!OrgManager.isValidTradeShopDiscountPercent(discountPercent)) {
+                sender.sendMessage(TextColors.RED + msg("org_trade_shop_discount_invalid_percent"));
+                return true;
+            }
+            if (!orgManager.proposeTradeAllianceShopDiscount(org, actorNation, discountPercent)) {
+                sender.sendMessage(TextColors.RED + msg("org_trade_shop_discount_invalid_percent"));
+                return true;
+            }
+            OrgManager.TradeShopDiscountProposal proposal =
+                    orgManager.getTradeAllianceShopDiscountProposal(org);
+            OrgManager.TradeShopDiscountVoteTally tally =
+                    orgManager.getTradeShopDiscountVoteTally(org, proposal, nationManager);
+            sender.sendMessage(TextColors.GREEN + msg("org_trade_shop_discount_proposal_created",
+                    formatTradeShopDiscountPercent(discountPercent),
+                    formatTradeShopDiscountTally(tally)));
+            return true;
+        }
+
+        if ("vote".equals(action)) {
+            if (args.length < 5) {
+                sender.sendMessage(TextColors.RED + msg("org_usage_trade_shop_discount"));
+                return true;
+            }
+            if (actorNation == null || !org.hasMemberNation(actorNation)) {
+                sender.sendMessage(TextColors.RED + msg("org_trade_shop_discount_vote_not_member"));
+                return true;
+            }
+            Boolean support = parseBooleanVote(args[4]);
+            if (support == null) {
+                sender.sendMessage(TextColors.RED + msg("common_vote_yes_no"));
+                return true;
+            }
+
+            OrgManager.TradeShopDiscountVoteStatus status =
+                    orgManager.castTradeAllianceShopDiscountVote(org, actorNation, support, nationManager);
+            switch (status) {
+                case NO_PROPOSAL -> sender.sendMessage(TextColors.RED + msg("org_trade_shop_discount_no_proposal"));
+                case NOT_MEMBER -> sender.sendMessage(TextColors.RED + msg("org_trade_shop_discount_vote_not_member"));
+                case NO_VOTING_WEIGHT -> sender.sendMessage(TextColors.RED + msg("org_trade_shop_discount_no_voting_weight"));
+                case RECORDED -> {
+                    OrgManager.TradeShopDiscountProposal proposal =
+                            orgManager.getTradeAllianceShopDiscountProposal(org);
+                    OrgManager.TradeShopDiscountVoteTally tally =
+                            orgManager.getTradeShopDiscountVoteTally(org, proposal, nationManager);
+                    sender.sendMessage(TextColors.GREEN + msg("org_trade_shop_discount_vote_recorded",
+                            formatTradeShopDiscountTally(tally)));
+                }
+                case APPROVED -> sender.sendMessage(TextColors.GREEN + msg("org_trade_shop_discount_approved",
+                        formatTradeShopDiscountPercent(orgManager.getTradeAllianceShopDiscountPercent(org))));
+                case REJECTED -> sender.sendMessage(TextColors.YELLOW + msg("org_trade_shop_discount_rejected"));
+                case INVALID -> sender.sendMessage(TextColors.RED + msg("org_trade_shop_discount_invalid"));
+            }
+            return true;
+        }
+
+        sender.sendMessage(TextColors.RED + msg("org_usage_trade_shop_discount"));
         return true;
     }
 

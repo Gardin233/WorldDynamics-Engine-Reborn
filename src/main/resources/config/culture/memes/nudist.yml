@@ -5,3 +5,5 @@ description: "护甲束缚、控制着我们，这让我们感到窒息。我们
 moodEffects:
   inspiration:
     - action_incentive
+  collapse:
+    - wild_outburst

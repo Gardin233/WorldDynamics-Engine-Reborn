@@ -3,5 +3,7 @@ title: "黑暗亲和"
 color: "&8"
 description: "明亮的光线带来燃烧和毁灭！黑暗带来滋养和创造。人们应该生活在黑暗中。"
 moodEffects:
+  collapse:
+    - no_light_longing
   inspiration:
     - nightingale

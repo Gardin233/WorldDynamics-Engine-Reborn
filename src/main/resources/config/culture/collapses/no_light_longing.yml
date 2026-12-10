@@ -1,0 +1,10 @@
+id: no_light_longing
+enabled: true
+severity: any
+weight: 1.0
+durationSeconds: 180
+exposureCheckIntervalTicks: 20
+minimumSkyLight: 1
+minimumBlockLight: 8
+weaknessLevel: 5
+miningFatigueLevel: 5

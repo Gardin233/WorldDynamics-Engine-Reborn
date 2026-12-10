@@ -1,0 +1,22 @@
+random-text-weapons:
+  enabled: true
+  melee:
+    # Bukkit Material patterns; supports * and ? wildcards.
+    materials:
+      - "*_SWORD"
+      - "*_AXE"
+      - "*_SPEAR"
+      - MACE
+    # CraftEngine namespaced item ID patterns, for example my_pack:*_sword.
+    craft-engine-items: []
+  ranged:
+    materials:
+      - BOW
+      - CROSSBOW
+      - TRIDENT
+    craft-engine-items: []
+  description:
+    # Generate a Tynan weapon description for matching random-text item rewards.
+    enabled: true
+    # Add the generated description to the item lore as well as the reward summary.
+    add-to-lore: true

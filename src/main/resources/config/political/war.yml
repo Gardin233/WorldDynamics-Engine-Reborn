@@ -53,6 +53,9 @@ peaceTreaty:
     forceVassalizePoints: 70
     allowIndependencePoints: 40
 scoring:
+  # 当前战争分差格式。default 使用 WDER 原生评分；外部格式由其他插件通过 WarScoringRegistry 注册。
+  # 外部格式仅参与战争分差查询，不会接管 WDER 的开战、占领、战争状态或和约结算。
+  format: default
   # 所有 WDER 战争统一周期，单位秒。每周期累加，不覆盖先前分数。
   cycleSeconds: 300
   # 所有战争有效击杀的分数，双方相同。

@@ -547,10 +547,15 @@ public class MyTabCompleter implements TabCompleter {
                     completions.addAll(Arrays.asList("insult", "notice", "request"));
                 }
             } else if (args.length == 2 && args[0].equalsIgnoreCase("org")) {
-                completions.addAll(Arrays.asList("help", "menu", "create", "dissolve", "applynation", "votejoin", "reviewjoin", "declarewar", "votewar", "sanction", "deposit", "withdraw", "leave", "grantindependence", "peacetreaty", "reviewtreaty", "promoteautonomy", "demoteautonomy", "setgarrison", "mobilizewar", "replaceleader", "demandtribute", "info"));
+                completions.addAll(Arrays.asList("help", "menu", "create", "dissolve", "applynation", "votejoin", "reviewjoin", "declarewar", "votewar", "sanction", "discount", "deposit", "withdraw", "leave", "grantindependence", "peacetreaty", "reviewtreaty", "promoteautonomy", "demoteautonomy", "setgarrison", "mobilizewar", "replaceleader", "demandtribute", "info"));
             } else if (args.length == 3 && args[0].equalsIgnoreCase("org")) {
                 if (args[1].equalsIgnoreCase("peacetreaty") || args[1].equalsIgnoreCase("reviewtreaty")) completions.add("war");
-                if (!args[1].equalsIgnoreCase("create")) {
+                if (args[1].equalsIgnoreCase("discount")) {
+                    orgManager.getAllOrganizations().stream()
+                            .filter(orgManager::isTradeAlliance)
+                            .map(com.thatguycy.worlddynamicsengine.model.WDEorg::getOrganizationName)
+                            .forEach(completions::add);
+                } else if (!args[1].equalsIgnoreCase("create")) {
                     try {
                         completions.addAll(orgManager.getAllOrganizationNames());
                     } catch (Exception ignored) {
@@ -576,6 +581,9 @@ public class MyTabCompleter implements TabCompleter {
                     case "sanction":
                     case "votewar":
                         TownyUniverse.getInstance().getNations().forEach(nation -> completions.add(nation.getName()));
+                        break;
+                    case "discount":
+                        completions.addAll(Arrays.asList("propose", "vote"));
                         break;
                     case "grantindependence":
                         try {
@@ -624,6 +632,12 @@ public class MyTabCompleter implements TabCompleter {
                     completions.addAll(Arrays.asList("accept", "reject"));
                 } else if (args[1].equalsIgnoreCase("sanction")) {
                     completions.addAll(Arrays.asList("enabled", "disabled"));
+                } else if (args[1].equalsIgnoreCase("discount")) {
+                    if (args[3].equalsIgnoreCase("vote")) {
+                        completions.addAll(Arrays.asList("yes", "no"));
+                    } else if (args[3].equalsIgnoreCase("propose")) {
+                        completions.addAll(Arrays.asList("0", "5", "10", "25", "50", "95"));
+                    }
                 } else if (args[1].equalsIgnoreCase("setgarrison") || args[1].equalsIgnoreCase("mobilizewar")) {
                     completions.addAll(Arrays.asList("enabled", "disabled", "启用", "禁用"));
                 } else if (args[1].equalsIgnoreCase("replaceleader")) {

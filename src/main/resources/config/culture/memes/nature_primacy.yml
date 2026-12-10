@@ -6,3 +6,5 @@ icon: OAK_SAPLING
 moodEffects:
   inspiration:
     - animal_taming
+  collapse:
+    - wild_outburst

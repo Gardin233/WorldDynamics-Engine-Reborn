@@ -4,3 +4,8 @@ color: "&6"
 description: "人类是宇宙的道德中心。"
 exclusive_with:
   - animal_personhood
+moodEffects:
+  inspiration:
+    - nonhuman_slayer
+  collapse:
+    - nonhuman_fear

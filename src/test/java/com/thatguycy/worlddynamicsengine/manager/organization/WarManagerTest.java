@@ -55,4 +55,17 @@ class WarManagerTest {
         assertTrue(defender.enemyParticipants().containsAll(List.of("One", "Ally")));
         assertNull(wars.getWarFocusDetails(war.getWarKey(), "Outsider", "Town"));
     }
+
+    @Test
+    void nativeScoreDifferenceIsDirectionalAndRequiresOpposingSides() {
+        var war = new MilitaryWarState("One", "Two", List.of("One", "Ally"), List.of("Two"), 5L);
+        war.attackerOccupation.put("Two", 30D);
+        war.defenderOccupation.put("Two", 12D);
+        var ledger = new WarLedger(Map.of("wars", Map.of(war.getWarKey(), war.toMap())));
+        var wars = new WarManager(null, null, null, null, ledger);
+
+        assertEquals(18D, wars.getNativeScoreDifference("One", "Two").orElseThrow(), 0.000001D);
+        assertEquals(-18D, wars.getNativeScoreDifference("Two", "One").orElseThrow(), 0.000001D);
+        assertTrue(wars.getNativeScoreDifference("One", "Outsider").isEmpty());
+    }
 }

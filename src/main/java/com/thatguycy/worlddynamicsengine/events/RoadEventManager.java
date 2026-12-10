@@ -8,20 +8,26 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.AbstractHorse;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Vindicator;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.BoundingBox;
 
 /** Generates surprise encounters when players walk across configured wilderness roads. */
@@ -33,6 +39,7 @@ final class RoadEventManager {
     private final WorldDynamicsEngine plugin;
     private final EventManager eventManager;
     private final Random random = new Random();
+    private BukkitTask roadSpeedTask;
     private boolean running;
     private long nextAttemptAtMillis;
 
@@ -44,11 +51,23 @@ final class RoadEventManager {
     void start() {
         nextAttemptAtMillis = 0L;
         running = true;
+        if (roadSpeedTask != null) roadSpeedTask.cancel();
+        roadSpeedTask = plugin.getServer().getScheduler().runTaskTimer(
+                plugin, () -> refreshRoadSpeed(), 1L, 10L);
     }
 
     void stop() {
         running = false;
         nextAttemptAtMillis = 0L;
+        if (roadSpeedTask != null) {
+            roadSpeedTask.cancel();
+            roadSpeedTask = null;
+        }
+        if (plugin.getDoctrineBuffManager() != null) {
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                plugin.getDoctrineBuffManager().removeSource(player, ROAD_SPEED_SOURCE);
+            }
+        }
     }
 
     void onPlayerMove(PlayerMoveEvent event) {
@@ -110,6 +129,66 @@ final class RoadEventManager {
             return false;
         }
         return roll < Math.max(0.0D, Math.min(1.0D, chance));
+    }
+
+    static int normalizePotionLevel(int configuredLevel) {
+        return Math.max(1, Math.min(255, configuredLevel));
+    }
+
+    static int potionAmplifierForLevel(int configuredLevel) {
+        return normalizePotionLevel(configuredLevel) - 1;
+    }
+
+    private static final String ROAD_SPEED_SOURCE = "road-speed-boost";
+
+    private void refreshRoadSpeed() {
+        if (plugin.getDoctrineBuffManager() == null) return;
+        ConfigurationSection roadConfig = section(ROOT);
+        ConfigurationSection speedConfig = roadConfig == null
+                ? null : roadConfig.getConfigurationSection("speed-boost");
+        boolean enabled = speedConfig != null && speedConfig.getBoolean("enabled", true);
+        Set<Material> roads = materials(roadConfig, "detection-blocks", Set.of(Material.DIRT_PATH));
+        int level = enabled ? normalizePotionLevel(speedConfig.getInt("level", 2)) : 0;
+        int horseDuration = enabled
+                ? Math.max(20, Math.min(1200, speedConfig.getInt("duration-ticks", 40))) : 0;
+
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (player.isDead()) {
+                plugin.getDoctrineBuffManager().removeSource(player, ROAD_SPEED_SOURCE);
+                continue;
+            }
+            boolean ridingRoadHorse = player.getVehicle() instanceof AbstractHorse horse
+                    && horse.isOnGround() && isOnConfiguredRoad(horse.getLocation(), roads);
+            boolean onRoad = enabled && !player.isFlying()
+                    && (ridingRoadHorse || !player.isInsideVehicle() && player.isOnGround()
+                    && isOnConfiguredRoad(player.getLocation(), roads));
+            plugin.getDoctrineBuffManager().replaceSystemPersistent(player, ROAD_SPEED_SOURCE,
+                    onRoad ? Map.of(PotionEffectType.SPEED, level) : Map.of());
+        }
+
+        for (World world : Bukkit.getWorlds()) {
+            for (AbstractHorse horse : world.getEntitiesByClass(AbstractHorse.class)) {
+                if (enabled && !horse.isDead() && horse.isOnGround()
+                        && isOnConfiguredRoad(horse.getLocation(), roads)) {
+                    applyHorseSpeed(horse, level, horseDuration);
+                }
+            }
+        }
+    }
+
+    private void applyHorseSpeed(AbstractHorse horse, int level, int durationTicks) {
+        int amplifier = potionAmplifierForLevel(level);
+        PotionEffect current = horse.getPotionEffect(PotionEffectType.SPEED);
+        if (current != null && (current.getAmplifier() > amplifier
+                || current.getAmplifier() == amplifier && current.getDuration() > durationTicks / 2)) {
+            return;
+        }
+        horse.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, durationTicks,
+                amplifier, true, false, true), true);
+    }
+
+    private boolean isOnConfiguredRoad(Location location, Set<Material> roads) {
+        return location.getWorld() != null && roads.contains(roadSurface(location).getType());
     }
 
     static boolean isDistanceWithinRange(double distance, double minimum, double maximum) {

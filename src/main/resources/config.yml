@@ -9,10 +9,8 @@ moduleConfigMigrated: true
 
 # 是否启用政府相关功能。
 govEnabled: true
-
 # 是否启用国家集团相关功能。
 orgEnabled: true
-
 # 是否启用军队相关功能。
 armyEnabled: true
 

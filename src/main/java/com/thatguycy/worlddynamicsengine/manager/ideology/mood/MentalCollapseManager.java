@@ -37,6 +37,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.entity.Snowball;
 import org.bukkit.entity.TNTPrimed;
 import org.bukkit.entity.ThrownPotion;
@@ -122,7 +123,11 @@ public final class MentalCollapseManager implements Listener {
     private enum CollapseEffect {
         SAD_WANDER("sad_wander", "sadWander", Severity.MILD),
         DARK_VISION("dark_vision", "darkVision", Severity.MODERATE),
+        NO_LIGHT_LONGING("no_light_longing", "noLightLonging", Severity.ANY),
+        NONHUMAN_FEAR("nonhuman_fear", "nonhumanFear", Severity.ANY),
+        NERVOUS_VOMITING("nervous_vomiting", "nervousVomiting", Severity.ANY),
         CRAZY_TALK("crazy_talk", "crazyTalk", Severity.MODERATE),
+        CONFESSION("confession", "confession", Severity.MODERATE),
         INSULTING_PLEASURE("insulting_pleasure", "insultingPleasure", Severity.MODERATE),
         COLD_INDIFFERENCE("cold_indifference", "coldIndifference", Severity.MODERATE),
         SELF_DOUBT("self_doubt", "selfDoubt", Severity.ANY),
@@ -160,6 +165,8 @@ public final class MentalCollapseManager implements Listener {
     private final Map<UUID, List<BukkitTask>> tasks = new HashMap<>();
     private final Map<UUID, WanderState> wanderStates = new HashMap<>();
     private final Map<UUID, WeaknessSnapshot> previousSelfDoubtWeakness = new HashMap<>();
+    private final Map<UUID, LightDebuffSnapshot> previousLightLongingEffects = new HashMap<>();
+    private final Map<UUID, NauseaSnapshot> previousNervousVomitingEffects = new HashMap<>();
     private final Map<UUID, Block> arsonTntTargets = new HashMap<>();
     private final Map<UUID, Long> nextArsonTntSearchAt = new HashMap<>();
     private final Map<UUID, Long> nextArsonFireAt = new HashMap<>();
@@ -173,6 +180,9 @@ public final class MentalCollapseManager implements Listener {
      */
     private record ScriptedCrazyTalk(String message, long expiresAt) {}
     private record WeaknessSnapshot(PotionEffect effect) {}
+    private record LightDebuffSnapshot(
+            PotionEffect weakness, PotionEffect miningFatigue, long capturedAtMillis) {}
+    private record NauseaSnapshot(PotionEffect effect, long capturedAtMillis) {}
 
     /** 保存单名玩家当前游荡目标、移动方向和重试间隔。 */
     private static final class WanderState {
@@ -283,6 +293,8 @@ public final class MentalCollapseManager implements Listener {
         if (effect == CollapseEffect.OVEREATING) player.clearActiveItem();
         if (effect == CollapseEffect.PHOTOPHOBIA) player.setFireTicks(0);
         if (effect == CollapseEffect.SELF_DOUBT) clearSelfDoubtWeakness(uuid, player);
+        if (effect == CollapseEffect.NO_LIGHT_LONGING) clearLightLongingDebuffs(uuid, player);
+        if (effect == CollapseEffect.NERVOUS_VOMITING) clearNervousVomiting(uuid, player);
         if (hasBlindnessEffect(effect)) player.removePotionEffect(PotionEffectType.BLINDNESS);
         if (resident != null) {
             resident.clearActiveCollapse();
@@ -302,12 +314,18 @@ public final class MentalCollapseManager implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
-        plugin.getServer().getScheduler().runTask(plugin, () -> resumeCollapse(event.getPlayer()));
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            clearLightLongingDebuffs(event.getPlayer().getUniqueId(), event.getPlayer());
+            resumeCollapse(event.getPlayer());
+        });
     }
 
     @EventHandler
     public void onRespawn(PlayerRespawnEvent event) {
-        plugin.getServer().getScheduler().runTask(plugin, () -> resumeCollapse(event.getPlayer()));
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            clearLightLongingDebuffs(event.getPlayer().getUniqueId(), event.getPlayer());
+            resumeCollapse(event.getPlayer());
+        });
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -321,6 +339,9 @@ public final class MentalCollapseManager implements Listener {
         scriptedCrazyTalk.remove(uuid);
         if (active.get(uuid) == CollapseEffect.OVEREATING) event.getPlayer().clearActiveItem();
         if (active.get(uuid) == CollapseEffect.PHOTOPHOBIA) event.getPlayer().setFireTicks(0);
+        if (active.get(uuid) == CollapseEffect.NO_LIGHT_LONGING) {
+            clearLightLongingDebuffs(uuid, event.getPlayer());
+        }
         clearArsonState(uuid);
         restoreWanderMovement(uuid, event.getPlayer());
         cancelRuntimeTasks(uuid);
@@ -377,6 +398,7 @@ public final class MentalCollapseManager implements Listener {
         UUID uuid = player.getUniqueId();
         if (consumeScriptedCrazyTalk(uuid, event.getMessage())) return;
         if (isActive(uuid, CollapseEffect.CRAZY_TALK)
+                || isActive(uuid, CollapseEffect.CONFESSION)
                 || isActive(uuid, CollapseEffect.COLD_INDIFFERENCE)) {
             event.setCancelled(true);
         }
@@ -555,6 +577,30 @@ public final class MentalCollapseManager implements Listener {
         if (damager instanceof Player player && isCatatonic(player)) event.setCancelled(true);
     }
 
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onNonhumanFearDamage(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof Player victim)
+                || !isActive(victim.getUniqueId(), CollapseEffect.NONHUMAN_FEAR)
+                || !isEligibleNonhumanFearDamage(
+                        isPlayerDamageSource(event.getDamager()), event.getDamage())) {
+            return;
+        }
+        event.setDamage(doubleNonhumanFearDamage(event.getDamage()));
+    }
+
+    static boolean isEligibleNonhumanFearDamage(boolean sourceIsPlayer, double damage) {
+        return !sourceIsPlayer && damage > 0D;
+    }
+
+    static double doubleNonhumanFearDamage(double damage) {
+        return damage * 2D;
+    }
+
+    private static boolean isPlayerDamageSource(Entity damager) {
+        if (damager instanceof Player) return true;
+        return damager instanceof Projectile projectile && projectile.getShooter() instanceof Player;
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onProjectileLaunch(ProjectileLaunchEvent event) {
         if (!(event.getEntity().getShooter() instanceof Player player)) return;
@@ -692,10 +738,19 @@ public final class MentalCollapseManager implements Listener {
         return effectSeverity == Severity.ANY || effectSeverity == collapseSeverity;
     }
 
+    static boolean isExposedToLight(int skyLight, int blockLight,
+                                    int minimumSkyLight, int minimumBlockLight) {
+        return skyLight >= minimumSkyLight || blockLight >= minimumBlockLight;
+    }
+
     static boolean requiresMemeConfiguration(String effectId) {
         return CollapseEffect.SELF_HARM.id.equals(effectId)
                 || CollapseEffect.SELF_DOUBT.id.equals(effectId)
-                || CollapseEffect.FAITH_CRISIS.id.equals(effectId);
+                || CollapseEffect.FAITH_CRISIS.id.equals(effectId)
+                || CollapseEffect.CONFESSION.id.equals(effectId)
+                || CollapseEffect.NO_LIGHT_LONGING.id.equals(effectId)
+                || CollapseEffect.NONHUMAN_FEAR.id.equals(effectId)
+                || CollapseEffect.NERVOUS_VOMITING.id.equals(effectId);
     }
 
     private void beginCollapse(Player player, CollapseEffect effect, boolean newlyTriggered, boolean manuallyTriggered) {
@@ -708,7 +763,9 @@ public final class MentalCollapseManager implements Listener {
         int defaultDurationSeconds = effect == CollapseEffect.WILD_OUTBURST ? 86_400
                 : effect == CollapseEffect.OVEREATING ? 60
                 : effect == CollapseEffect.PHOTOPHOBIA ? 300
-                : effect == CollapseEffect.SELF_DOUBT ? 300 : 180;
+                : effect == CollapseEffect.SELF_DOUBT ? 300
+                : effect == CollapseEffect.NONHUMAN_FEAR ? 600
+                : effect == CollapseEffect.NERVOUS_VOMITING ? 300 : 180;
         int maximumDurationSeconds = effect == CollapseEffect.OVEREATING ? 60 : 86_400;
         int durationSeconds = config == null ? defaultDurationSeconds
                 : Math.max(1, Math.min(maximumDurationSeconds,
@@ -741,6 +798,12 @@ public final class MentalCollapseManager implements Listener {
             if (previousEffect == CollapseEffect.SELF_DOUBT) {
                 clearSelfDoubtWeakness(player.getUniqueId(), player);
             }
+            if (previousEffect == CollapseEffect.NO_LIGHT_LONGING) {
+                clearLightLongingDebuffs(player.getUniqueId(), player);
+            }
+            if (previousEffect == CollapseEffect.NERVOUS_VOMITING) {
+                clearNervousVomiting(player.getUniqueId(), player);
+            }
             if (!resident.getActiveCollapseId().isBlank() || resident.hasFlag(MANUAL_COLLAPSE_FLAG)) {
                 resident.clearActiveCollapse();
                 resident.removeFlag(MANUAL_COLLAPSE_FLAG);
@@ -771,6 +834,12 @@ public final class MentalCollapseManager implements Listener {
             }
             if (effect == CollapseEffect.SELF_DOUBT) {
                 clearSelfDoubtWeakness(player.getUniqueId(), player);
+            }
+            if (effect == CollapseEffect.NO_LIGHT_LONGING) {
+                clearLightLongingDebuffs(player.getUniqueId(), player);
+            }
+            if (effect == CollapseEffect.NERVOUS_VOMITING) {
+                clearNervousVomiting(player.getUniqueId(), player);
             }
             resident.clearActiveCollapse();
             resident.removeFlag(MANUAL_COLLAPSE_FLAG);
@@ -807,6 +876,12 @@ public final class MentalCollapseManager implements Listener {
         if (effect == CollapseEffect.SELF_DOUBT) {
             clearSelfDoubtWeakness(uuid, player);
         }
+        if (effect == CollapseEffect.NO_LIGHT_LONGING) {
+            clearLightLongingDebuffs(uuid, player);
+        }
+        if (effect == CollapseEffect.NERVOUS_VOMITING) {
+            clearNervousVomiting(uuid, player);
+        }
         resident.clearActiveCollapse();
         resident.removeFlag(MANUAL_COLLAPSE_FLAG);
         plugin.getResidentManager().saveResident(resident);
@@ -837,11 +912,30 @@ public final class MentalCollapseManager implements Listener {
                 trackTask(uuid, Bukkit.getScheduler().runTaskTimer(
                         plugin, () -> playGhastSound(uuid), interval, interval));
             }
-            case CRAZY_TALK -> {
+            case NO_LIGHT_LONGING -> {
+                long interval = config == null ? 20L
+                        : Math.max(1L, Math.min(200L,
+                                config.getLong(path + "exposureCheckIntervalTicks", 20L)));
+                lightLongingTick(uuid, expiresAt);
+                trackTask(uuid, Bukkit.getScheduler().runTaskTimer(
+                        plugin, () -> lightLongingTick(uuid, expiresAt), interval, interval));
+            }
+            case NONHUMAN_FEAR -> { }
+            case NERVOUS_VOMITING -> {
+                previousNervousVomitingEffects.putIfAbsent(uuid,
+                        new NauseaSnapshot(
+                                newlyTriggered ? player.getPotionEffect(PotionEffectType.NAUSEA) : null,
+                                System.currentTimeMillis()));
+                player.addPotionEffect(new PotionEffect(
+                        PotionEffectType.NAUSEA,
+                        (int) Math.min(Integer.MAX_VALUE, remainingTicks),
+                        0, true, false, true), true);
+            }
+            case CRAZY_TALK, CONFESSION -> {
                 long interval = config == null ? 20L * 15
                         : Math.max(20L, config.getLong(path + "intervalSeconds", 15L) * 20L);
                 trackTask(uuid, Bukkit.getScheduler().runTaskTimer(plugin,
-                        () -> sendRandomMessage(uuid), interval, interval));
+                        () -> sendRandomMessage(uuid, effect), interval, interval));
             }
             case INSULTING_PLEASURE -> {
                 long interval = config == null ? 20L * 15
@@ -1583,18 +1677,97 @@ public final class MentalCollapseManager implements Listener {
         player.setVelocity(new Vector(0, velocity.getY(), 0));
     }
 
-    private void sendRandomMessage(UUID uuid) {
+    private void sendRandomMessage(UUID uuid, CollapseEffect effect) {
         Player player = Bukkit.getPlayer(uuid);
-        if (player == null || !isActive(uuid, CollapseEffect.CRAZY_TALK)) return;
+        if (player == null || !isActive(uuid, effect)) return;
         var config = plugin.getIdeologyConfig();
         List<String> messages = config == null ? List.of()
-                : config.getStringList("mood.collapse.effects.crazyTalk.messages");
+                : config.getStringList("mood.collapse.effects." + effect.configKey + ".messages");
         if (messages.isEmpty()) return;
         String message = messages.get(ThreadLocalRandom.current().nextInt(messages.size()));
         if (message != null && !message.isBlank() && !message.startsWith("/")) {
             scriptedCrazyTalk.put(uuid, new ScriptedCrazyTalk(message, System.currentTimeMillis() + 5_000L));
             player.chat(message);
         }
+    }
+
+    private void lightLongingTick(UUID uuid, long expiresAt) {
+        Player player = Bukkit.getPlayer(uuid);
+        if (player == null || !player.isOnline() || !isActive(uuid, CollapseEffect.NO_LIGHT_LONGING)) {
+            clearLightLongingDebuffs(uuid, player);
+            return;
+        }
+
+        var config = plugin.getIdeologyConfig();
+        String path = "mood.collapse.effects.noLightLonging.";
+        int minimumSkyLight = config == null ? 1
+                : Math.max(1, Math.min(15, config.getInt(path + "minimumSkyLight", 1)));
+        int minimumBlockLight = config == null ? 8
+                : Math.max(1, Math.min(15, config.getInt(path + "minimumBlockLight", 8)));
+        Block eyeBlock = player.getEyeLocation().getBlock();
+        if (!isExposedToLight(eyeBlock.getLightFromSky(), eyeBlock.getLightFromBlocks(),
+                minimumSkyLight, minimumBlockLight)) {
+            clearLightLongingDebuffs(uuid, player);
+            return;
+        }
+
+        previousLightLongingEffects.computeIfAbsent(uuid,
+                ignored -> new LightDebuffSnapshot(
+                        player.getPotionEffect(PotionEffectType.WEAKNESS),
+                        player.getPotionEffect(PotionEffectType.MINING_FATIGUE),
+                        System.currentTimeMillis()));
+        int weaknessLevel = config == null ? 5
+                : Math.max(1, Math.min(255, config.getInt(path + "weaknessLevel", 5)));
+        int miningFatigueLevel = config == null ? 5
+                : Math.max(1, Math.min(255, config.getInt(path + "miningFatigueLevel", 5)));
+        long remainingTicks = Math.max(1L, (expiresAt - System.currentTimeMillis()) * 20L / 1000L);
+        long refreshDurationTicks = Math.max(40L,
+                Math.max(1L, Math.min(200L,
+                        config == null ? 20L : config.getLong(path + "exposureCheckIntervalTicks", 20L))) * 2L);
+        int durationTicks = (int) Math.min(remainingTicks, refreshDurationTicks);
+        player.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, durationTicks,
+                weaknessLevel - 1, true, false, true), true);
+        player.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, durationTicks,
+                miningFatigueLevel - 1, true, false, true), true);
+    }
+
+    private void clearLightLongingDebuffs(UUID uuid, Player player) {
+        if (player == null) return;
+        LightDebuffSnapshot previous = previousLightLongingEffects.remove(uuid);
+        if (previous == null) return;
+        player.removePotionEffect(PotionEffectType.WEAKNESS);
+        player.removePotionEffect(PotionEffectType.MINING_FATIGUE);
+        long elapsedTicks = Math.max(0L,
+                (System.currentTimeMillis() - previous.capturedAtMillis()) / 50L);
+        restoreLightLongingEffect(player, previous.weakness(), elapsedTicks);
+        restoreLightLongingEffect(player, previous.miningFatigue(), elapsedTicks);
+    }
+
+    private void clearNervousVomiting(UUID uuid, Player player) {
+        if (player == null) return;
+        NauseaSnapshot previous = previousNervousVomitingEffects.remove(uuid);
+        player.removePotionEffect(PotionEffectType.NAUSEA);
+        if (previous == null || previous.effect() == null) return;
+
+        long elapsedTicks = Math.max(0L,
+                (System.currentTimeMillis() - previous.capturedAtMillis()) / 50L);
+        long remainingTicks = previous.effect().getDuration() - elapsedTicks;
+        if (remainingTicks <= 0L) return;
+        PotionEffect restored = new PotionEffect(PotionEffectType.NAUSEA,
+                (int) Math.min(Integer.MAX_VALUE, remainingTicks),
+                previous.effect().getAmplifier(), previous.effect().isAmbient(),
+                previous.effect().hasParticles(), previous.effect().hasIcon());
+        player.addPotionEffect(restored, true);
+    }
+
+    private void restoreLightLongingEffect(Player player, PotionEffect previous, long elapsedTicks) {
+        if (previous == null) return;
+        long remainingTicks = previous.getDuration() - elapsedTicks;
+        if (remainingTicks <= 0L) return;
+        PotionEffect restored = new PotionEffect(previous.getType(),
+                (int) Math.min(Integer.MAX_VALUE, remainingTicks), previous.getAmplifier(),
+                previous.isAmbient(), previous.hasParticles(), previous.hasIcon());
+        player.addPotionEffect(restored, true);
     }
 
     private void sendRandomInsult(UUID uuid) {
@@ -1726,9 +1899,18 @@ public final class MentalCollapseManager implements Listener {
             if (runningEffect == CollapseEffect.SELF_DOUBT) {
                 clearSelfDoubtWeakness(uuid, player);
             }
+            if (runningEffect == CollapseEffect.NO_LIGHT_LONGING) {
+                clearLightLongingDebuffs(uuid, player);
+            }
+            if (runningEffect == CollapseEffect.NERVOUS_VOMITING) {
+                clearNervousVomiting(uuid, player);
+            }
             return;
         }
         CollapseEffect effect = CollapseEffect.fromId(resident.getActiveCollapseId());
+        if (effect == CollapseEffect.NO_LIGHT_LONGING) {
+            clearLightLongingDebuffs(uuid, player);
+        }
         if (effect == CollapseEffect.WILD_OUTBURST
                 && (player == null || !isInventoryEmpty(player))) {
             long expiresAt = System.currentTimeMillis()
@@ -1752,6 +1934,12 @@ public final class MentalCollapseManager implements Listener {
         }
         if (effect == CollapseEffect.SELF_DOUBT) {
             clearSelfDoubtWeakness(uuid, player);
+        }
+        if (effect == CollapseEffect.NO_LIGHT_LONGING) {
+            clearLightLongingDebuffs(uuid, player);
+        }
+        if (effect == CollapseEffect.NERVOUS_VOMITING) {
+            clearNervousVomiting(uuid, player);
         }
         boolean manuallyTriggered = resident.hasFlag(MANUAL_COLLAPSE_FLAG);
         resident.clearActiveCollapse();
@@ -1870,6 +2058,9 @@ public final class MentalCollapseManager implements Listener {
         if (active.get(uuid) == CollapseEffect.PHOTOPHOBIA) {
             Player player = Bukkit.getPlayer(uuid);
             if (player != null) player.setFireTicks(0);
+        }
+        if (active.get(uuid) == CollapseEffect.NO_LIGHT_LONGING) {
+            clearLightLongingDebuffs(uuid, Bukkit.getPlayer(uuid));
         }
         nextBingeEatAt.remove(uuid);
         clearArsonState(uuid);

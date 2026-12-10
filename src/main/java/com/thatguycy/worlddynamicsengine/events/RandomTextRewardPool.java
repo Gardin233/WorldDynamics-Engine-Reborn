@@ -207,10 +207,22 @@ final class RandomTextRewardPool {
         if (exactMatch != null) {
             return exactMatch == material;
         }
-        if (normalized.indexOf('*') < 0 && normalized.indexOf('?') < 0) {
+        return matchesPattern(material.name(), normalized);
+    }
+
+    static boolean matchesPattern(String value, String pattern) {
+        if (value == null || value.isBlank() || pattern == null || pattern.isBlank()) {
             return false;
         }
-        return matchesGlob(material.name(), normalized);
+        String normalizedValue = value.trim().toUpperCase(Locale.ROOT);
+        String normalizedPattern = pattern.trim().toUpperCase(Locale.ROOT);
+        if (normalizedValue.equals(normalizedPattern)) {
+            return true;
+        }
+        if (normalizedPattern.indexOf('*') < 0 && normalizedPattern.indexOf('?') < 0) {
+            return false;
+        }
+        return matchesGlob(normalizedValue, normalizedPattern);
     }
 
     private static boolean matchesAnyFilter(Material material, List<String> filters) {
@@ -315,17 +327,22 @@ final class RandomTextRewardPool {
     /**
      * 保存单项货币或物品奖励的完整数据。
      */
-    record Reward(BigDecimal money, List<ItemStack> items) {
+    record Reward(BigDecimal money, List<ItemStack> items, String weaponText) {
         Reward {
             money = money == null ? BigDecimal.ZERO : money.max(BigDecimal.ZERO)
                     .setScale(2, RoundingMode.HALF_UP);
             items = items == null ? List.of()
                     : items.stream().filter(item -> item != null && !item.getType().isAir())
                     .map(ItemStack::clone).toList();
+            weaponText = weaponText == null ? "" : weaponText.trim();
+        }
+
+        Reward(BigDecimal money, List<ItemStack> items) {
+            this(money, items, "");
         }
 
         Reward(BigDecimal money, ItemStack item) {
-            this(money, item == null ? List.of() : List.of(item));
+            this(money, item == null ? List.of() : List.of(item), "");
         }
 
         @Override
@@ -352,7 +369,8 @@ final class RandomTextRewardPool {
                 }
                 names.add(item.getAmount() + "x " + name);
             }
-            return String.join(", ", names);
+            String itemNames = String.join(", ", names);
+            return weaponText.isBlank() ? itemNames : itemNames + " - " + weaponText;
         }
     }
 }

@@ -147,6 +147,7 @@ public class HelpCommand implements CommandExecutor {
                 add(lines, plugin, "/wde org declarewar <集团> <国家> <理由>", "help_cmd_org_declarewar");
                 add(lines, plugin, "/wde org votewar <集团> <国家> <yes|no>", "help_cmd_org_votewar");
                 add(lines, plugin, "/wde org sanction <集团> <国家> <enabled|disabled>", "help_cmd_org_sanction");
+                add(lines, plugin, "/wde org discount <贸易联盟> <propose <0-95>|vote <yes|no>>", "help_cmd_org_discount");
                 add(lines, plugin, "/wde org deposit <集团> <金额>", "help_cmd_org_deposit");
                 add(lines, plugin, "/wde org withdraw <集团> <金额>", "help_cmd_org_withdraw");
                 add(lines, plugin, "/wde org leave <集团>", "help_cmd_org_leave_restricted");
@@ -375,9 +376,10 @@ public class HelpCommand implements CommandExecutor {
         lines.add(TextColors.YELLOW + "/wde org applynation <orgname>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_org_applynation"));
         lines.add(TextColors.YELLOW + "/wde org votejoin <orgname> <nation> <yes|no>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_org_votejoin"));
         lines.add(TextColors.YELLOW + "/wde org reviewjoin <orgname> <nation> <accept|reject>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_org_reviewjoin"));
-        lines.add(TextColors.YELLOW + "/wde org declarewar <orgname> <nation> <reason>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_org_declarewar"));
+lines.add(TextColors.YELLOW + "/wde org declarewar <orgname> <nation> <reason>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_org_declarewar"));
         lines.add(TextColors.YELLOW + "/wde org votewar <orgname> <nation> <yes|no>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_org_votewar"));
-        lines.add(TextColors.YELLOW + "/wde org sanction <orgname> <nation> <enabled|disabled>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_org_sanction"));
+        lines.add(TextColors.YELLOW + "/wde org sanction <orgname> <nation> <enabled/disabled>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_org_sanction"));
+        lines.add(TextColors.YELLOW + "/wde org discount <trade alliance> <propose <0-95>|vote <yes|no>>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_org_discount"));
         lines.add(TextColors.YELLOW + "/wde org deposit <orgname> <amount>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_org_deposit"));
         lines.add(TextColors.YELLOW + "/wde org withdraw <orgname> <amount>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_org_withdraw"));
         lines.add(TextColors.YELLOW + "/wde org leave <orgname>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_org_leave_restricted"));

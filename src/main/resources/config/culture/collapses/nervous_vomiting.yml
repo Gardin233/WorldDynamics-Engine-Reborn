@@ -1,0 +1,5 @@
+id: nervous_vomiting
+enabled: true
+severity: any
+weight: 1.0
+durationSeconds: 300

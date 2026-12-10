@@ -43,6 +43,10 @@ final class TynanTextComposer {
     }
 
     List<TynanGeneratedText> generate(TynanCompositionRequest request) {
+        return generate(request, List.of());
+    }
+
+    List<TynanGeneratedText> generate(TynanCompositionRequest request, List<String> fullNamePool) {
         Map<String, Object> tale = findById(list(data.get("tales")), request.taleId());
         Map<String, Object> carrier = findById(list(data.get("carriers")), request.carrierId());
         if (tale == null) {
@@ -52,12 +56,13 @@ final class TynanTextComposer {
             throw new IllegalArgumentException("Unknown or unavailable Tynan carrier: " + request.carrierId());
         }
 
+        List<String> namePool = normalizeNamePool(fullNamePool);
         List<TynanGeneratedText> results = new ArrayList<>();
         for (int index = 0; index < request.count(); index++) {
             long seed = request.seed().isBlank()
                     ? System.currentTimeMillis() + index * 9973L
                     : hashSeed(request.seed() + "#" + index);
-            results.add(generateOne(tale, carrier, request, seed));
+            results.add(generateOne(tale, carrier, request, seed, namePool));
         }
         return List.copyOf(results);
     }
@@ -274,7 +279,8 @@ final class TynanTextComposer {
     }
 
     private TynanGeneratedText generateOne(Map<String, Object> tale, Map<String, Object> carrier,
-                                           TynanCompositionRequest request, long seed) {
+                                           TynanCompositionRequest request, long seed,
+                                           List<String> fullNamePool) {
         String lang = request.language();
         Random random = new Random(seed);
         boolean hasTaleRules = hasTaleRules(tale);
@@ -286,7 +292,8 @@ final class TynanTextComposer {
 
         Map<String, List<BiText>> ruleIndex = buildRuleIndex(
                 tale, useTale, string(carrier.get("rulePackId")));
-        Map<String, String> context = hydrateContext(request.slots(), tale, lang, seed);
+        Map<String, String> context = hydrateContext(
+                request.slots(), tale, lang, seed, fullNamePool);
         Map<String, Object> artStyle = findArtStyle(request.artStyle(), lang);
         if (artStyle != null) {
             context.put("artstyle_adj", localized(
@@ -551,7 +558,7 @@ final class TynanTextComposer {
     }
 
     private Map<String, String> hydrateContext(Map<String, String> rawSlots,
-                                               Map<String, Object> tale, String language, long seed) {
+            Map<String, Object> tale, String language, long seed, List<String> fullNamePool) {
         Map<String, String> context = new LinkedHashMap<>();
         rawSlots.forEach((key, value) -> {
             if (key != null && value != null && !value.trim().isEmpty()) {
@@ -576,16 +583,27 @@ final class TynanTextComposer {
             addPrefixFromToken(prefixes, key);
         }
         for (String prefix : prefixes) {
-            ensurePersonDefaults(context, prefix, language);
+            long nameSeed = seed ^ prefix.toLowerCase(Locale.ROOT).hashCode();
+            ensurePersonDefaults(context, prefix, language, fullNamePool, new Random(nameSeed));
+        }
+        if (!fullNamePool.isEmpty()) {
+            context.putIfAbsent("NamePerson",
+                    fullNamePool.get(new Random(seed ^ 0x4E414D4550455253L)
+                            .nextInt(fullNamePool.size())));
         }
         context.putIfAbsent("sculpture", "zh".equals(language) ? "雕塑" : "sculpture");
         return context;
     }
 
-    private void ensurePersonDefaults(Map<String, String> context, String prefix, String language) {
+    private void ensurePersonDefaults(Map<String, String> context, String prefix, String language,
+                                      List<String> fullNamePool, Random random) {
         String fullName = fallback(
                 lookupPersonField(context, prefix, "nameFull"),
                 lookupPersonField(context, prefix, "nameDef"));
+        // Towny player names are complete names, so keep each one intact in every name slot.
+        if (fullName.isBlank() && !fullNamePool.isEmpty()) {
+            fullName = fullNamePool.get(random.nextInt(fullNamePool.size()));
+        }
         if (fullName.isBlank()) {
             return;
         }
@@ -604,6 +622,18 @@ final class TynanTextComposer {
         context.putIfAbsent(canonical + "_pronoun", "zh".equals(language) ? "他" : "he");
         context.putIfAbsent(canonical + "_possessive", "zh".equals(language) ? "他的" : "his");
         context.putIfAbsent(canonical + "_objective", "zh".equals(language) ? "他" : "him");
+    }
+
+    private List<String> normalizeNamePool(List<String> fullNamePool) {
+        if (fullNamePool == null || fullNamePool.isEmpty()) {
+            return List.of();
+        }
+        return fullNamePool.stream()
+                .filter(java.util.Objects::nonNull)
+                .map(String::trim)
+                .filter(name -> !name.isEmpty())
+                .distinct()
+                .toList();
     }
 
     private String lookupPersonField(Map<String, String> context, String prefix, String field) {

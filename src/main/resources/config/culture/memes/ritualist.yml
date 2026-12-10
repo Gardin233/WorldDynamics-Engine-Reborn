@@ -3,5 +3,7 @@ title: "仪式热忱"
 color: "&d"
 description: "宇宙尚有广大潜能。借助仪式，我们方能对它有所了解，进而驾驭其中的力量。"
 moodEffects:
+  inspiration:
+    - ritual_immersion
   collapse:
     - dark_vision

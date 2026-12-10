@@ -18,6 +18,8 @@
         <paper.version>1.21.11-R0.1-SNAPSHOT</paper.version>
         <towny.version>pra46LOM</towny.version>
         <vaultunlocked.api.version>2.15</vaultunlocked.api.version>
+        <quickshop.bukkit.version>6.3.0.1</quickshop.bukkit.version>
+        <quickshop.common.version>6.3.0.0</quickshop.common.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
     <url>https://github.com/stoleyourharvs/WorldDynamics-Engine</url>
@@ -85,6 +87,10 @@
             <url>https://repo.codemc.io/repository/maven-public/</url>
         </repository>
         <repository>
+            <id>quickshop-hikari-repo</id>
+            <url>https://repo.codemc.io/repository/ghost-chu/</url>
+        </repository>
+        <repository>
             <id>jitpack.io</id>
             <url>https://jitpack.io</url>
         </repository>
@@ -112,6 +118,18 @@
             <groupId>io.papermc.paper</groupId>
             <artifactId>paper-api</artifactId>
             <version>${paper.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.ghostchu</groupId>
+            <artifactId>quickshop-bukkit</artifactId>
+            <version>${quickshop.bukkit.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.ghostchu</groupId>
+            <artifactId>quickshop-common</artifactId>
+            <version>${quickshop.common.version}</version>
             <scope>provided</scope>
         </dependency>
         <dependency>

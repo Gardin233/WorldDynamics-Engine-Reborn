@@ -1,6 +1,7 @@
 package com.thatguycy.worlddynamicsengine.manager.ideology.ritual;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
+import com.thatguycy.worlddynamicsengine.manager.ideology.inspiration.InspirationManager;
 import com.thatguycy.worlddynamicsengine.manager.storage.DataStorageManager;
 import com.thatguycy.worlddynamicsengine.model.IdeologyRitualDefinition;
 import com.thatguycy.worlddynamicsengine.model.WDEChurch;
@@ -432,6 +433,7 @@ public final class IdeologyRitualManager {
         WDEreligion ideology = plugin.getReligionManager().getReligion(definition.getIdeologyName());
         if (ideology == null || participants == null || participants.isEmpty()) return 0D;
         double weight = 0D;
+        InspirationManager inspirations = plugin.getInspirationManager();
         for (Player participant : participants) {
             UUID uuid = participant.getUniqueId();
             double participantWeight = template.followerWeight();
@@ -446,8 +448,19 @@ public final class IdeologyRitualManager {
                     && plugin.getIdeologyChurchManager().isChurchHead(uuid)) {
                 participantWeight = Math.max(participantWeight, template.synodalChurchHeadWeight());
             }
+            boolean ritualImmersionApplied = participantWeight > 0D && inspirations != null
+                    && inspirations.consumeRitualImmersionCharge(participant);
+            participantWeight = applyRitualImmersionBonus(participantWeight, ritualImmersionApplied);
             weight += participantWeight;
         }
+        return clampRitualWeight(weight);
+    }
+
+    static double applyRitualImmersionBonus(double participantWeight, boolean inspired) {
+        return inspired ? participantWeight * 2D : participantWeight;
+    }
+
+    static double clampRitualWeight(double weight) {
         return Math.max(0D, Math.min(1D, weight));
     }
 

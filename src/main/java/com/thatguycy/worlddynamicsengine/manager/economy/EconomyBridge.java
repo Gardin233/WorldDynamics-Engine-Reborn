@@ -12,10 +12,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import net.milkbowl.vault.economy.Economy;
+import net.milkbowl.vault2.economy.Economy;
+import net.milkbowl.vault2.economy.EconomyResponse;
 import org.bukkit.entity.Player;
 import org.bukkit.OfflinePlayer;
-import org.bukkit.plugin.RegisteredServiceProvider;
 
 /**
  * 封装 Vault 经济与多货币折算、收费及补收，严格区分币种大小写并提供退款所需记录。
@@ -69,25 +69,24 @@ public class EconomyBridge {
     }
 
     private final WorldDynamicsEngine plugin;
-    private final Economy legacyEconomy;
-    private final Object modernEconomy;
-    private final Class<?> modernEconomyClass;
+    private final Economy modernEconomy;
+    private final Object legacyEconomy;
     private final String pluginName;
     private final String defaultCurrency;
     private final Map<String, BigDecimal> exchangeRates;
 
-    public EconomyBridge(WorldDynamicsEngine plugin, Economy legacyEconomy, String defaultCurrency, Map<String, BigDecimal> exchangeRates) {
+    public EconomyBridge(WorldDynamicsEngine plugin, Economy modernEconomy, Object legacyEconomy,
+            String defaultCurrency, Map<String, BigDecimal> exchangeRates) {
         this.plugin = plugin;
+        this.modernEconomy = modernEconomy;
         this.legacyEconomy = legacyEconomy;
-        this.modernEconomy = resolveModernEconomy(plugin);
-        this.modernEconomyClass = resolveModernEconomyClass();
         this.pluginName = plugin.getDescription().getName();
         this.defaultCurrency = (defaultCurrency == null || defaultCurrency.isBlank()) ? "default" : defaultCurrency.trim();
         this.exchangeRates = Collections.unmodifiableMap(new LinkedHashMap<>(exchangeRates));
     }
 
     public boolean hasProvider() {
-        return legacyEconomy != null;
+        return modernEconomy != null || legacyEconomy != null;
     }
 
     public boolean hasModernEconomy() {
@@ -118,14 +117,17 @@ public class EconomyBridge {
         BigDecimal safeAmount = amount == null ? BigDecimal.ZERO : amount;
         String resolvedCurrency = normalizeCurrency(currency);
         if (modernEconomy != null) {
-            Object formatted = invokeModern("format", new Class[]{String.class, BigDecimal.class, String.class}, pluginName, safeAmount, resolvedCurrency);
-            if (formatted instanceof String value && !value.isBlank()) {
-                return value;
+            String formatted = modernEconomy.format(pluginName, safeAmount, resolvedCurrency);
+            if (formatted != null && !formatted.isBlank()) {
+                return formatted;
             }
         }
 
         if (legacyEconomy != null) {
-            return legacyEconomy.format(safeAmount.doubleValue());
+            Object formatted = invokeLegacy("format", new Class[]{double.class}, safeAmount.doubleValue());
+            if (formatted instanceof String value && !value.isBlank()) {
+                return value;
+            }
         }
 
         return safeAmount.setScale(2, RoundingMode.HALF_UP).toPlainString() + " " + resolvedCurrency;
@@ -135,7 +137,7 @@ public class EconomyBridge {
         if (charge == null || charge.isFree()) {
             return true;
         }
-        if (player == null || legacyEconomy == null) {
+        if (player == null || !hasProvider()) {
             return false;
         }
         if (!supportsExactCurrency(charge.currency())) {
@@ -143,29 +145,21 @@ public class EconomyBridge {
         }
 
         if (modernEconomy != null) {
-            Object value = invokeModern(
-                    "has",
-                    new Class[]{String.class, UUID.class, String.class, String.class, BigDecimal.class},
-                    pluginName,
-                    player.getUniqueId(),
-                    getWorldName(player),
-                    normalizeCurrency(charge.currency()),
-                    charge.amount()
-            );
-            if (value instanceof Boolean supported) {
-                return supported;
-            }
+            return modernEconomy.has(pluginName, player.getUniqueId(), getWorldName(player),
+                    normalizeCurrency(charge.currency()), charge.amount());
         }
 
         return normalizeCurrency(charge.currency()).equals(defaultCurrency)
-                && legacyEconomy.has(player, charge.amount().doubleValue());
+                && Boolean.TRUE.equals(invokeLegacy("has",
+                        new Class[]{OfflinePlayer.class, double.class},
+                        player, charge.amount().doubleValue()));
     }
 
     public TransactionResult withdraw(Player player, Charge charge) {
         if (charge == null || charge.isFree()) {
             return TransactionResult.success(BigDecimal.ZERO);
         }
-        if (player == null || legacyEconomy == null) {
+        if (player == null || !hasProvider()) {
             return TransactionResult.failure("Economy provider missing.");
         }
         if (!supportsExactCurrency(charge.currency())) {
@@ -173,35 +167,23 @@ public class EconomyBridge {
         }
 
         if (modernEconomy != null) {
-            Object response = invokeModern(
-                    "withdraw",
-                    new Class[]{String.class, UUID.class, String.class, String.class, BigDecimal.class},
-                    pluginName,
-                    player.getUniqueId(),
-                    getWorldName(player),
-                    normalizeCurrency(charge.currency()),
-                    charge.amount()
-            );
-            TransactionResult modernResult = mapModernResponse(response);
-            if (modernResult != null) {
-                return modernResult;
-            }
+            return mapModernResponse(modernEconomy.withdraw(pluginName, player.getUniqueId(),
+                    getWorldName(player), normalizeCurrency(charge.currency()), charge.amount()));
         }
 
         if (!normalizeCurrency(charge.currency()).equals(defaultCurrency)) {
             return TransactionResult.failure("Currency withdrawal failed.");
         }
-        net.milkbowl.vault.economy.EconomyResponse response = legacyEconomy.withdrawPlayer(player, charge.amount().doubleValue());
-        return response.transactionSuccess()
-                ? TransactionResult.success(BigDecimal.valueOf(response.balance))
-                : TransactionResult.failure(response.errorMessage);
+        return mapLegacyResponse(invokeLegacy("withdrawPlayer",
+                new Class[]{OfflinePlayer.class, double.class},
+                player, charge.amount().doubleValue()));
     }
 
     public TransactionResult withdraw(UUID playerUuid, String worldName, Charge charge) {
         if (charge == null || charge.isFree()) {
             return TransactionResult.success(BigDecimal.ZERO);
         }
-        if (playerUuid == null || legacyEconomy == null) {
+        if (playerUuid == null || !hasProvider()) {
             return TransactionResult.failure("Economy provider missing.");
         }
         if (!supportsExactCurrency(charge.currency())) {
@@ -209,29 +191,18 @@ public class EconomyBridge {
         }
 
         if (modernEconomy != null) {
-            Object response = invokeModern(
-                    "withdraw",
-                    new Class[]{String.class, UUID.class, String.class, String.class, BigDecimal.class},
-                    pluginName,
-                    playerUuid,
+            return mapModernResponse(modernEconomy.withdraw(pluginName, playerUuid,
                     worldName == null ? "" : worldName,
-                    normalizeCurrency(charge.currency()),
-                    charge.amount()
-            );
-            TransactionResult modernResult = mapModernResponse(response);
-            if (modernResult != null) {
-                return modernResult;
-            }
+                    normalizeCurrency(charge.currency()), charge.amount()));
         }
 
         if (!normalizeCurrency(charge.currency()).equals(defaultCurrency)) {
             return TransactionResult.failure("Currency withdrawal failed.");
         }
         OfflinePlayer offlinePlayer = plugin.getServer().getOfflinePlayer(playerUuid);
-        net.milkbowl.vault.economy.EconomyResponse response = legacyEconomy.withdrawPlayer(offlinePlayer, charge.amount().doubleValue());
-        return response.transactionSuccess()
-                ? TransactionResult.success(BigDecimal.valueOf(response.balance))
-                : TransactionResult.failure(response.errorMessage);
+        return mapLegacyResponse(invokeLegacy("withdrawPlayer",
+                new Class[]{OfflinePlayer.class, double.class},
+                offlinePlayer, charge.amount().doubleValue()));
     }
 
     public TransactionResult deposit(Player player, BigDecimal amount) {
@@ -254,10 +225,9 @@ public class EconomyBridge {
             return TransactionResult.success(BigDecimal.ZERO);
         }
         if (modernEconomy != null) {
-            TransactionResult result = mapModernResponse(invokeModern("withdraw",
-                    new Class[]{String.class, UUID.class, String.class, String.class, BigDecimal.class},
-                    pluginName, uuid, world, normalizeCurrency(charge.currency()), charge.amount()));
-            return result == null ? TransactionResult.failure("Currency withdrawal failed.") : result;
+            return mapModernResponse(modernEconomy.withdraw(pluginName, uuid,
+                    world == null ? "" : world,
+                    normalizeCurrency(charge.currency()), charge.amount()));
         }
         return withdraw(uuid, world, charge);
     }
@@ -270,16 +240,13 @@ public class EconomyBridge {
             return TransactionResult.success(BigDecimal.ZERO);
         }
         if (modernEconomy != null) {
-            TransactionResult result = mapModernResponse(invokeModern("deposit",
-                    new Class[]{String.class, UUID.class, String.class, String.class, BigDecimal.class},
-                    pluginName, uuid, world, normalizeCurrency(charge.currency()), charge.amount()));
-            return result == null ? TransactionResult.failure("Currency deposit failed.") : result;
+            return mapModernResponse(modernEconomy.deposit(pluginName, uuid,
+                    world == null ? "" : world,
+                    normalizeCurrency(charge.currency()), charge.amount()));
         }
-        var response = legacyEconomy.depositPlayer(plugin.getServer().getOfflinePlayer(uuid),
-                charge.amount().doubleValue());
-        return response.transactionSuccess()
-                ? TransactionResult.success(BigDecimal.valueOf(response.balance))
-                : TransactionResult.failure(response.errorMessage);
+        return mapLegacyResponse(invokeLegacy("depositPlayer",
+                new Class[]{OfflinePlayer.class, double.class},
+                plugin.getServer().getOfflinePlayer(uuid), charge.amount().doubleValue()));
     }
 
     public TransactionResult deposit(Player player, BigDecimal amount, String currency) {
@@ -287,7 +254,7 @@ public class EconomyBridge {
         if (safeAmount.compareTo(BigDecimal.ZERO) <= 0) {
             return TransactionResult.success(BigDecimal.ZERO);
         }
-        if (player == null || legacyEconomy == null) {
+        if (player == null || !hasProvider()) {
             return TransactionResult.failure("Economy provider missing.");
         }
         if (!supportsExactCurrency(currency)) {
@@ -295,28 +262,16 @@ public class EconomyBridge {
         }
 
         if (modernEconomy != null) {
-            Object response = invokeModern(
-                    "deposit",
-                    new Class[]{String.class, UUID.class, String.class, String.class, BigDecimal.class},
-                    pluginName,
-                    player.getUniqueId(),
-                    getWorldName(player),
-                    normalizeCurrency(currency),
-                    safeAmount
-            );
-            TransactionResult modernResult = mapModernResponse(response);
-            if (modernResult != null) {
-                return modernResult;
-            }
+            return mapModernResponse(modernEconomy.deposit(pluginName, player.getUniqueId(),
+                    getWorldName(player), normalizeCurrency(currency), safeAmount));
         }
 
         if (!normalizeCurrency(currency).equals(defaultCurrency)) {
             return TransactionResult.failure("Currency deposit failed.");
         }
-        net.milkbowl.vault.economy.EconomyResponse response = legacyEconomy.depositPlayer(player, safeAmount.doubleValue());
-        return response.transactionSuccess()
-                ? TransactionResult.success(BigDecimal.valueOf(response.balance))
-                : TransactionResult.failure(response.errorMessage);
+        return mapLegacyResponse(invokeLegacy("depositPlayer",
+                new Class[]{OfflinePlayer.class, double.class},
+                player, safeAmount.doubleValue()));
     }
 
     public BigDecimal getBalance(Player player) {
@@ -324,7 +279,7 @@ public class EconomyBridge {
     }
 
     public BigDecimal getBalance(Player player, String currency) {
-        if (player == null || legacyEconomy == null) {
+        if (player == null || !hasProvider()) {
             return BigDecimal.ZERO;
         }
         if (!supportsExactCurrency(currency)) {
@@ -332,25 +287,20 @@ public class EconomyBridge {
         }
 
         if (modernEconomy != null) {
-            Object value = invokeModern(
-                    "balance",
-                    new Class[]{String.class, UUID.class, String.class, String.class},
-                    pluginName,
-                    player.getUniqueId(),
-                    getWorldName(player),
-                    normalizeCurrency(currency)
-            );
-            if (value instanceof BigDecimal bigDecimal) {
-                return bigDecimal;
-            }
+            BigDecimal balance = modernEconomy.getBalance(pluginName, player.getUniqueId(),
+                    getWorldName(player), normalizeCurrency(currency));
+            return balance == null ? BigDecimal.ZERO : balance;
         }
 
-        return normalizeCurrency(currency).equals(defaultCurrency)
-                ? BigDecimal.valueOf(legacyEconomy.getBalance(player)) : BigDecimal.ZERO;
+        if (!normalizeCurrency(currency).equals(defaultCurrency)) {
+            return BigDecimal.ZERO;
+        }
+        Object balance = invokeLegacy("getBalance", new Class[]{OfflinePlayer.class}, player);
+        return balance instanceof Number number ? BigDecimal.valueOf(number.doubleValue()) : BigDecimal.ZERO;
     }
 
     public BigDecimal getBalance(UUID playerUuid, String worldName, String currency) {
-        if (playerUuid == null || legacyEconomy == null) {
+        if (playerUuid == null || !hasProvider()) {
             return BigDecimal.ZERO;
         }
         if (!supportsExactCurrency(currency)) {
@@ -358,24 +308,17 @@ public class EconomyBridge {
         }
 
         if (modernEconomy != null) {
-            Object value = invokeModern(
-                    "balance",
-                    new Class[]{String.class, UUID.class, String.class, String.class},
-                    pluginName,
-                    playerUuid,
-                    worldName == null ? "" : worldName,
-                    normalizeCurrency(currency)
-            );
-            if (value instanceof BigDecimal bigDecimal) {
-                return bigDecimal;
-            }
+            BigDecimal balance = modernEconomy.getBalance(pluginName, playerUuid,
+                    worldName == null ? "" : worldName, normalizeCurrency(currency));
+            return balance == null ? BigDecimal.ZERO : balance;
         }
 
         if (!normalizeCurrency(currency).equals(defaultCurrency)) {
             return BigDecimal.ZERO;
         }
         OfflinePlayer offlinePlayer = plugin.getServer().getOfflinePlayer(playerUuid);
-        return BigDecimal.valueOf(legacyEconomy.getBalance(offlinePlayer));
+        Object balance = invokeLegacy("getBalance", new Class[]{OfflinePlayer.class}, offlinePlayer);
+        return balance instanceof Number number ? BigDecimal.valueOf(number.doubleValue()) : BigDecimal.ZERO;
     }
 
     public CollectionResult collectMaximumAsDefault(UUID playerUuid, String worldName, BigDecimal requestedDefault, Iterable<String> currencies) {
@@ -468,7 +411,7 @@ public class EconomyBridge {
     }
 
     public void logConfiguredCurrencyStatus() {
-        if (legacyEconomy == null) {
+        if (!hasProvider()) {
             return;
         }
 
@@ -501,27 +444,19 @@ public class EconomyBridge {
         if (!currencies().contains(resolved)) {
             return false;
         }
-        Object result = invokeModern("hasCurrency", new Class[]{String.class}, resolved);
-        return result instanceof Boolean value && value;
+        return modernEconomy.hasCurrency(resolved);
     }
 
     public boolean supportsMultiCurrency() {
-        if (modernEconomy == null) {
-            return false;
-        }
-        Object result = invokeModern("hasMultiCurrencySupport", new Class[0]);
-        return result instanceof Boolean value && value;
+        return modernEconomy != null && modernEconomy.hasMultiCurrencySupport();
     }
 
     public Collection<String> currencies() {
         if (modernEconomy == null) {
             return Collections.singleton(defaultCurrency);
         }
-        Object result = invokeModern("currencies", new Class[0]);
-        if (result instanceof Collection<?> collection) {
-            return collection.stream().map(String::valueOf).toList();
-        }
-        return Collections.singleton(defaultCurrency);
+        Collection<String> currencies = modernEconomy.currencies();
+        return currencies == null ? Collections.singleton(defaultCurrency) : List.copyOf(currencies);
     }
 
     private List<String> orderedCurrencies(Iterable<String> currencies) {
@@ -540,62 +475,43 @@ public class EconomyBridge {
         return new ArrayList<>(ordered);
     }
 
-    private Object resolveModernEconomy(WorldDynamicsEngine plugin) {
-        try {
-            Class<?> economyClass = Class.forName("net.milkbowl.vault2.economy.Economy");
-            @SuppressWarnings("unchecked")
-            RegisteredServiceProvider<Object> serviceProvider = (RegisteredServiceProvider<Object>) plugin.getServer()
-                    .getServicesManager()
-                    .getRegistration((Class<Object>) economyClass);
-            return serviceProvider != null ? serviceProvider.getProvider() : null;
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
-    private Class<?> resolveModernEconomyClass() {
-        try {
-            return Class.forName("net.milkbowl.vault2.economy.Economy");
-        } catch (Throwable ignored) {
-            return modernEconomy != null ? modernEconomy.getClass() : null;
-        }
-    }
-
-    private Object invokeModern(String methodName, Class<?>[] parameterTypes, Object... args) {
-        if (modernEconomy == null || modernEconomyClass == null) {
+    private Object invokeLegacy(String methodName, Class<?>[] parameterTypes, Object... args) {
+        if (legacyEconomy == null) {
             return null;
         }
 
         try {
-            Method method = modernEconomyClass.getMethod(methodName, parameterTypes);
-            return method.invoke(modernEconomy, args);
+            Method method = legacyEconomy.getClass().getMethod(methodName, parameterTypes);
+            return method.invoke(legacyEconomy, args);
         } catch (ReflectiveOperationException ignored) {
             return null;
         }
     }
 
-    private TransactionResult mapModernResponse(Object response) {
+    private TransactionResult mapModernResponse(EconomyResponse response) {
         if (response == null) {
-            return null;
+            return TransactionResult.failure("Economy provider returned no response.");
         }
+        return response.transactionSuccess()
+                ? TransactionResult.success(response.balance)
+                : TransactionResult.failure(response.errorMessage);
+    }
 
+    private TransactionResult mapLegacyResponse(Object response) {
+        if (response == null) {
+            return TransactionResult.failure("Economy provider returned no response.");
+        }
         try {
             Method successMethod = response.getClass().getMethod("transactionSuccess");
             boolean success = (boolean) successMethod.invoke(response);
-            Method balanceMethod = response.getClass().getMethod("balance");
-            BigDecimal balance = (BigDecimal) balanceMethod.invoke(response);
-            Method errorMethod = response.getClass().getMethod("errorMessage");
-            String error = String.valueOf(errorMethod.invoke(response));
+            Object rawBalance = response.getClass().getField("balance").get(response);
+            BigDecimal balance = rawBalance instanceof Number number
+                    ? BigDecimal.valueOf(number.doubleValue())
+                    : BigDecimal.ZERO;
+            String error = String.valueOf(response.getClass().getField("errorMessage").get(response));
             return success ? TransactionResult.success(balance) : TransactionResult.failure(error);
         } catch (ReflectiveOperationException ignored) {
-            try {
-                boolean success = "SUCCESS".equals(String.valueOf(response.getClass().getField("type").get(response)));
-                BigDecimal balance = (BigDecimal) response.getClass().getField("balance").get(response);
-                String error = String.valueOf(response.getClass().getField("errorMessage").get(response));
-                return success ? TransactionResult.success(balance) : TransactionResult.failure(error);
-            } catch (ReflectiveOperationException ignoredAgain) {
-                return null;
-            }
+            return TransactionResult.failure("Could not read the legacy economy response.");
         }
     }
 

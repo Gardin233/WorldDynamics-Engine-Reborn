@@ -1,0 +1,5 @@
+id: nonhuman_fear
+enabled: true
+severity: any
+weight: 1.0
+durationSeconds: 600

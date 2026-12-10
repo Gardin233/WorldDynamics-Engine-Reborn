@@ -26,6 +26,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.entity.Tameable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -48,6 +49,7 @@ import org.bukkit.scheduler.BukkitTask;
 public final class InspirationManager implements Listener {
     public static final String ARROW_ARMOR_PIERCING = "arrow_armor_piercing";
     public static final String MELEE_ARMOR_PIERCING = "melee_armor_piercing";
+    public static final String NONHUMAN_SLAYER = "nonhuman_slayer";
     public static final String ANIMAL_TAMING = "animal_taming";
     public static final String NIGHTINGALE = "nightingale";
     public static final String CONSOLATION = "consolation";
@@ -55,6 +57,7 @@ public final class InspirationManager implements Listener {
     public static final String MINING_INCENTIVE = "mining_incentive";
     public static final String STRETCH = "stretch";
     public static final String LOYALTY_TRADE = "loyalty_trade";
+    public static final String RITUAL_IMMERSION = "ritual_immersion";
     private static final String STRETCH_BLOCK_MODIFIER = "stretch_block_interaction_range";
     private static final String STRETCH_ENTITY_MODIFIER = "stretch_entity_interaction_range";
 
@@ -74,6 +77,9 @@ public final class InspirationManager implements Listener {
         }
         if (config == null || config.getBoolean(path + "meleeArmorPiercing.enabled", true)) {
             effects.add(MELEE_ARMOR_PIERCING);
+        }
+        if (isEffectEnabled(NONHUMAN_SLAYER) && hasMemeInspiration(player, NONHUMAN_SLAYER)) {
+            effects.add(NONHUMAN_SLAYER);
         }
         WDEresident resident = plugin.getResidentManager() == null ? null
                 : plugin.getResidentManager().getResident(player.getUniqueId());
@@ -99,6 +105,9 @@ public final class InspirationManager implements Listener {
         if (isEffectEnabled(LOYALTY_TRADE) && hasMemeInspiration(player, LOYALTY_TRADE)) {
             effects.add(LOYALTY_TRADE);
         }
+        if (isEffectEnabled(RITUAL_IMMERSION) && hasMemeInspiration(player, RITUAL_IMMERSION)) {
+            effects.add(RITUAL_IMMERSION);
+        }
         return List.copyOf(effects);
     }
 
@@ -116,6 +125,7 @@ public final class InspirationManager implements Listener {
         String configKey = switch (effectId) {
             case ARROW_ARMOR_PIERCING -> "arrowArmorPiercing";
             case MELEE_ARMOR_PIERCING -> "meleeArmorPiercing";
+            case NONHUMAN_SLAYER -> "nonhumanSlayer";
             case ANIMAL_TAMING -> "animalTaming";
             case NIGHTINGALE -> "nightingale";
             case CONSOLATION -> "consolation";
@@ -123,6 +133,7 @@ public final class InspirationManager implements Listener {
             case MINING_INCENTIVE -> "miningIncentive";
             case STRETCH -> "stretch";
             case LOYALTY_TRADE -> "loyaltyTrade";
+            case RITUAL_IMMERSION -> "ritualImmersion";
             default -> null;
         };
         return configKey == null ? 0D
@@ -166,6 +177,20 @@ public final class InspirationManager implements Listener {
                 && !(resident.isDehumanized() && ANIMAL_TAMING.equals(effectId));
     }
 
+    public boolean consumeRitualImmersionCharge(Player player) {
+        if (player == null || player.isOp() || !isEffectEnabled(RITUAL_IMMERSION)
+                || plugin.getResidentManager() == null) {
+            return false;
+        }
+        WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
+        if (resident == null || !resident.consumeInspirationCharge(RITUAL_IMMERSION)) return false;
+        plugin.getResidentManager().saveResident(resident);
+        String effectName = plugin.getLocaleMessage("mood_inspiration_effect_" + RITUAL_IMMERSION);
+        player.sendMessage(TextColors.translateAlternateColorCodes('&',
+                plugin.formatLocaleMessage("mood_inspiration_consumed", effectName)));
+        return true;
+    }
+
     private boolean isEffectEnabled(String effectId) {
         var config = plugin.getIdeologyConfig();
         String path = "mood.inspiration.effects.";
@@ -174,6 +199,8 @@ public final class InspirationManager implements Listener {
                     || config.getBoolean(path + "arrowArmorPiercing.enabled", true);
             case MELEE_ARMOR_PIERCING -> config == null
                     || config.getBoolean(path + "meleeArmorPiercing.enabled", true);
+            case NONHUMAN_SLAYER -> config == null
+                    || config.getBoolean(path + "nonhumanSlayer.enabled", true);
             case ANIMAL_TAMING -> config == null
                     || config.getBoolean(path + "animalTaming.enabled", true);
             case NIGHTINGALE -> config == null
@@ -188,6 +215,8 @@ public final class InspirationManager implements Listener {
                     || config.getBoolean(path + "stretch.enabled", true);
             case LOYALTY_TRADE -> config == null
                     || config.getBoolean(path + "loyaltyTrade.enabled", true);
+            case RITUAL_IMMERSION -> config == null
+                    || config.getBoolean(path + "ritualImmersion.enabled", true);
             default -> false;
         };
     }
@@ -622,15 +651,53 @@ public final class InspirationManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEntityDamage(EntityDamageByEntityEvent event) {
-        if (event.getDamager() instanceof Arrow arrow && arrow.getShooter() instanceof Player player) {
-            applyInspiration(event, player, ARROW_ARMOR_PIERCING);
-            return;
+        Player player = getPlayerAttacker(event.getDamager());
+        if (player == null) return;
+
+        if (shouldConsumeNonhumanSlayer(event.getEntity() instanceof Player, event.getDamage())) {
+            applyNonhumanSlayer(event, player);
         }
-        if (event.getDamager() instanceof Player player
+
+        if (event.getDamager() instanceof Arrow) {
+            applyInspiration(event, player, ARROW_ARMOR_PIERCING);
+        } else if (event.getDamager() instanceof Player
                 && (event.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK
                 || event.getCause() == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK)) {
             applyInspiration(event, player, MELEE_ARMOR_PIERCING);
         }
+    }
+
+    static boolean shouldConsumeNonhumanSlayer(boolean targetIsPlayer, double damage) {
+        return !targetIsPlayer && damage > 0D;
+    }
+
+    static double applyNonhumanSlayerBonus(double damage) {
+        return damage * 2D;
+    }
+
+    private Player getPlayerAttacker(Entity damager) {
+        if (damager instanceof Player player) return player;
+        if (damager instanceof Projectile projectile && projectile.getShooter() instanceof Player player) {
+            return player;
+        }
+        return null;
+    }
+
+    private void applyNonhumanSlayer(EntityDamageByEntityEvent event, Player player) {
+        if (player.isOp() || !isEffectEnabled(NONHUMAN_SLAYER)
+                || !shouldConsumeNonhumanSlayer(event.getEntity() instanceof Player, event.getDamage())
+                || plugin.getResidentManager() == null) {
+            return;
+        }
+        WDEresident resident = plugin.getResidentManager().getResident(player.getUniqueId());
+        if (resident == null || resident.getInspirationCharges(NONHUMAN_SLAYER) <= 0) return;
+
+        event.setDamage(applyNonhumanSlayerBonus(event.getDamage()));
+        if (!resident.consumeInspirationCharge(NONHUMAN_SLAYER)) return;
+        plugin.getResidentManager().saveResident(resident);
+        String effectName = plugin.getLocaleMessage("mood_inspiration_effect_" + NONHUMAN_SLAYER);
+        player.sendMessage(TextColors.translateAlternateColorCodes('&',
+                plugin.formatLocaleMessage("mood_inspiration_consumed", effectName)));
     }
 
     private void applyInspiration(EntityDamageByEntityEvent event, Player player, String effectId) {

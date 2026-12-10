@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import net.milkbowl.vault.economy.Economy;
+import net.milkbowl.vault2.economy.Economy;
 import org.bstats.bukkit.Metrics;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.serialization.ConfigurationSerialization;
@@ -42,10 +42,12 @@ import com.thatguycy.worlddynamicsengine.api.background.BackgroundEditor;
 import com.thatguycy.worlddynamicsengine.api.background.BackgroundSystem;
 import com.thatguycy.worlddynamicsengine.api.government.GovernmentPositionRegistry;
 import com.thatguycy.worlddynamicsengine.api.government.NationGovernmentRegistry;
+import com.thatguycy.worlddynamicsengine.api.war.WarScoringRegistry;
 import com.thatguycy.worlddynamicsengine.command.CommandRegistration;
 import com.thatguycy.worlddynamicsengine.events.EventManager;
 import com.thatguycy.worlddynamicsengine.integration.craftengine.CraftEngineIntegration;
 import com.thatguycy.worlddynamicsengine.integration.papi.MoodPlaceholderIntegration;
+import com.thatguycy.worlddynamicsengine.integration.quickshop.QuickShopTradeAllianceDiscountListener;
 import com.thatguycy.worlddynamicsengine.listener.background.PlayerBackgroundListener;
 import com.thatguycy.worlddynamicsengine.listener.drop.PlayerDropListener;
 import com.thatguycy.worlddynamicsengine.listener.ideology.ArmorDoctrineListener;
@@ -73,6 +75,7 @@ import com.thatguycy.worlddynamicsengine.manager.organization.OrgManager;
 import com.thatguycy.worlddynamicsengine.manager.storage.DataStorageManager;
 import com.thatguycy.worlddynamicsengine.manager.text.TynanTextCompositionManager;
 import com.thatguycy.worlddynamicsengine.manager.war.WarScoreboardManager;
+import com.thatguycy.worlddynamicsengine.manager.war.WarScoringRegistryImpl;
 import com.thatguycy.worlddynamicsengine.manager.war.WarTruceClock;
 import com.thatguycy.worlddynamicsengine.model.ChurchChronicle;
 import com.thatguycy.worlddynamicsengine.model.ContractRecord;
@@ -96,6 +99,7 @@ public class WorldDynamicsEngine extends JavaPlugin {
     private static WorldDynamicsEngine instance;
 
     private Economy economy;
+    private Object legacyEconomyProvider;
     private EconomyBridge economyBridge;
     private DataStorageManager dataStorageManager;
     private TownManager townManager;
@@ -118,6 +122,7 @@ public class WorldDynamicsEngine extends JavaPlugin {
     private PlayerGiftManager playerGiftManager;
     private MoodPlaceholderIntegration moodPlaceholderIntegration;
     private WarScoreboardManager warScoreboardManager;
+    private WarScoringRegistryImpl warScoringRegistry;
     private InnManager innManager;
     private com.thatguycy.worlddynamicsengine.manager.history.NationHistoryManager nationHistoryManager;
     private TownHistoryManager townHistoryManager;
@@ -183,6 +188,9 @@ public class WorldDynamicsEngine extends JavaPlugin {
         getServer().getServicesManager().register(
                 BackgroundSystem.class, backgroundManager, this, ServicePriority.Normal);
         orgManager = new OrgManager(this, townManager);
+        warScoringRegistry = new WarScoringRegistryImpl(this, orgManager.getWarManager());
+        getServer().getServicesManager().register(
+                WarScoringRegistry.class, warScoringRegistry, this, ServicePriority.Normal);
         cultureModule.initializeCore();
         playerGiftManager = new PlayerGiftManager(this);
         cultureModule.initializeActions();
@@ -236,6 +244,10 @@ public class WorldDynamicsEngine extends JavaPlugin {
         if (eventManager != null) {
             eventManager.stop();
             getServer().getServicesManager().unregister(RandomEventRegistry.class, eventManager);
+        }
+        if (warScoringRegistry != null) {
+            getServer().getServicesManager().unregister(WarScoringRegistry.class, warScoringRegistry);
+            HandlerList.unregisterAll(warScoringRegistry);
         }
         if (governmentPositionRegistry != null) {
             getServer().getServicesManager().unregister(GovernmentPositionRegistry.class, governmentPositionRegistry);
@@ -543,6 +555,11 @@ public class WorldDynamicsEngine extends JavaPlugin {
         return warScoreboardManager;
     }
 
+    /** Returns the service that exposes built-in and external war score formats. */
+    public WarScoringRegistry getWarScoringRegistry() {
+        return warScoringRegistry;
+    }
+
     public AnimalKillingDoctrineManager getAnimalKillingDoctrineManager() {
         return cultureModule.getAnimalKillingDoctrineManager();
     }
@@ -705,18 +722,33 @@ public class WorldDynamicsEngine extends JavaPlugin {
     }
 
     private boolean setupEconomy() {
-        RegisteredServiceProvider<Economy> serviceProvider = getServer().getServicesManager().getRegistration(Economy.class);
-        if (serviceProvider == null) {
+        RegisteredServiceProvider<Economy> modernProvider =
+                getServer().getServicesManager().getRegistration(Economy.class);
+        economy = modernProvider == null ? null : modernProvider.getProvider();
+        legacyEconomyProvider = economy == null ? findLegacyEconomyProvider() : null;
+        if (economy == null && legacyEconomyProvider == null) {
+            economyBridge = null;
             return false;
         }
 
-        economy = serviceProvider.getProvider();
-        economyBridge = economy != null ? new EconomyBridge(this, economy, getDefaultEconomyCurrency(), getCurrencyExchangeRates()) : null;
+        economyBridge = new EconomyBridge(this, economy, legacyEconomyProvider,
+                getDefaultEconomyCurrency(), getCurrencyExchangeRates());
         if (economyBridge != null) {
             economyBridge.logConfiguredCurrencyStatus();
             configuration.validateConfiguredChargeCurrencies(economyBridge);
         }
-        return economy != null;
+        return economyBridge.hasProvider();
+    }
+
+    private Object findLegacyEconomyProvider() {
+        try {
+            Class<?> legacyEconomyType = Class.forName("net.milkbowl.vault.economy.Economy");
+            RegisteredServiceProvider<?> provider =
+                    getServer().getServicesManager().getRegistration(legacyEconomyType);
+            return provider == null ? null : provider.getProvider();
+        } catch (ClassNotFoundException | LinkageError ignored) {
+            return null;
+        }
     }
 
     private void registerCommands() {
@@ -724,6 +756,9 @@ public class WorldDynamicsEngine extends JavaPlugin {
     }
 
     private void registerListeners() {
+        if (warScoringRegistry != null) {
+            getServer().getPluginManager().registerEvents(warScoringRegistry, this);
+        }
         if (bodyConditionManager != null) {
             getServer().getPluginManager().registerEvents(bodyConditionManager, this);
         }
@@ -741,6 +776,11 @@ public class WorldDynamicsEngine extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new TownyLifecycleListener(this), this);
         getServer().getPluginManager().registerEvents(new NeutralityListener(this), this);
         getServer().getPluginManager().registerEvents(new com.thatguycy.worlddynamicsengine.listener.diplomacy.TradeSanctionListener(this, orgManager), this);
+        if (getServer().getPluginManager().isPluginEnabled("QuickShop-Hikari")) {
+            getServer().getPluginManager().registerEvents(
+                    new QuickShopTradeAllianceDiscountListener(this), this);
+            getLogger().info("QuickShop-Hikari trade-alliance discounts enabled.");
+        }
         if (backgroundManager != null) {
             getServer().getPluginManager().registerEvents(
                     new PlayerBackgroundListener(this, getBackgroundSystem(), residentManager), this);

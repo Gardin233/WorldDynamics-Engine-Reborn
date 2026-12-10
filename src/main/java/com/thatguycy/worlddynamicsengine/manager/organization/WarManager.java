@@ -15,6 +15,7 @@ import com.thatguycy.worlddynamicsengine.model.war.WarGoalState;
 import com.thatguycy.worlddynamicsengine.model.war.WarGoalType;
 import com.thatguycy.worlddynamicsengine.model.war.WarReason;
 import com.thatguycy.worlddynamicsengine.model.WarLedger;
+import com.thatguycy.worlddynamicsengine.api.war.WarScoringRegistry;
 import com.thatguycy.worlddynamicsengine.model.WDEnation;
 import com.thatguycy.worlddynamicsengine.model.WDEorg;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
@@ -28,6 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Bukkit;
@@ -351,6 +353,30 @@ public final class WarManager {
 
     public List<MilitaryWarState> getActiveMilitaryWars(WDEorg org) {
         return new ArrayList<>(readActiveMilitaryWars(org).values());
+    }
+
+    /**
+     * Returns the native WDER score difference for the newest active war
+     * involving both sides in opposing camps.
+     */
+    public OptionalDouble getNativeScoreDifference(String firstSide, String secondSide) {
+        if (firstSide == null || firstSide.isBlank() || secondSide == null || secondSide.isBlank()
+                || firstSide.equalsIgnoreCase(secondSide)) {
+            return OptionalDouble.empty();
+        }
+        MilitaryWarState selected = null;
+        for (MilitaryWarState war : getActiveMilitaryWars(null)) {
+            boolean opposingSides = war.isAttackerNation(firstSide) && war.isDefenderNation(secondSide)
+                    || war.isDefenderNation(firstSide) && war.isAttackerNation(secondSide);
+            if (opposingSides && (selected == null || war.getStartedAt() > selected.getStartedAt())) {
+                selected = war;
+            }
+        }
+        if (selected == null) {
+            return OptionalDouble.empty();
+        }
+        double difference = selected.localizedDifference(firstSide, secondSide);
+        return Double.isFinite(difference) ? OptionalDouble.of(difference) : OptionalDouble.empty();
     }
 
     public List<MilitaryWarState> getWarMenuStates(String nation, String town) {
@@ -1669,6 +1695,16 @@ public final class WarManager {
         String concedingNationName = proposalType == PeaceTreatyProposalState.ProposalType.DEMAND
                 ? targetNationName
                 : proposerNationName;
+        com.thatguycy.worlddynamicsengine.WorldDynamicsEngine engine =
+                (com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin;
+        WarScoringRegistry scoringRegistry = engine.getWarScoringRegistry();
+        if (scoringRegistry != null && !"default".equals(scoringRegistry.selectedFormatId())) {
+            OptionalDouble externalDifference =
+                    scoringRegistry.scoreDifference(beneficiaryNationName, concedingNationName);
+            if (externalDifference.isPresent()) {
+                return externalDifference.getAsDouble();
+            }
+        }
         if (context.getMilitaryWarState() != null
                 && isSeparatePeaceProposal(context, proposerNationName, targetNationName)) {
             return context.getMilitaryWarState().localizedDifference(beneficiaryNationName, concedingNationName);

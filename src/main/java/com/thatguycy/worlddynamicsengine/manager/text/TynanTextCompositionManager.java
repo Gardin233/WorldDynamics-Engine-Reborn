@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -53,6 +54,37 @@ public final class TynanTextCompositionManager {
             throw new IllegalArgumentException("Tynan composition request cannot be null.");
         }
         return composerFor(request.language()).generate(request);
+    }
+
+    /** 使用武器载体规则生成一条无故事线的泰南风格描述。 */
+    public synchronized TynanGeneratedText generateRandomWeaponText(
+            String language, String carrierId, long seed) {
+        return generateRandomWeaponText(language, carrierId, seed, List.of());
+    }
+
+    /** 根据事件所在城镇或国家的完整玩家名池生成武器描述。 */
+    public synchronized TynanGeneratedText generateRandomWeaponText(
+            String language, String carrierId, long seed, List<String> fullPlayerNames) {
+        TynanTextComposer composer = composerFor(language);
+        List<TaleOption> compatibleTales = composer.tales(language, carrierId);
+        if (compatibleTales.isEmpty()) {
+            throw new IllegalArgumentException("No Tynan tales support carrier: " + carrierId);
+        }
+        TaleOption tale = compatibleTales.get(new Random(seed).nextInt(compatibleTales.size()));
+        TynanCompositionRequest request = new TynanCompositionRequest(
+                tale.id(), carrierId, Map.of(), language, "light", "auto",
+                0.75D, "auto", "auto", List.of(), true, 1, Long.toString(seed));
+        List<String> fullNamePool = new ArrayList<>();
+        if (fullPlayerNames != null) {
+            fullPlayerNames.stream().filter(name -> name != null && !name.isBlank())
+                    .map(String::trim).forEach(fullNamePool::add);
+        }
+        Random nameRandom = new Random(seed ^ 0x5DEECE66DL);
+        RimWorldPersonNameGenerator nameGenerator = nameGeneratorFor(language);
+        for (int index = 0; index < 8; index++) {
+            fullNamePool.add(nameGenerator.generate(nameRandom));
+        }
+        return composer.generate(request, fullNamePool).getFirst();
     }
 
     /** 使用现有 RimWorld 名称生成器，确定性地选择本地化访客名称。 */

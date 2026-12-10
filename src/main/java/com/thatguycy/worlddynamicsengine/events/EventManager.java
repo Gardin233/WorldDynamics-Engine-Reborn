@@ -74,7 +74,8 @@ public final class EventManager implements Listener, RandomEventRegistry {
             "config/events/town-events/phantom-migration.yml",
             "config/events/random-text/children-request.yml",
             "config/events/random-text/mislead-enemies.yml",
-            "config/events/random-text/weird-villager.yml");
+            "config/events/random-text/weird-villager.yml",
+            "config/events/random-text/weapons.yml");
 
     private final WorldDynamicsEngine plugin;
     private final Map<String, GameEvent> events = new ConcurrentHashMap<>();
@@ -1380,6 +1381,7 @@ public final class EventManager implements Listener, RandomEventRegistry {
             for (String event : config.getKeys(false)) {
                 if ("generation".equals(event) || "road-events".equals(event)
                         || "random-text-events".equals(event)
+                        || "random-text-weapons".equals(event)
                         || !event.matches(EVENT_ID_PATTERN)) {
                     continue;
                 }

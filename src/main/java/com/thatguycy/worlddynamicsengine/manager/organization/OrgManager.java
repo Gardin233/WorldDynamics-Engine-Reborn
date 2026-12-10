@@ -44,6 +44,28 @@ import org.bukkit.scheduler.BukkitRunnable;
 public class OrgManager {
     private static final String STORAGE_CATEGORY = "organizations";
     private static final String SUBJECT_STATES_SETTING = "sovereignSubjectStates";
+    private static final String TRADE_SHOP_DISCOUNT_PERCENT_SETTING = "tradeShopDiscountPercent";
+    private static final String TRADE_SHOP_DISCOUNT_PROPOSAL_SETTING = "tradeShopDiscountProposal";
+    public static final double MAX_TRADE_SHOP_DISCOUNT_PERCENT = 95D;
+
+    public enum TradeShopDiscountVoteStatus {
+        INVALID,
+        NOT_MEMBER,
+        NO_PROPOSAL,
+        NO_VOTING_WEIGHT,
+        RECORDED,
+        APPROVED,
+        REJECTED
+    }
+
+    public record TradeShopDiscountProposal(
+            double discountPercent, String proposerNationName, Map<String, Boolean> votes) {
+        public TradeShopDiscountProposal {
+            votes = votes == null ? Map.of() : Map.copyOf(votes);
+        }
+    }
+
+    public record TradeShopDiscountVoteTally(double yesWeight, double noWeight, double totalWeight) {}
 
     private final JavaPlugin plugin;
     private final TownManager townManager;
@@ -884,6 +906,186 @@ public class OrgManager {
             org.setSetting("tradeSanctions", new ArrayList<>(sanctioned));
         }
         saveOrganizations();
+    }
+
+    public double getTradeAllianceShopDiscountPercent(WDEorg org) {
+        if (!isTradeAlliance(org)) return 0D;
+        Object configured = org.getSetting(TRADE_SHOP_DISCOUNT_PERCENT_SETTING);
+        if (!(configured instanceof Number number)) return 0D;
+        double percent = number.doubleValue();
+        return Double.isFinite(percent)
+                ? Math.max(0D, Math.min(MAX_TRADE_SHOP_DISCOUNT_PERCENT, percent))
+                : 0D;
+    }
+
+    /** Returns the strongest shared alliance rate rather than stacking overlapping alliances. */
+    public double getSharedTradeAllianceShopDiscountRate(
+            String buyerNationName, String shopOwnerNationName) {
+        if (buyerNationName == null || buyerNationName.isBlank()
+                || shopOwnerNationName == null || shopOwnerNationName.isBlank()) {
+            return 0D;
+        }
+        double bestPercent = 0D;
+        for (WDEorg org : getOrganizationsByNation(buyerNationName)) {
+            if (isTradeAlliance(org) && org.hasMemberNation(shopOwnerNationName)) {
+                bestPercent = Math.max(bestPercent, getTradeAllianceShopDiscountPercent(org));
+            }
+        }
+        return bestPercent / 100D;
+    }
+
+    public boolean proposeTradeAllianceShopDiscount(
+            WDEorg org, String chairmanNationName, double discountPercent) {
+        if (!isTradeAlliance(org) || chairmanNationName == null
+                || org.getChairmanNationName() == null
+                || !org.getChairmanNationName().equalsIgnoreCase(chairmanNationName)
+                || !org.hasMemberNation(chairmanNationName)
+                || !isValidTradeShopDiscountPercent(discountPercent)
+                || getTradeAllianceShopDiscountProposal(org) != null) {
+            return false;
+        }
+
+        Map<String, Object> proposal = new LinkedHashMap<>();
+        proposal.put("discountPercent", discountPercent);
+        proposal.put("proposerNationName", chairmanNationName);
+        proposal.put("votes", new LinkedHashMap<String, Boolean>());
+        proposal.put("createdAt", System.currentTimeMillis());
+        org.setSetting(TRADE_SHOP_DISCOUNT_PROPOSAL_SETTING, proposal);
+        saveOrganizations();
+        return true;
+    }
+
+    public TradeShopDiscountProposal getTradeAllianceShopDiscountProposal(WDEorg org) {
+        if (!isTradeAlliance(org)) return null;
+        Object rawProposal = org.getSetting(TRADE_SHOP_DISCOUNT_PROPOSAL_SETTING);
+        if (!(rawProposal instanceof Map<?, ?> proposal)) return null;
+        Object rawPercent = proposal.get("discountPercent");
+        if (!(rawPercent instanceof Number number)
+                || !isValidTradeShopDiscountPercent(number.doubleValue())) {
+            return null;
+        }
+        Object rawProposer = proposal.get("proposerNationName");
+        if (rawProposer == null) return null;
+
+        Map<String, Boolean> votes = new LinkedHashMap<>();
+        if (proposal.get("votes") instanceof Map<?, ?> rawVotes) {
+            for (Map.Entry<?, ?> entry : rawVotes.entrySet()) {
+                if (entry.getKey() != null && entry.getValue() instanceof Boolean vote) {
+                    votes.put(String.valueOf(entry.getKey()), vote);
+                }
+            }
+        }
+        return new TradeShopDiscountProposal(number.doubleValue(),
+                String.valueOf(rawProposer), votes);
+    }
+
+    public TradeShopDiscountVoteTally getTradeShopDiscountVoteTally(
+            WDEorg org, TradeShopDiscountProposal proposal, NationManager nationManager) {
+        if (!isTradeAlliance(org) || proposal == null || nationManager == null) {
+            return new TradeShopDiscountVoteTally(0D, 0D, 0D);
+        }
+        double yesWeight = 0D;
+        double noWeight = 0D;
+        double totalWeight = 0D;
+        for (String memberNationName : org.getMemberNationNames()) {
+            if (isOrganizationMembershipBlocked(org, memberNationName)) continue;
+            double rawWeight = getNationWeight(org, memberNationName, nationManager);
+            if (!Double.isFinite(rawWeight)) continue;
+            double weight = Math.max(0D, rawWeight);
+            totalWeight += weight;
+            Boolean vote = findTradeShopDiscountVote(proposal.votes(), memberNationName);
+            if (Boolean.TRUE.equals(vote)) yesWeight += weight;
+            else if (Boolean.FALSE.equals(vote)) noWeight += weight;
+        }
+        return new TradeShopDiscountVoteTally(yesWeight, noWeight, totalWeight);
+    }
+
+    static TradeShopDiscountVoteStatus evaluateTradeShopDiscountVote(
+            double yesWeight, double noWeight, double totalWeight) {
+        if (!Double.isFinite(yesWeight) || !Double.isFinite(noWeight)
+                || !Double.isFinite(totalWeight) || totalWeight <= 0D) {
+            return TradeShopDiscountVoteStatus.NO_VOTING_WEIGHT;
+        }
+        if (yesWeight > totalWeight / 2D) return TradeShopDiscountVoteStatus.APPROVED;
+        if (noWeight >= totalWeight / 2D) return TradeShopDiscountVoteStatus.REJECTED;
+        return TradeShopDiscountVoteStatus.RECORDED;
+    }
+
+    public TradeShopDiscountVoteStatus castTradeAllianceShopDiscountVote(
+            WDEorg org, String voterNationName, boolean support, NationManager nationManager) {
+        if (!isTradeAlliance(org) || voterNationName == null || nationManager == null) {
+            return TradeShopDiscountVoteStatus.INVALID;
+        }
+        String memberNationName = org.getMemberNationNames().stream()
+                .filter(member -> member.equalsIgnoreCase(voterNationName))
+                .findFirst().orElse(null);
+        if (memberNationName == null) return TradeShopDiscountVoteStatus.NOT_MEMBER;
+
+        TradeShopDiscountProposal proposal = getTradeAllianceShopDiscountProposal(org);
+        if (proposal == null) return TradeShopDiscountVoteStatus.NO_PROPOSAL;
+        Map<String, Boolean> votes = new LinkedHashMap<>(proposal.votes());
+        votes.put(memberNationName, support);
+        TradeShopDiscountProposal updatedProposal = new TradeShopDiscountProposal(
+                proposal.discountPercent(), proposal.proposerNationName(), votes);
+        storeTradeAllianceShopDiscountProposal(org, updatedProposal);
+
+        TradeShopDiscountVoteTally tally =
+                getTradeShopDiscountVoteTally(org, updatedProposal, nationManager);
+        TradeShopDiscountVoteStatus result = evaluateTradeShopDiscountVote(
+                tally.yesWeight(), tally.noWeight(), tally.totalWeight());
+        if (result == TradeShopDiscountVoteStatus.NO_VOTING_WEIGHT) {
+            saveOrganizations();
+            return result;
+        }
+        if (result == TradeShopDiscountVoteStatus.APPROVED) {
+            if (updatedProposal.discountPercent() == 0D) {
+                org.getSettings().remove(TRADE_SHOP_DISCOUNT_PERCENT_SETTING);
+            } else {
+                org.setSetting(TRADE_SHOP_DISCOUNT_PERCENT_SETTING,
+                        updatedProposal.discountPercent());
+            }
+            org.getSettings().remove(TRADE_SHOP_DISCOUNT_PROPOSAL_SETTING);
+            saveOrganizations();
+            return TradeShopDiscountVoteStatus.APPROVED;
+        }
+        if (result == TradeShopDiscountVoteStatus.REJECTED) {
+            org.getSettings().remove(TRADE_SHOP_DISCOUNT_PROPOSAL_SETTING);
+            saveOrganizations();
+            return TradeShopDiscountVoteStatus.REJECTED;
+        }
+        saveOrganizations();
+        return result;
+    }
+
+    public static boolean isValidTradeShopDiscountPercent(double discountPercent) {
+        return Double.isFinite(discountPercent)
+                && discountPercent >= 0D
+                && discountPercent <= MAX_TRADE_SHOP_DISCOUNT_PERCENT;
+    }
+
+    public static double applyTradeShopDiscount(double total, double discountRate) {
+        if (!Double.isFinite(total) || total <= 0D || !Double.isFinite(discountRate)) {
+            return total;
+        }
+        double rate = Math.max(0D, Math.min(MAX_TRADE_SHOP_DISCOUNT_PERCENT / 100D, discountRate));
+        return total * (1D - rate);
+    }
+
+    private void storeTradeAllianceShopDiscountProposal(
+            WDEorg org, TradeShopDiscountProposal proposal) {
+        Map<String, Object> stored = new LinkedHashMap<>();
+        stored.put("discountPercent", proposal.discountPercent());
+        stored.put("proposerNationName", proposal.proposerNationName());
+        stored.put("votes", new LinkedHashMap<>(proposal.votes()));
+        stored.put("createdAt", System.currentTimeMillis());
+        org.setSetting(TRADE_SHOP_DISCOUNT_PROPOSAL_SETTING, stored);
+    }
+
+    private Boolean findTradeShopDiscountVote(Map<String, Boolean> votes, String nationName) {
+        for (Map.Entry<String, Boolean> entry : votes.entrySet()) {
+            if (entry.getKey().equalsIgnoreCase(nationName)) return entry.getValue();
+        }
+        return null;
     }
 
     public boolean isNationTradeSanctionedBy(String targetNationName, String ownerNationName) {

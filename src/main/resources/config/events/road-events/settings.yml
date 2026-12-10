@@ -7,6 +7,13 @@ road-events:
   # Blocks that activate a road-event attempt when walked on.
   detection-blocks:
     - DIRT_PATH
+  # Independent of wilderness event generation; uses the detection-blocks list above.
+  speed-boost:
+    enabled: true
+    # Potion level: 2 grants Speed II (Bukkit amplifier 1) to players and horses.
+    level: 2
+    # Horse effects refresh while on a road and expire shortly after leaving.
+    duration-ticks: 40
   search:
     minimum-player-distance-blocks: 48
     maximum-player-distance-blocks: 128

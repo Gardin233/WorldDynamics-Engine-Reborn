@@ -152,6 +152,7 @@ final class CultureConfigRepair {
                 Map.entry("mood.inspiration.intervalMinutes", 5),
                 Map.entry("mood.inspiration.effects.arrowArmorPiercing.enabled", true),
                 Map.entry("mood.inspiration.effects.meleeArmorPiercing.enabled", true),
+                Map.entry("mood.inspiration.effects.nonhumanSlayer.enabled", true),
                 Map.entry("mood.inspiration.effects.animalTaming.enabled", true),
                 Map.entry("mood.inspiration.effects.nightingale.enabled", true),
                 Map.entry("mood.inspiration.effects.nightingale.durationMinutes", 10),
@@ -164,6 +165,7 @@ final class CultureConfigRepair {
                 Map.entry("mood.inspiration.effects.stretch.enabled", true),
                 Map.entry("mood.inspiration.effects.stretch.durationMinutes", 10),
                 Map.entry("mood.inspiration.effects.loyaltyTrade.enabled", true),
+                Map.entry("mood.inspiration.effects.ritualImmersion.enabled", true),
                 Map.entry("mood.instantActions.animalKilling.compliant", 1),
                 Map.entry("mood.instantActions.animalKilling.violation", 1),
                 Map.entry("mood.instantActions.humanMeat.compliant", 1),
@@ -285,6 +287,7 @@ final class CultureConfigRepair {
         Map<String, Object> effectSelectionDefaults = Map.ofEntries(
                 Map.entry("mood.inspiration.effects.arrowArmorPiercing.weight", 1.0D),
                 Map.entry("mood.inspiration.effects.meleeArmorPiercing.weight", 1.0D),
+                Map.entry("mood.inspiration.effects.nonhumanSlayer.weight", 1.0D),
                 Map.entry("mood.inspiration.effects.animalTaming.weight", 1.0D),
                 Map.entry("mood.inspiration.effects.nightingale.weight", 1.0D),
                 Map.entry("mood.inspiration.effects.consolation.weight", 1.0D),
@@ -292,10 +295,17 @@ final class CultureConfigRepair {
                 Map.entry("mood.inspiration.effects.miningIncentive.weight", 1.0D),
                 Map.entry("mood.inspiration.effects.stretch.weight", 1.0D),
                 Map.entry("mood.inspiration.effects.loyaltyTrade.weight", 1.0D),
+                Map.entry("mood.inspiration.effects.ritualImmersion.weight", 1.0D),
                 Map.entry("mood.collapse.effects.sadWander.severity", "mild"),
                 Map.entry("mood.collapse.effects.sadWander.weight", 1.0D),
                 Map.entry("mood.collapse.effects.darkVision.severity", "moderate"),
                 Map.entry("mood.collapse.effects.darkVision.weight", 1.0D),
+                Map.entry("mood.collapse.effects.noLightLonging.severity", "any"),
+                Map.entry("mood.collapse.effects.noLightLonging.weight", 1.0D),
+                Map.entry("mood.collapse.effects.nonhumanFear.severity", "any"),
+                Map.entry("mood.collapse.effects.nonhumanFear.weight", 1.0D),
+                Map.entry("mood.collapse.effects.nervousVomiting.severity", "any"),
+                Map.entry("mood.collapse.effects.nervousVomiting.weight", 1.0D),
                 Map.entry("mood.collapse.effects.crazyTalk.severity", "moderate"),
                 Map.entry("mood.collapse.effects.crazyTalk.weight", 1.0D),
                 Map.entry("mood.collapse.effects.insultingPleasure.severity", "moderate"),
@@ -391,6 +401,17 @@ final class CultureConfigRepair {
                 Map.entry("mood.collapse.effects.sadWander.wanderRadius", 6.0D),
                 Map.entry("mood.collapse.effects.darkVision.enabled", true),
                 Map.entry("mood.collapse.effects.darkVision.durationSeconds", 180),
+                Map.entry("mood.collapse.effects.noLightLonging.enabled", true),
+                Map.entry("mood.collapse.effects.noLightLonging.durationSeconds", 180),
+                Map.entry("mood.collapse.effects.noLightLonging.exposureCheckIntervalTicks", 20),
+                Map.entry("mood.collapse.effects.noLightLonging.minimumSkyLight", 1),
+                Map.entry("mood.collapse.effects.noLightLonging.minimumBlockLight", 8),
+                Map.entry("mood.collapse.effects.noLightLonging.weaknessLevel", 5),
+                Map.entry("mood.collapse.effects.noLightLonging.miningFatigueLevel", 5),
+                Map.entry("mood.collapse.effects.nonhumanFear.enabled", true),
+                Map.entry("mood.collapse.effects.nonhumanFear.durationSeconds", 600),
+                Map.entry("mood.collapse.effects.nervousVomiting.enabled", true),
+                Map.entry("mood.collapse.effects.nervousVomiting.durationSeconds", 300),
                 Map.entry("mood.collapse.effects.crazyTalk.enabled", true),
                 Map.entry("mood.collapse.effects.crazyTalk.durationSeconds", 180),
                 Map.entry("mood.collapse.effects.crazyTalk.intervalSeconds", 15),
@@ -491,11 +512,18 @@ final class CultureConfigRepair {
         changed |= ensureRanchingOpposeAttitudeMigration();
         changed |= normalizeMemeOutcomeEffectLists();
         changed |= ensureNaturePrimacyTamingInspirationMigration();
+        changed |= ensureNaturePrimacyWildOutburstCollapseMigration();
+        changed |= ensureHumanPrimacyNonhumanSlayerInspirationMigration();
+        changed |= ensureHumanPrimacyNonhumanFearCollapseMigration();
+        changed |= ensureRitualistRitualImmersionInspirationMigration();
         changed |= ensureDarknessNightingaleInspirationMigration();
+        changed |= ensureDarknessNoLightLongingCollapseMigration();
         changed |= ensureProselytizerConsolationInspirationMigration();
         changed |= ensureProselytizerFaithCrisisCollapseMigration();
         changed |= ensureNudistActionIncentiveInspirationMigration();
+        changed |= ensureNudistWildOutburstCollapseMigration();
         changed |= ensureTunnelerMiningIncentiveInspirationMigration();
+        changed |= ensureTunnelerNoLightLongingCollapseMigration();
         changed |= ensureLoyaltyTradeInspirationMigration();
         changed |= ensureLoyaltyOvereatingCollapseMigration();
         changed |= ensureCollectivistInsultCollapseMigration();
@@ -504,6 +532,8 @@ final class CultureConfigRepair {
         changed |= ensureSupremacistSelfDoubtCollapseMigration();
 changed |= ensureNonhumanAlienationHummingWhispersMigration();
         changed |= ensureBloodfeederPhotophobiaCollapseMigration();
+        changed |= ensureOriginalSinConfessionCollapseMigration();
+        changed |= ensureCannibalNervousVomitingCollapseMigration();
         changed |= ensureInspirationTimingMigration();
         changed |= ensurePainVirtueMoodEffectMigration();
 
@@ -1036,6 +1066,50 @@ changed |= ensureNonhumanAlienationHummingWhispersMigration();
         return true;
     }
 
+    /** 向旧版自然至上模因添加野性爆发，同时保留自定义崩溃效果。 */
+    private boolean ensureNaturePrimacyWildOutburstCollapseMigration() {
+        String migrationPath = "internalMigrations.naturePrimacyWildOutburstCollapseV1";
+        if (ideologyConfig.getBoolean(migrationPath, false)) return false;
+        if (ideologyConfig.contains("memes.registry.nature_primacy")) {
+            ensureMemeOutcomeEffect("nature_primacy", "collapse", "wild_outburst");
+        }
+        ideologyConfig.set(migrationPath, true);
+        return true;
+    }
+
+    /** 向旧版人类至上模因添加非人特攻灵感，同时保留自定义效果。 */
+    private boolean ensureHumanPrimacyNonhumanSlayerInspirationMigration() {
+        String migrationPath = "internalMigrations.humanPrimacyNonhumanSlayerInspirationV1";
+        if (ideologyConfig.getBoolean(migrationPath, false)) return false;
+        if (ideologyConfig.contains("memes.registry.human_primacy")) {
+            ensureMemeOutcomeEffect("human_primacy", "inspiration", "nonhuman_slayer");
+        }
+        ideologyConfig.set(migrationPath, true);
+        return true;
+    }
+
+    /** 向旧版人类至上模因添加非人恐惧崩溃，同时保留自定义效果。 */
+    private boolean ensureHumanPrimacyNonhumanFearCollapseMigration() {
+        String migrationPath = "internalMigrations.humanPrimacyNonhumanFearCollapseV1";
+        if (ideologyConfig.getBoolean(migrationPath, false)) return false;
+        if (ideologyConfig.contains("memes.registry.human_primacy")) {
+            ensureMemeOutcomeEffect("human_primacy", "collapse", "nonhuman_fear");
+        }
+        ideologyConfig.set(migrationPath, true);
+        return true;
+    }
+
+    /** 向旧版仪式热忱模因添加仪式沉浸灵感，同时保留自定义效果。 */
+    private boolean ensureRitualistRitualImmersionInspirationMigration() {
+        String migrationPath = "internalMigrations.ritualistRitualImmersionInspirationV1";
+        if (ideologyConfig.getBoolean(migrationPath, false)) return false;
+        if (ideologyConfig.contains("memes.registry.ritualist")) {
+            ensureMemeOutcomeEffect("ritualist", "inspiration", "ritual_immersion");
+        }
+        ideologyConfig.set(migrationPath, true);
+        return true;
+    }
+
     /** 向旧版黑暗模因添加夜莺灵感效果，同时保留自定义效果。 */
     private boolean ensureDarknessNightingaleInspirationMigration() {
         String migrationPath = "internalMigrations.darknessNightingaleInspirationV1";
@@ -1060,6 +1134,16 @@ changed |= ensureNonhumanAlienationHummingWhispersMigration();
         } else if (!"nightingale".equalsIgnoreCase(String.valueOf(configuredEffects))) {
             ideologyConfig.set(effectsPath,
                     List.of(String.valueOf(configuredEffects), "nightingale"));
+        }
+        ideologyConfig.set(migrationPath, true);
+        return true;
+    }
+
+    private boolean ensureDarknessNoLightLongingCollapseMigration() {
+        String migrationPath = "internalMigrations.darknessNoLightLongingCollapseV1";
+        if (ideologyConfig.getBoolean(migrationPath, false)) return false;
+        if (ideologyConfig.contains("memes.registry.darkness")) {
+            ensureMemeOutcomeEffect("darkness", "collapse", "no_light_longing");
         }
         ideologyConfig.set(migrationPath, true);
         return true;
@@ -1134,6 +1218,16 @@ changed |= ensureNonhumanAlienationHummingWhispersMigration();
         return true;
     }
 
+    private boolean ensureNudistWildOutburstCollapseMigration() {
+        String migrationPath = "internalMigrations.nudistWildOutburstCollapseV1";
+        if (ideologyConfig.getBoolean(migrationPath, false)) return false;
+        if (ideologyConfig.contains("memes.registry.nudist")) {
+            ensureMemeOutcomeEffect("nudist", "collapse", "wild_outburst");
+        }
+        ideologyConfig.set(migrationPath, true);
+        return true;
+    }
+
     /** 向旧版掘穴者模因添加采矿激励效果，同时保留自定义效果。 */
     private boolean ensureTunnelerMiningIncentiveInspirationMigration() {
         String migrationPath = "internalMigrations.tunnelerMiningIncentiveInspirationV1";
@@ -1158,6 +1252,17 @@ changed |= ensureNonhumanAlienationHummingWhispersMigration();
         } else if (!"mining_incentive".equalsIgnoreCase(String.valueOf(configuredEffects))) {
             ideologyConfig.set(effectsPath,
                     List.of(String.valueOf(configuredEffects), "mining_incentive"));
+        }
+        ideologyConfig.set(migrationPath, true);
+        return true;
+    }
+
+    /** 向旧版地底之心模因添加无光渴望崩溃，同时保留自定义崩溃效果。 */
+    private boolean ensureTunnelerNoLightLongingCollapseMigration() {
+        String migrationPath = "internalMigrations.tunnelerNoLightLongingCollapseV1";
+        if (ideologyConfig.getBoolean(migrationPath, false)) return false;
+        if (ideologyConfig.contains("memes.registry.tunneler")) {
+            ensureMemeOutcomeEffect("tunneler", "collapse", "no_light_longing");
         }
         ideologyConfig.set(migrationPath, true);
         return true;
@@ -1264,6 +1369,27 @@ changed |= ensureNonhumanAlienationHummingWhispersMigration();
         if (ideologyConfig.getBoolean(migrationPath, false)) return false;
         if (ideologyConfig.contains("memes.registry.bloodfeeder")) {
             ensureMemeOutcomeEffect("bloodfeeder", "collapse", "photophobia");
+        }
+        ideologyConfig.set(migrationPath, true);
+        return true;
+    }
+
+    private boolean ensureOriginalSinConfessionCollapseMigration() {
+        String migrationPath = "internalMigrations.originalSinConfessionCollapseV1";
+        if (ideologyConfig.getBoolean(migrationPath, false)) return false;
+        if (ideologyConfig.contains("memes.registry.original_sin")) {
+            ensureMemeOutcomeEffect("original_sin", "collapse", "confession");
+        }
+        ideologyConfig.set(migrationPath, true);
+        return true;
+    }
+
+    /** 向旧版食人狂热模因添加神经性呕吐崩溃，同时保留自定义效果。 */
+    private boolean ensureCannibalNervousVomitingCollapseMigration() {
+        String migrationPath = "internalMigrations.cannibalNervousVomitingCollapseV1";
+        if (ideologyConfig.getBoolean(migrationPath, false)) return false;
+        if (ideologyConfig.contains("memes.registry.cannibal")) {
+            ensureMemeOutcomeEffect("cannibal", "collapse", "nervous_vomiting");
         }
         ideologyConfig.set(migrationPath, true);
         return true;

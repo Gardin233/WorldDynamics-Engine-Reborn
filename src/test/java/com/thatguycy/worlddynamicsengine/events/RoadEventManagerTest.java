@@ -21,6 +21,9 @@ class RoadEventManagerTest {
         assertEquals(128, config.getInt("road-events.search.maximum-player-distance-blocks"));
         assertEquals(32, config.getInt("road-events.search.minimum-owned-plot-distance-blocks"));
         assertTrue(config.getStringList("road-events.detection-blocks").contains("DIRT_PATH"));
+        assertTrue(config.getBoolean("road-events.speed-boost.enabled"));
+        assertEquals(2, config.getInt("road-events.speed-boost.level"));
+        assertEquals(40, config.getInt("road-events.speed-boost.duration-ticks"));
         assertTrue(config.getBoolean("road-events.events.blocking-vindicator.enabled"));
         assertEquals(3, config.getInt("road-events.events.blocking-vindicator.spawn-count"));
     }
@@ -32,6 +35,14 @@ class RoadEventManagerTest {
         assertTrue(RoadEventManager.shouldAttempt(0.99D, 2.0D));
         assertFalse(RoadEventManager.shouldAttempt(0.0D, -1.0D));
         assertFalse(RoadEventManager.shouldAttempt(Double.NaN, 0.5D));
+    }
+
+    @Test
+    void roadSpeedPotionLevelIsClampedToBukkitAmplifierRange() {
+        assertEquals(2, RoadEventManager.normalizePotionLevel(2));
+        assertEquals(1, RoadEventManager.normalizePotionLevel(0));
+        assertEquals(255, RoadEventManager.normalizePotionLevel(300));
+        assertEquals(1, RoadEventManager.potionAmplifierForLevel(2));
     }
 
     @Test
