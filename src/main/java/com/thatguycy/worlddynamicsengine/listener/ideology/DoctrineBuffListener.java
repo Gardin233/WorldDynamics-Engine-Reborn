@@ -1,6 +1,6 @@
 package com.thatguycy.worlddynamicsengine.listener.ideology;
 
-import com.thatguycy.worlddynamicsengine.manager.ideology.relic.DoctrineBuffManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.effect.PersistentEffectManager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -9,9 +9,9 @@ import org.bukkit.event.player.PlayerQuitEvent;
 
 /** 清理玩家死亡或离线时的戒律贡献，避免重生及重连继承过期效果。 */
 public final class DoctrineBuffListener implements Listener {
-    private final DoctrineBuffManager manager;
+    private final PersistentEffectManager manager;
 
-    public DoctrineBuffListener(DoctrineBuffManager manager) {
+    public DoctrineBuffListener(PersistentEffectManager manager) {
         this.manager = manager;
     }
 

@@ -53,6 +53,7 @@ public class TownManager {
             registerTown(town);
             Nation nation = town.getNationOrNull();
             WDEtown record = towns.get(town.getName());
+            TownOwnershipHistory.initializeHonorLineage(record, false);
             TownOwnershipHistory.change(plugin, record, nation == null ? "None" : nation.getName());
             record.setNationName(nation == null ? "None" : nation.getName());
         }
@@ -60,12 +61,17 @@ public class TownManager {
     }
 
     public void registerTown(Town townyTown) {
+        registerTown(townyTown, false);
+    }
+
+    public void registerTown(Town townyTown, boolean createdDuringRuntime) {
         if (towns.containsKey(townyTown.getName())) {
             return;
         }
         Nation nation = townyTown.getNationOrNull();
         WDEtown town = new WDEtown(townyTown.getName(), nation == null ? "None" : nation.getName());
         towns.put(townyTown.getName(), town);
+        TownOwnershipHistory.initializeHonorLineage(town, createdDuringRuntime);
         TownOwnershipHistory.change(plugin, town, town.getNationName());
         syncTownLeadership(townyTown);
         syncTownTaxPolicy(townyTown);

@@ -1248,6 +1248,8 @@ public final class WarManager {
             applyHostileRelationsBetweenSides(war.getAttackerNationNames(), war.getDefenderNationNames(), nations);
         }
         recordMilitaryWarState(war);
+        var honors = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin).getHonorsManager();
+        if (honors != null) honors.warStarted(war, declaration.declarer());
         broadcastMilitaryWarStarted(war);
     }
 
@@ -1791,6 +1793,14 @@ public final class WarManager {
             }
 
             if (warState.isWarLeader(proposal.getProposerNationName()) && warState.isWarLeader(proposal.getTargetNationName())) {
+                String beneficiary = proposal.getProposalType()
+                        == PeaceTreatyProposalState.ProposalType.DEMAND
+                        ? proposal.getProposerNationName() : proposal.getTargetNationName();
+                if (warState.isDefenderNation(beneficiary)) {
+                    var honors = ((com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin)
+                            .getHonorsManager();
+                    if (honors != null) honors.defensiveWarWon(warState);
+                }
                 createWarTrucesBetweenSides(warState.getAttackerNationNames(), warState.getDefenderNationNames(), proposal.getTotalPoints(), nationManager);
                 clearMilitaryWarAcrossOrganizations(context.getWarKey());
             } else {

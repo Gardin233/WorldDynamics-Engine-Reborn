@@ -9,6 +9,24 @@ import org.junit.jupiter.api.Test;
 
 class CultureConfigRepairOvereatingTest {
     @Test
+    void addsCultureActionDefaultsWithoutReplacingCustomCosts() {
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("actions.bless.cost", "777.00");
+
+        new CultureConfigRepair(config, "default").apply();
+
+        assertEquals("250.00", config.getString("actions.consecrate.cost"));
+        assertEquals("777.00", config.getString("actions.bless.cost"));
+        assertEquals("500.00", config.getString("actions.excommunicate.cost"));
+        assertEquals(8, config.getInt("actions.consecrate.heldMoodBonus"));
+        assertEquals(8, config.getInt("actions.bless.moodBonus"));
+        assertEquals(60, config.getInt("actions.bless.durationMinutes"));
+        assertEquals(List.of("collectivist", "loyalty", "proselytizer"),
+                config.getStringList("actions.excommunicate.affectedMemes"));
+        assertEquals(-8, config.getInt("actions.excommunicate.memberMoodPenalty"));
+    }
+
+    @Test
     void addsOvereatingDefaultsAndLoyaltyOutcomeWithoutReplacingCustomEffects() {
         YamlConfiguration config = new YamlConfiguration();
         config.set("memes.registry.loyalty.moodEffects.collapse", List.of("custom_effect"));

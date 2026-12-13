@@ -79,13 +79,21 @@ public final class RallyCommand implements CommandExecutor {
         }
         boolean conscript = townData.isConscript(player.getName());
         boolean mayor = town.getMayor() != null && town.getMayor().getUUID().equals(player.getUniqueId());
-        if (!eligible(national, conscript, mayor)) {
+        Nation nation = town.getNationOrNull();
+        var guildManager = plugin.getGuildManager();
+        var guild = guildManager == null ? null : guildManager.getPlayerGuild(player.getUniqueId());
+        boolean mercenary = guildManager != null && guildManager.isMercenaryGuild(guild);
+        String playerNationName = nation == null ? null : nation.getName();
+        boolean outlawed = mercenary && guildManager.isIllegalInNation(guild.getGuildUuid(), playerNationName);
+        boolean mercenaryEligible = mercenary && !outlawed && (national
+                ? nation != null && guildManager.isEmployedByNation(guild.getGuildUuid(), nation.getName())
+                : guildManager.isEmployedByTown(guild.getGuildUuid(), town.getName()));
+        if (!eligible(national, conscript, mayor, mercenaryEligible)) {
             send(player, "rally_ineligible");
             return;
         }
         Government payer = town;
         String targetName;
-        Nation nation = town.getNationOrNull();
         if (national) {
             var nationData = nation == null ? null : plugin.getNationManager().getNation(nation.getName());
             if (nationData == null) {
@@ -109,8 +117,13 @@ public final class RallyCommand implements CommandExecutor {
             return;
         }
         BigDecimal amount;
+        BigDecimal surcharge = BigDecimal.ZERO;
         try {
             amount = parseCost(config.getString("rally.cost", national ? "62.50" : "25.00"));
+            if (mercenaryEligible) {
+                surcharge = guildManager.getMercenaryRallySurcharge();
+            }
+            amount = addMercenarySurcharge(amount, surcharge, mercenaryEligible);
         } catch (IllegalArgumentException ex) {
             plugin.getLogger().warning("Invalid rally.cost in config/political/"
                     + (national ? "nation.yml" : "town.yml"));
@@ -153,6 +166,10 @@ public final class RallyCommand implements CommandExecutor {
             send(player, "rally_failed");
             return;
         }
+        if (mercenaryEligible && surcharge.signum() > 0) {
+            guildManager.creditRallyKickback(player.getUniqueId(), national,
+                    national ? nation.getName() : town.getName(), surcharge);
+        }
         send(player, "rally_success", target.getName(), plugin.getEconomyBridge().format(amount));
         player.playSound(player.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 0.5f, 1.0f);
     }
@@ -164,6 +181,19 @@ public final class RallyCommand implements CommandExecutor {
 
     public static boolean eligible(boolean national, boolean conscript, boolean mayor) {
         return conscript || national && mayor;
+    }
+
+    public static boolean eligible(boolean national, boolean conscript, boolean mayor,
+                                   boolean hiredMercenary) {
+        return eligible(national, conscript, mayor) || hiredMercenary;
+    }
+
+    public static BigDecimal addMercenarySurcharge(BigDecimal baseCost, BigDecimal surcharge,
+                                                    boolean hiredMercenary) {
+        if (baseCost == null || surcharge == null || baseCost.signum() < 0 || surcharge.signum() < 0) {
+            throw new IllegalArgumentException("Invalid rally cost.");
+        }
+        return hiredMercenary ? baseCost.add(surcharge) : baseCost;
     }
 
     public static BigDecimal parseCost(String raw) {

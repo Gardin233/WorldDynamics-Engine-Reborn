@@ -31,8 +31,8 @@ import com.thatguycy.worlddynamicsengine.manager.ideology.inspiration.Inspiratio
 import com.thatguycy.worlddynamicsengine.manager.ideology.mood.MentalCollapseManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.mood.MoodManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.mood.NonhumanizationMoodManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.relic.DoctrineBuffManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.relic.RelicManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.effect.PersistentEffectManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.governance.IdeologyActionManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.religion.ReligionManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.ritual.IdeologyRitualManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.ritual.RitualMoodDoctrineManager;
@@ -69,6 +69,8 @@ import com.thatguycy.worlddynamicsengine.manager.health.BodyConditionManager;
 import com.thatguycy.worlddynamicsengine.manager.governance.TownManager;
 import com.thatguycy.worlddynamicsengine.manager.history.IdeologyHistoryManager;
 import com.thatguycy.worlddynamicsengine.manager.history.TownHistoryManager;
+import com.thatguycy.worlddynamicsengine.manager.HonorsManager;
+import com.thatguycy.worlddynamicsengine.manager.GuildManager;
 import com.thatguycy.worlddynamicsengine.manager.inn.InnManager;
 import com.thatguycy.worlddynamicsengine.manager.menu.PlayerMenuManager;
 import com.thatguycy.worlddynamicsengine.manager.organization.OrgManager;
@@ -83,6 +85,9 @@ import com.thatguycy.worlddynamicsengine.manager.war.WarTruceClock;
 import com.thatguycy.worlddynamicsengine.model.ChurchChronicle;
 import com.thatguycy.worlddynamicsengine.model.ContractRecord;
 import com.thatguycy.worlddynamicsengine.model.IdeologyChronicle;
+import com.thatguycy.worlddynamicsengine.model.HonorsLedger;
+import com.thatguycy.worlddynamicsengine.model.WDEGuild;
+import com.thatguycy.worlddynamicsengine.model.WDEGuildOrder;
 import com.thatguycy.worlddynamicsengine.model.InnBed;
 import com.thatguycy.worlddynamicsengine.model.PlayerGiftLedger;
 import com.thatguycy.worlddynamicsengine.model.TownChronicle;
@@ -126,6 +131,8 @@ public class WorldDynamicsEngine extends JavaPlugin {
     private CraftEngineIntegration craftEngineIntegration;
     private PlayerDropManager playerDropManager;
     private PlayerGiftManager playerGiftManager;
+    private HonorsManager honorsManager;
+    private GuildManager guildManager;
     private MoodPlaceholderIntegration moodPlaceholderIntegration;
     private WarScoreboardManager warScoreboardManager;
     private WarScoringRegistryImpl warScoringRegistry;
@@ -194,6 +201,8 @@ public class WorldDynamicsEngine extends JavaPlugin {
         getServer().getServicesManager().register(
                 BackgroundSystem.class, backgroundManager, this, ServicePriority.Normal);
         orgManager = new OrgManager(this, townManager);
+        guildManager = new GuildManager(this);
+        honorsManager = new HonorsManager(this);
         warManager = new WarManager(this, townManager, orgManager, dataStorageManager);
         warStartJudge = new WarStartJudge(this, townManager, orgManager, warManager);
         warApplication = new WarApplication(orgManager, warManager, warStartJudge);
@@ -246,6 +255,7 @@ public class WorldDynamicsEngine extends JavaPlugin {
             moodPlaceholderIntegration = null;
         }
         cultureModule.stop();
+        if (guildManager != null) guildManager.stop();
         if (bodyConditionManager != null) bodyConditionManager.stop();
         if (bodyConditionManager != null) {
             getServer().getServicesManager().unregister(
@@ -313,6 +323,18 @@ public class WorldDynamicsEngine extends JavaPlugin {
 
     public EconomyBridge getEconomyBridge() {
         return economyBridge;
+    }
+
+    public HonorsManager getHonorsManager() {
+        return honorsManager;
+    }
+
+    public GuildManager getGuildManager() {
+        return guildManager;
+    }
+
+    public FileConfiguration getHonorsConfig() {
+        return configuration.getHonorsConfig();
     }
 
     public TownManager getTownManager() {
@@ -522,12 +544,12 @@ public class WorldDynamicsEngine extends JavaPlugin {
         return cultureModule.getPotionDoctrineManager();
     }
 
-    public RelicManager getRelicManager() {
-        return cultureModule.getRelicManager();
+    public IdeologyActionManager getIdeologyActionManager() {
+        return cultureModule.getIdeologyActionManager();
     }
 
-    public DoctrineBuffManager getDoctrineBuffManager() {
-        return cultureModule.getDoctrineBuffManager();
+    public PersistentEffectManager getPersistentEffectManager() {
+        return cultureModule.getPersistentEffectManager();
     }
 
     public MoodManager getMoodManager() {
@@ -698,6 +720,9 @@ public class WorldDynamicsEngine extends JavaPlugin {
 
     private void registerSerializers() {
         ConfigurationSerialization.registerClass(com.thatguycy.worlddynamicsengine.model.WarLedger.class);
+        ConfigurationSerialization.registerClass(HonorsLedger.class, "HonorsLedger");
+        ConfigurationSerialization.registerClass(WDEGuild.class, "WDEGuild");
+        ConfigurationSerialization.registerClass(WDEGuildOrder.class, "WDEGuildOrder");
         ConfigurationSerialization.registerClass(PlayerGiftLedger.class, "PlayerGiftLedger");
         ConfigurationSerialization.registerClass(InnBed.class, "InnBed");
         ConfigurationSerialization.registerClass(WDEtown.class, "WDEtown");
@@ -834,6 +859,7 @@ public class WorldDynamicsEngine extends JavaPlugin {
     }
 
     private void startBackgroundTasks() {
+        if (guildManager != null) guildManager.start();
         cultureModule.startActionTasks();
         if (bodyConditionManager != null) bodyConditionManager.start();
         if (warScoreboardManager != null) warScoreboardManager.start();
@@ -914,6 +940,7 @@ public class WorldDynamicsEngine extends JavaPlugin {
             eventManager.reload();
         }
         cultureModule.reloadDefinitions();
+        if (guildManager != null) guildManager.reloadConfiguration();
         if (backgroundManager == null && residentManager != null) {
             backgroundManager = new BackgroundManager(this, residentManager);
             getServer().getServicesManager().register(

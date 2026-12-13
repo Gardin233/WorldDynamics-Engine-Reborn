@@ -36,9 +36,21 @@ public final class IdeologyRitualManager {
     public record RitualTemplate(String id, String displayName, List<String> aliases,
             int requiredParticipants, long durationSeconds, double rangeBlocks,
             double followerWeight, double cardinalWeight,
-            double ideologyLeaderWeight, double synodalChurchHeadWeight) {
+            double ideologyLeaderWeight, double synodalChurchHeadWeight,
+            boolean requiresBaptismTarget, int minimumAudience,
+            double forcedConversionChance, double conversionCostDiscount,
+            long discountDurationSeconds) {
         public RitualTemplate {
             aliases = aliases == null ? List.of() : List.copyOf(aliases);
+        }
+
+        public RitualTemplate(String id, String displayName, List<String> aliases,
+                int requiredParticipants, long durationSeconds, double rangeBlocks,
+                double followerWeight, double cardinalWeight,
+                double ideologyLeaderWeight, double synodalChurchHeadWeight) {
+            this(id, displayName, aliases, requiredParticipants, durationSeconds, rangeBlocks,
+                    followerWeight, cardinalWeight, ideologyLeaderWeight, synodalChurchHeadWeight,
+                    false, 0, 0D, 0D, 0L);
         }
     }
 
@@ -93,6 +105,10 @@ public final class IdeologyRitualManager {
                     List.of("speech", "演讲"), 0));
             addTemplate(defaultTemplate("honor_duel", "荣耀对决",
                     List.of("duel", "对决"), 2));
+            addTemplate(new RitualTemplate("indoctrination", "教化仪式",
+                    List.of("baptism", "教化", "受洗"), 1, 900L, 48D,
+                    0.02D, 0.05D, 0.20D, 0.20D,
+                    true, 2, 0.35D, 0.50D, 604800L));
             return;
         }
         for (String key : configured.getKeys(false)) {
@@ -120,7 +136,18 @@ public final class IdeologyRitualManager {
                     readWeight(weights, "follower", defaultWeight),
                     readWeight(weights, "cardinal", 0.05D),
                     readWeight(weights, "ideologyLeader", 0.20D),
-                    readWeight(weights, "synodalChurchHead", 0.20D));
+                    readWeight(weights, "synodalChurchHead", 0.20D),
+                    section.getBoolean("baptism.enabled", false),
+                    Math.max(0, Math.min(64, section.getInt("baptism.minimumAudience", 0))),
+                    clampProbability(section.getDouble("baptism.forcedConversionChance", 0D)),
+                    clampProbability(section.getDouble("baptism.conversionCostDiscount", 0D)),
+                    Math.max(0L, Math.min(30L * 24L * 60L * 60L,
+                            section.getLong("baptism.discountDurationSeconds", 0L))));
+            if (template.requiresBaptismTarget()
+                    && (template.requiredParticipants() != 1 || template.minimumAudience() < 1)) {
+                plugin.getLogger().warning("Ignoring baptism ritual with invalid participant requirements: " + id);
+                continue;
+            }
             addTemplate(template);
         }
     }
@@ -129,7 +156,8 @@ public final class IdeologyRitualManager {
     private RitualTemplate defaultTemplate(String id, String displayName,
             List<String> aliases, int requiredDuelists) {
         return new RitualTemplate(id, displayName, aliases, requiredDuelists,
-                900L, 48D, 0.02D, 0.05D, 0.20D, 0.20D);
+                900L, 48D, 0.02D, 0.05D, 0.20D, 0.20D,
+                false, 0, 0D, 0D, 0L);
     }
 
     /** 按规范化 ID 注册一个仪式模板。 */
@@ -146,6 +174,10 @@ public final class IdeologyRitualManager {
     /** 将无效数值替换为默认值，并应用最小值约束。 */
     private double finiteAtLeast(double value, double minimum, double fallback) {
         return Double.isFinite(value) ? Math.max(minimum, value) : fallback;
+    }
+
+    private static double clampProbability(double value) {
+        return Double.isFinite(value) ? Math.max(0D, Math.min(1D, value)) : 0D;
     }
 
     /** 按模板 ID、显示名称或别名查找仪式模板。 */
@@ -258,8 +290,17 @@ public final class IdeologyRitualManager {
         List<UUID> duelistUuids = new ArrayList<>();
         Set<UUID> uniqueDuelists = new LinkedHashSet<>();
         for (Player duelist : requiredDuelists) {
-            validateDuelist(ideology, host, duelist, uniqueDuelists, template);
+            if (template.requiresBaptismTarget()) {
+                validateBaptismTarget(ideology, host, duelist, uniqueDuelists, template, true);
+            } else {
+                validateDuelist(ideology, host, duelist, uniqueDuelists, template);
+            }
             duelistUuids.add(duelist.getUniqueId());
+        }
+        if (template.requiresBaptismTarget()
+                && countNearbyAudience(host, duelistUuids.get(0), template.rangeBlocks())
+                        < template.minimumAudience()) {
+            throw new IllegalArgumentException("Insufficient ritual audience.");
         }
 
         long now = System.currentTimeMillis();
@@ -393,10 +434,44 @@ public final class IdeologyRitualManager {
             }
         }
 
+        if (session.template().requiresBaptismTarget()) {
+            WDEreligion ideology = plugin.getReligionManager()
+                    .getReligion(session.definition().getIdeologyName());
+            WDEresident hostResident = plugin.getResidentManager().getResident(session.hostUuid());
+            if (ideology == null || hostResident == null
+                    || !ideology.getReligionName().equalsIgnoreCase(hostResident.getReligionName())
+                    || ideology.isPlayerExcommunicated(session.hostUuid())) {
+                synchronized (this) {
+                    cancelSession(sessionUuid, "教化者已不再是该文化的有效教徒，仪式已取消。");
+                }
+                return;
+            }
+            Player target = Bukkit.getPlayer(session.duelistUuids().get(0));
+            try {
+                validateBaptismTarget(ideology, host, target,
+                        new LinkedHashSet<>(), session.template(), false);
+            } catch (IllegalArgumentException ex) {
+                synchronized (this) {
+                    cancelSession(sessionUuid, "受洗者已不符合教化条件，仪式已取消。");
+                }
+                return;
+            }
+            if (countNearbyAudience(host, target.getUniqueId(), session.template().rangeBlocks())
+                    < session.template().minimumAudience()) {
+                synchronized (this) {
+                    cancelSession(sessionUuid, "观众人数不足，仪式已取消。");
+                }
+                return;
+            }
+        }
+
         List<Player> participants = collectParticipants(session, host);
         double weight = calculateWeight(session.template(), session.definition(), participants);
         RitualResult result = rollResult(weight);
         applyRitualRewards(session, result, participants);
+        if (session.template().requiresBaptismTarget()) {
+            applyBaptismOutcome(session, result);
+        }
         synchronized (this) {
             removeSession(sessionUuid);
         }
@@ -404,6 +479,15 @@ public final class IdeologyRitualManager {
             participant.sendMessage(plugin.formatLocaleMessage("ritual_completed",
                     session.definition().getRitualName(), result.displayName(),
                     String.format(Locale.ROOT, "%.2f", weight * 100D) + "%"));
+        }
+        for (UUID targetUuid : session.template().requiresBaptismTarget()
+                ? session.duelistUuids() : List.<UUID>of()) {
+            Player target = Bukkit.getPlayer(targetUuid);
+            if (target != null && target.isOnline()) {
+                target.sendMessage(plugin.formatLocaleMessage("ritual_completed",
+                        session.definition().getRitualName(), result.displayName(),
+                        String.format(Locale.ROOT, "%.2f", weight * 100D) + "%"));
+            }
         }
     }
 
@@ -487,6 +571,83 @@ public final class IdeologyRitualManager {
         }
     }
 
+    private void applyBaptismOutcome(ActiveRitual session, RitualResult result) {
+        if (result != RitualResult.SUCCESS && result != RitualResult.PERFECT) return;
+        UUID targetUuid = session.duelistUuids().get(0);
+        Player target = Bukkit.getPlayer(targetUuid);
+        WDEresident resident = plugin.getResidentManager().getResident(targetUuid);
+        WDEreligion ideology = plugin.getReligionManager()
+                .getReligion(session.definition().getIdeologyName());
+        if (target == null || resident == null || ideology == null) return;
+        if (ideology.isPlayerExcommunicated(targetUuid)) {
+            target.sendMessage(plugin.getLocaleMessage("religion_target_excommunicated"));
+            return;
+        }
+
+        boolean forceConversion = shouldForceBaptism(
+                session.template().forcedConversionChance(), ThreadLocalRandom.current().nextDouble());
+        if (forceConversion && canForceBaptism(resident, ideology)) {
+            String oldReligion = resident.getReligionName();
+            resident.setReligionName(ideology.getReligionName());
+            resident.setReligionChosen(true);
+            plugin.getFaithConflictManager().onPersonalFaithChanged(resident, oldReligion);
+            plugin.getResidentManager().saveResident(resident);
+            plugin.getReligionManager().onResidentIdeologyChanged(targetUuid);
+            plugin.getIdeologyChurchManager().onResidentIdeologyChanged(targetUuid);
+            plugin.getReligionManager().awardProselytizingMoodForJoin(ideology.getReligionName());
+            target.sendMessage(plugin.formatLocaleMessage(
+                    "ritual_baptism_converted", ideology.getReligionName()));
+            return;
+        }
+
+        double discount = session.template().conversionCostDiscount();
+        long durationSeconds = session.template().discountDurationSeconds();
+        if (discount <= 0D || durationSeconds <= 0L) return;
+        long expiresAt = Math.addExact(System.currentTimeMillis(),
+                Math.multiplyExact(durationSeconds, 1000L));
+        resident.grantConversionDiscount(ideology.getReligionName(), discount, expiresAt);
+        plugin.getResidentManager().saveResident(resident);
+        target.sendMessage(plugin.formatLocaleMessage(
+                "ritual_baptism_discount", ideology.getReligionName(),
+                String.format(Locale.ROOT, "%.0f", discount * 100D),
+                durationSeconds));
+    }
+
+    static boolean shouldForceBaptism(double chance, double roll) {
+        return roll >= 0D && roll < clampProbability(chance);
+    }
+
+    private boolean canForceBaptism(WDEresident resident, WDEreligion targetIdeology) {
+        if (targetIdeology.getReligionName().equalsIgnoreCase(resident.getReligionName())) return false;
+        if (targetIdeology.isPlayerExcommunicated(resident.getUserUUID())) return false;
+        var religions = plugin.getReligionManager();
+        if (religions.getLedIdeology(resident.getUserUUID()) != null
+                && !religions.canLeaveLeadership(resident.getUserUUID())) {
+            return false;
+        }
+        WDEreligion currentIdeology = religions.getReligion(resident.getReligionName());
+        var currentChurch = plugin.getIdeologyChurchManager()
+                .getActiveChurchForResident(resident, currentIdeology);
+        return currentChurch == null
+                || !resident.getUserUUID().equals(currentChurch.getHeadUuid());
+    }
+
+    private int countNearbyAudience(Player host, UUID targetUuid, double rangeBlocks) {
+        double rangeSquared = Math.pow(rangeBlocks, 2D);
+        Location center = host.getLocation();
+        int audience = 0;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (player.getUniqueId().equals(host.getUniqueId())
+                    || player.getUniqueId().equals(targetUuid)
+                    || !player.getWorld().equals(center.getWorld())
+                    || player.getLocation().distanceSquared(center) > rangeSquared) {
+                continue;
+            }
+            audience++;
+        }
+        return audience;
+    }
+
     private void validateDuelist(WDEreligion ideology, Player host, Player duelist,
             Set<UUID> uniqueDuelists, RitualTemplate template) {
         if (duelist == null || !duelist.isOnline() || duelist.getUniqueId().equals(host.getUniqueId())
@@ -503,6 +664,25 @@ public final class IdeologyRitualManager {
                 || duelist.getLocation().distanceSquared(host.getLocation())
                 > Math.pow(template.rangeBlocks(), 2D)) {
             throw new IllegalArgumentException("Duelists must stand inside the ritual range.");
+        }
+    }
+
+    private void validateBaptismTarget(WDEreligion ideology, Player host, Player target,
+            Set<UUID> uniqueTargets, RitualTemplate template, boolean requireInactive) {
+        if (ideology == null || target == null || !target.isOnline()
+                || target.getUniqueId().equals(host.getUniqueId())
+                || !uniqueTargets.add(target.getUniqueId())
+                || (requireInactive && activeSessionByCoreParticipant.containsKey(target.getUniqueId()))) {
+            throw new IllegalArgumentException("Invalid baptism target.");
+        }
+        WDEresident resident = plugin.getResidentManager().getResident(target.getUniqueId());
+        if (resident == null || ideology.getReligionName().equalsIgnoreCase(resident.getReligionName())) {
+            throw new IllegalArgumentException("The baptism target must be a non-follower.");
+        }
+        if (!target.getWorld().equals(host.getWorld())
+                || target.getLocation().distanceSquared(host.getLocation())
+                        > Math.pow(template.rangeBlocks(), 2D)) {
+            throw new IllegalArgumentException("The baptism target must stand inside the ritual range.");
         }
     }
 

@@ -1,0 +1,5 @@
+honors:
+  enabled: true
+  free-city:
+    # Minimum non-NPC town residents required for the Free City honor.
+    minimum-residents: 10

@@ -75,6 +75,7 @@ class WarGoalStateTest {
     void warReasonsMapToConfiguredObjectiveTypes() {
         assertEquals(WarGoalType.CAPTURE_TOWN, WarGoalType.forReason(WarReason.CONQUEST));
         assertEquals(WarGoalType.CAPTURE_TOWN, WarGoalType.forReason(WarReason.RECONQUEST));
+        assertEquals(WarGoalType.OCCUPY_CAPITAL, WarGoalType.forReason(WarReason.IMPERIAL_CONQUEST));
         assertEquals(WarGoalType.OCCUPY_CAPITAL, WarGoalType.forReason(WarReason.INDEPENDENCE));
         assertEquals(WarGoalType.OCCUPY_CAPITAL, WarGoalType.forReason(WarReason.HOLY_WAR));
         assertEquals(WarGoalType.OCCUPY_CAPITAL, WarGoalType.forReason(WarReason.EXPORT_REVOLUTION));

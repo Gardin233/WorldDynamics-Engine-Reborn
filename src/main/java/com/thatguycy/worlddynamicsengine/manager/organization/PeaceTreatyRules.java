@@ -55,6 +55,7 @@ final class PeaceTreatyRules {
                     && goal.getTargetTownName().equalsIgnoreCase(clause.getString("town"))
                     && attacker.equalsIgnoreCase(clause.getString("destinationNation"));
             case INDEPENDENCE -> clause.getType() == ClauseType.ALLOW_INDEPENDENCE;
+            case IMPERIAL_CONQUEST -> clause.getType() == ClauseType.FORCE_VASSALIZE;
             case HOLY_WAR -> clause.getType() == ClauseType.FORCE_CONVERSION;
             case EXPORT_REVOLUTION -> clause.getType() == ClauseType.FORCE_DEMOCRATIZATION
                     && !clause.getString("president").isBlank();

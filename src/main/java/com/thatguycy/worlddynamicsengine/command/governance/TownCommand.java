@@ -51,6 +51,15 @@ public class TownCommand implements CommandExecutor {
                     sender.sendMessage(TextColors.RED + msg("common_only_players"));
                 }
                 return true;
+            case "banner":
+                if (town == null) {
+                    sender.sendMessage(TextColors.RED + msg("town_not_found", townName));
+                    return true;
+                }
+                return BannerBindingCommand.execute(sender, "town", townName,
+                        args.length == 4 ? args[3] : null, town.getBannerDesign(),
+                        () -> sender instanceof Player player && hasTownAuthority(player, town),
+                        town::setBannerDesign, townManager::saveTowns);
             case "setgovtype":
                 return handleSetTownGovernmentType(sender, town, args);
             case "setleader":
@@ -65,6 +74,10 @@ public class TownCommand implements CommandExecutor {
                 return handleSetConscript(sender, town, args);
             case "setconscriptprivilege":
                 return handleSetConscriptPrivilege(sender, town, args);
+            case "hireguild":
+                return handleGuildEmployment(sender, town, args, true);
+            case "fireguild":
+                return handleGuildEmployment(sender, town, args, false);
             default:
                 sender.sendMessage(TextColors.RED + msg("town_unknown_subcommand"));
                 return true;
@@ -328,6 +341,12 @@ public class TownCommand implements CommandExecutor {
         }
 
         if (enabled) {
+            Resident targetResident = TownyUniverse.getInstance().getResident(targetName);
+            if (targetResident != null && WorldDynamicsEngine.getInstance().getGuildManager()
+                    .isMercenaryMember(targetResident.getUUID())) {
+                sender.sendMessage(TextColors.RED + msg("guild_error_mercenary_conscript"));
+                return true;
+            }
             if (!town.isConscript(targetName) && town.getConscripts().size() >= townManager.getTownConscriptLimit(town)) {
                 sender.sendMessage(TextColors.RED + msg("town_conscript_limit_reached", townManager.getTownConscriptLimit(town)));
                 return true;
@@ -345,6 +364,59 @@ public class TownCommand implements CommandExecutor {
 
         townManager.saveTowns();
         return true;
+    }
+
+    private boolean handleGuildEmployment(CommandSender sender, WDEtown town, String[] args, boolean hire) {
+        if (town == null || args.length < 4) {
+            sender.sendMessage(TextColors.RED + msg(hire ? "town_usage_hireguild" : "town_usage_fireguild"));
+            return true;
+        }
+        Player player = requirePlayer(sender);
+        if (player == null || !hasDirectTownAuthority(player, town)) {
+            sender.sendMessage(TextColors.RED + msg("town_no_authority_conscript"));
+            return true;
+        }
+        Town townyTown = TownyUniverse.getInstance().getTown(town.getTownName());
+        if (townyTown == null) {
+            sender.sendMessage(TextColors.RED + msg("town_not_found", town.getTownName()));
+            return true;
+        }
+        var guilds = WorldDynamicsEngine.getInstance().getGuildManager();
+        try {
+            if (hire) {
+                long expiry = guilds.hire(player, args[3], townyTown, false);
+                var guild = guilds.getGuild(args[3]);
+                sender.sendMessage(TextColors.GREEN + msg("guild_employment_started",
+                        guild == null ? args[3] : guild.getName(), formatGuildEmploymentExpiry(expiry)));
+            } else if (guilds.endEmployment(args[3], false, town.getTownName())) {
+                sender.sendMessage(TextColors.GREEN + msg("guild_employment_ended",
+                        args[3], town.getTownName()));
+            } else {
+                sender.sendMessage(TextColors.RED + msg("guild_employment_not_active"));
+            }
+        } catch (IllegalArgumentException exception) {
+            sender.sendMessage(TextColors.RED + msg(guildFailureMessageKey(exception.getMessage())));
+        } catch (IllegalStateException exception) {
+            sender.sendMessage(TextColors.RED + msg("guild_employment_storage_failed"));
+            WorldDynamicsEngine.getInstance().getLogger().warning(
+                    "Town guild employment operation failed: " + exception.getMessage());
+        }
+        return true;
+    }
+
+    private static String guildFailureMessageKey(String code) {
+        return switch (code == null ? "" : code) {
+            case "only_mercenary_guild" -> "guild_error_only_mercenary";
+            case "guild_outlawed_in_nation" -> "guild_error_outlawed";
+            case "employer_insufficient_funds" -> "guild_error_employer_funds";
+            case "invalid_guild_economy_config" -> "guild_error_invalid_config";
+            case "invalid_employer", "invalid_contract_duration" -> "guild_employment_failed";
+            default -> "guild_employment_failed";
+        };
+    }
+
+    private static String formatGuildEmploymentExpiry(long expiry) {
+        return new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new java.util.Date(expiry));
     }
 
     private boolean handleSetConscriptPrivilege(CommandSender sender, WDEtown town, String[] args) {

@@ -128,17 +128,18 @@ final class ConfigurationFiles {
                 "config/culture/settings.yml",
                 "config/culture/rituals/inspiring_speech.yml",
                 "config/culture/rituals/honor_duel.yml",
+                "config/culture/rituals/indoctrination.yml",
                 "config/culture/golden-bulls/fight_for_faith.yml",
                 "config/culture/golden-bulls/divine_right.yml",
                 "config/culture/golden-bulls/faithful_devotion.yml",
                 "config/culture/golden-bulls/church_freedom.yml",
                 "config/culture/golden-bulls/eternal_wisdom.yml",
                 "config/culture/foods.yml",
-                "config/culture/relics.yml",
                 "config/background/definitions.yml",
                 "config/background/stages.yml",
                 "config/gameplay/drops.yml",
                 "config/gameplay/inn.yml",
+                "config/gameplay/honors.yml",
                 "config/events/town-events/generation.yml",
                 "config/events/road-events/settings.yml",
                 "config/events/road-events/blocking-vindicator.yml"));
@@ -333,8 +334,16 @@ final class ConfigurationFiles {
                         }
                         for (String key : ritual.getKeys(false)) {
                             if (!"id".equals(key)) {
-                                aggregate.set("ritualTypes." + id + "." + key,
-                                        copyYamlValue(ritual.get(key)));
+                                String target = "ritualTypes." + id + "." + key;
+                                Object value = copyYamlValue(ritual.get(key));
+                                if (value instanceof Map<?, ?> nested) {
+                                    Map<String, Object> nestedValues = new LinkedHashMap<>();
+                                    nested.forEach((nestedKey, nestedValue) ->
+                                            nestedValues.put(String.valueOf(nestedKey), nestedValue));
+                                    setConfigurationValues(aggregate, target, nestedValues);
+                                } else {
+                                    aggregate.set(target, value);
+                                }
                             }
                         }
                     });

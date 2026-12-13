@@ -1,0 +1,26 @@
+name: 伐木行会
+ai-materials: [OAK_LOG, SPRUCE_LOG, BIRCH_LOG, DARK_OAK_LOG, MANGROVE_LOG]
+ai-amount-min: 16
+ai-amount-max: 64
+ai-reward-min: "20"
+ai-reward-max: "90"
+ai-experience-reward: "10.0"
+skill-tree:
+  nodes:
+    woodland_craft:
+      name: 林地工艺
+      description: 提高行会 AI 订单报酬 10%。
+      skill-points: 1
+      ai-reward-bonus: 0.10
+    sawmill:
+      name: 锯木作坊
+      description: 提高行会 AI 订单报酬 15%。
+      requires: woodland_craft
+      skill-points: 2
+      ai-reward-bonus: 0.15
+    forest_stewardship:
+      name: 森林经营
+      description: 提高行会 AI 订单报酬 25%。
+      requires: sawmill
+      skill-points: 3
+      ai-reward-bonus: 0.25

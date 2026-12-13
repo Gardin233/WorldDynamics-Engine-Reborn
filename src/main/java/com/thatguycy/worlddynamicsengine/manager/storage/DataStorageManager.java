@@ -52,6 +52,14 @@ public class DataStorageManager {
         }
     }
 
+    public record EntityKey(String category, String key) {
+        public EntityKey {
+            if (category == null || category.isBlank() || key == null || key.isBlank()) {
+                throw new IllegalArgumentException("A storage category and key are required.");
+            }
+        }
+    }
+
     private static final String TABLE_NAME = "wde_entities";
 
     private final WorldDynamicsEngine plugin;
@@ -227,23 +235,51 @@ public class DataStorageManager {
      * 以原子方式持久化关联实体，避免意识形态改革造成余额与所有权记录不一致。
      */
     public synchronized void saveEntities(Collection<EntityWrite> writes) {
-        if (writes == null || writes.isEmpty()) return;
-        String sql = "INSERT INTO " + TABLE_NAME + " (category, entity_key, payload, updated_at) VALUES (?, ?, ?, ?)"
+        saveAndDeleteEntities(writes, java.util.List.of());
+    }
+
+    public synchronized void deleteEntities(Collection<EntityKey> keys) {
+        saveAndDeleteEntities(java.util.List.of(), keys);
+    }
+
+    /** Saves and removes related entities in one transaction. */
+    public synchronized void saveAndDeleteEntities(Collection<EntityWrite> writes,
+                                                   Collection<EntityKey> deletions) {
+        boolean hasWrites = writes != null && !writes.isEmpty();
+        boolean hasDeletions = deletions != null && !deletions.isEmpty();
+        if (!hasWrites && !hasDeletions) return;
+
+        String saveSql = "INSERT INTO " + TABLE_NAME + " (category, entity_key, payload, updated_at) VALUES (?, ?, ?, ?)"
                 + (storageType == StorageType.MYSQL
                 ? " ON DUPLICATE KEY UPDATE payload = VALUES(payload), updated_at = VALUES(updated_at)"
                 : " ON CONFLICT(category, entity_key) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at");
+        String deleteSql = "DELETE FROM " + TABLE_NAME + " WHERE category = ? AND entity_key = ?";
         try (Connection connection = openConnection()) {
             connection.setAutoCommit(false);
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                long updatedAt = System.currentTimeMillis();
-                for (EntityWrite write : writes) {
-                    statement.setString(1, write.category());
-                    statement.setString(2, write.key());
-                    statement.setString(3, serializeForCategory(write.category(), write.value()));
-                    statement.setLong(4, updatedAt);
-                    statement.addBatch();
+            try {
+                if (hasWrites) {
+                    try (PreparedStatement statement = connection.prepareStatement(saveSql)) {
+                        long updatedAt = System.currentTimeMillis();
+                        for (EntityWrite write : writes) {
+                            statement.setString(1, write.category());
+                            statement.setString(2, write.key());
+                            statement.setString(3, serializeForCategory(write.category(), write.value()));
+                            statement.setLong(4, updatedAt);
+                            statement.addBatch();
+                        }
+                        statement.executeBatch();
+                    }
                 }
-                statement.executeBatch();
+                if (hasDeletions) {
+                    try (PreparedStatement statement = connection.prepareStatement(deleteSql)) {
+                        for (EntityKey key : deletions) {
+                            statement.setString(1, key.category());
+                            statement.setString(2, key.key());
+                            statement.addBatch();
+                        }
+                        statement.executeBatch();
+                    }
+                }
                 connection.commit();
             } catch (Exception ex) {
                 try {
@@ -254,7 +290,7 @@ public class DataStorageManager {
                 throw new IllegalStateException("Related entity transaction rolled back.", ex);
             }
         } catch (Exception ex) {
-            throw new IllegalStateException("Failed to atomically save related entities: " + ex.getMessage(), ex);
+            throw new IllegalStateException("Failed to atomically update related entities: " + ex.getMessage(), ex);
         }
     }
 

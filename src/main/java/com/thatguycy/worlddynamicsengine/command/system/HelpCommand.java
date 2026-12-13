@@ -22,7 +22,8 @@ import org.bukkit.entity.Player;
 public class HelpCommand implements CommandExecutor {
     private static final int PAGE_SIZE = 8;
     private static final Set<String> MODULES = Set.of(
-            "org", "nation", "town", "inn", "ideology", "war", "diplomacy", "background", "history", "rally");
+            "org", "nation", "town", "inn", "ideology", "war", "diplomacy", "background", "history", "rally",
+            "guild");
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
@@ -161,9 +162,30 @@ public class HelpCommand implements CommandExecutor {
                 add(lines, plugin, "/wde org replaceleader <集团> <国家> <玩家>", "help_cmd_org_replaceleader");
                 add(lines, plugin, "/wde org demandtribute <集团> <国家>", "help_cmd_org_demandtribute");
             }
+            case "guild" -> {
+                add(lines, plugin, "/wde guild list", "help_cmd_guild_list");
+                add(lines, plugin, "/wde guild create <类型> <名称>", "help_cmd_guild_create");
+                add(lines, plugin, "/wde guild join <行会>", "help_cmd_guild_join");
+                add(lines, plugin, "/wde guild leave", "help_cmd_guild_leave");
+                add(lines, plugin, "/wde guild rename <名称>", "help_cmd_guild_rename");
+                add(lines, plugin, "/wde guild leader <在线成员>", "help_cmd_guild_leader");
+                add(lines, plugin, "/wde guild banner <bind|clear|info>", "help_cmd_guild_banner");
+                add(lines, plugin, "/wde guild treasury <balance|deposit|withdraw> [金额]", "help_cmd_guild_treasury");
+                add(lines, plugin, "/wde guild order list [行会]", "help_cmd_guild_orders");
+                add(lines, plugin, "/wde guild order create <行会> <物品> <数量> <报酬>", "help_cmd_guild_order_create");
+                add(lines, plugin, "/wde guild order <complete|cancel> <订单ID>", "help_cmd_guild_order_actions");
+                add(lines, plugin, "/wde guild employment list", "help_cmd_guild_employment_list");
+                add(lines, plugin, "/wde guild employment cancel <nation|town> <名称>", "help_cmd_guild_employment_cancel");
+                add(lines, plugin, "/wde guild contribute [1|10]", "help_cmd_guild_contribute");
+                add(lines, plugin, "/wde guild build [1|10]", "help_cmd_guild_build");
+                add(lines, plugin, "/wde guild skill <list|upgrade <技能ID>>", "help_cmd_guild_skill");
+            }
             case "nation" -> {
                 add(lines, plugin, "/wde nation <国家>", "help_cmd_nation_info");
                 add(lines, plugin, "/wde nation <国家> menu", "help_cmd_nation_menu");
+                add(lines, plugin, "/wde nation <国家> banner <bind|clear|info>", "help_cmd_nation_banner");
+                add(lines, plugin, "/wde nation <国家> illegalguild <行会> <enabled|disabled>", "help_cmd_nation_illegalguild");
+                add(lines, plugin, "/wde nation <国家> <hireguild|fireguild> <佣兵行会>", "help_cmd_nation_hireguild");
                 add(lines, plugin, "/wde nation <国家> setgovtype <类型>", "help_cmd_setgovtype");
                 add(lines, plugin, "/wde nation <国家> setgovleader <玩家>", "help_cmd_setgovleader");
                 add(lines, plugin, "/wde nation <国家> startelection", "help_cmd_startelection");
@@ -189,6 +211,8 @@ public class HelpCommand implements CommandExecutor {
             case "town" -> {
                 add(lines, plugin, "/wde town <城镇>", "help_cmd_town_info");
                 add(lines, plugin, "/wde town <城镇> menu", "help_cmd_town_menu");
+                add(lines, plugin, "/wde town <城镇> banner <bind|clear|info>", "help_cmd_town_banner");
+                add(lines, plugin, "/wde town <城镇> <hireguild|fireguild> <佣兵行会>", "help_cmd_town_hireguild");
                 add(lines, plugin, "/wde town <城镇> setgovtype <dictatorship|republic>", "help_cmd_town_setgovtype");
                 add(lines, plugin, "/wde town <城镇> setleader <玩家>", "help_cmd_town_setleader");
                 add(lines, plugin, "/wde town <城镇> nominateleader <玩家>", "help_cmd_town_nominateleader");
@@ -201,6 +225,7 @@ public class HelpCommand implements CommandExecutor {
             case "ideology" -> {
                 add(lines, plugin, "/wde ideology list", "help_cmd_religion_list");
                 add(lines, plugin, "/wde ideology info <文化>", "help_cmd_religion_info");
+                add(lines, plugin, "/wde ideology banner <文化> <bind|clear|info>", "help_cmd_religion_banner");
                 add(lines, plugin, "/wde ideology create <名称>", "help_cmd_religion_create");
                 add(lines, plugin, "/wde ideology treasury <文化>", "help_cmd_religion_treasury");
                 add(lines, plugin, "/wde ideology donate <文化> <金额>", "help_cmd_religion_donate");
@@ -209,9 +234,11 @@ public class HelpCommand implements CommandExecutor {
                 add(lines, plugin, "/wde ideology cardinal <文化> <appoint|revoke> <玩家>", "help_cmd_religion_cardinal");
                 add(lines, plugin, "/wde ideology bull <文化> [bull_id]", "help_cmd_religion_bull");
                 add(lines, plugin, "/wde ideology vote <文化> <候选人|abstain>", "help_cmd_religion_vote");
-                add(lines, plugin, "/wde ideology church <create|list|join|leave|abdicate|disband|treasury>", "help_cmd_religion_church");
+                add(lines, plugin, "/wde ideology church <create|list|join|leave|abdicate|disband|treasury|banner>", "help_cmd_religion_church");
+                add(lines, plugin, "/wde ideology church banner <文化> <教会> <bind|clear|info>", "help_cmd_religion_church_banner");
                 add(lines, plugin, "/wde ideology council <propose|vote|list>", "help_cmd_religion_council");
                 add(lines, plugin, "/wde ideology ritual <list|register|start>", "help_cmd_religion_ritual");
+                add(lines, plugin, "/wde ideology action <consecrate|bless|excommunicate> [玩家]", "help_cmd_religion_action");
                 add(lines, plugin, "/wde ideology split <源文化> <教会> <新文化>", "help_cmd_religion_split");
                 add(lines, plugin, "/wde ideology setplayer <文化|none>", "help_cmd_religion_setplayer");
                 add(lines, plugin, "/wde ideology setplayer <玩家> <文化|none>", "help_cmd_religion_forceplayer");
@@ -290,6 +317,7 @@ public class HelpCommand implements CommandExecutor {
         lines.add(TextColors.YELLOW + "/wde help [page]" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_help"));
         add(lines, plugin, "/wde menu [@player] [page] [args]", "help_cmd_menu");
         add(lines, plugin, "/wde tasks", "help_cmd_random_text_tasks");
+        add(lines, plugin, "/wde guild", "help_cmd_guild_status");
         lines.add(TextColors.YELLOW + "/wde <模块> help [页码]" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_module"));
         lines.add(TextColors.YELLOW + "/wde docs" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_docs"));
         if (plugin.getNationHistoryManager() != null) {
@@ -317,6 +345,7 @@ public class HelpCommand implements CommandExecutor {
         lines.add(TextColors.YELLOW + "/wde background choose <childhood|adulthood> <id>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_background_choose"));
         lines.add(TextColors.YELLOW + "/wde ideology list" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_religion_list"));
         lines.add(TextColors.YELLOW + "/wde ideology info <ideology>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_religion_info"));
+        lines.add(TextColors.YELLOW + "/wde ideology banner <ideology> <bind|clear|info>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_religion_banner"));
         lines.add(TextColors.YELLOW + "/wde ideology create <ideology>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_religion_create"));
         lines.add(TextColors.YELLOW + "/wde ideology treasury <ideology>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_religion_treasury"));
         lines.add(TextColors.YELLOW + "/wde ideology donate <ideology> <amount>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_religion_donate"));
@@ -324,9 +353,11 @@ public class HelpCommand implements CommandExecutor {
         lines.add(TextColors.YELLOW + "/wde ideology governance <ideology> <lifetime|cardinal|synodal>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_religion_governance"));
         lines.add(TextColors.YELLOW + "/wde ideology cardinal <ideology> <appoint|revoke> <player>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_religion_cardinal"));
         lines.add(TextColors.YELLOW + "/wde ideology vote <ideology> <candidate|abstain>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_religion_vote"));
-        lines.add(TextColors.YELLOW + "/wde ideology church <create|list|join|leave|abdicate|disband|treasury>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_religion_church"));
+        lines.add(TextColors.YELLOW + "/wde ideology church <create|list|join|leave|abdicate|disband|treasury|banner>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_religion_church"));
+        lines.add(TextColors.YELLOW + "/wde ideology church banner <ideology> <church> <bind|clear|info>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_religion_church_banner"));
         lines.add(TextColors.YELLOW + "/wde ideology council <propose|vote|list>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_religion_council"));
         lines.add(TextColors.YELLOW + "/wde ideology ritual <list|register|start>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_religion_ritual"));
+        lines.add(TextColors.YELLOW + "/wde ideology action <consecrate|bless|excommunicate> [player]" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_religion_action"));
         lines.add(TextColors.YELLOW + "/wde ideology split <source> <church> <newIdeology>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_religion_split"));
         lines.add(TextColors.YELLOW + "/wde ideology setplayer <ideology|none>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_religion_setplayer"));
         lines.add(TextColors.YELLOW + "/wde ideology setplayer <player> <ideology|none>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_religion_forceplayer"));
@@ -338,6 +369,7 @@ public class HelpCommand implements CommandExecutor {
 
         lines.add(TextColors.AQUA + plugin.formatLocaleMessage("help_section_header", plugin.getLocaleMessage("help_town")));
         lines.add(TextColors.YELLOW + "/wde town <town>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_town_info"));
+        lines.add(TextColors.YELLOW + "/wde town <town> banner <bind|clear|info>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_town_banner"));
         lines.add(TextColors.YELLOW + "/wde town <town> setgovtype <dictatorship|republic>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_town_setgovtype"));
         lines.add(TextColors.YELLOW + "/wde town <town> setleader <player>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_town_setleader"));
         lines.add(TextColors.YELLOW + "/wde town <town> nominateleader <player>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_town_nominateleader"));
@@ -347,6 +379,7 @@ public class HelpCommand implements CommandExecutor {
         lines.add(TextColors.YELLOW + "/wde town <town> setconscriptprivilege <player> <taxfree> <enabled|disabled>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_town_setconscriptprivilege"));
 
         lines.add(TextColors.AQUA + plugin.formatLocaleMessage("help_section_header", plugin.getLocaleMessage("help_nation")));
+        lines.add(TextColors.YELLOW + "/wde nation <nation> banner <bind|clear|info>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_nation_banner"));
         lines.add(TextColors.YELLOW + "/wde nation <nation> setgovtype <type>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_setgovtype"));
         lines.add(TextColors.YELLOW + "/wde nation <nation> setgovleader <username>" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_setgovleader"));
         lines.add(TextColors.YELLOW + "/wde nation <nation> startelection" + TextColors.WHITE + " - " + plugin.getLocaleMessage("help_cmd_startelection"));

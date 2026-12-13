@@ -37,6 +37,7 @@ public class WDEtown implements ConfigurationSerializable {
     private Map<String, Boolean> conscripts;
     private double wealth;
     private long wealthUpdatedAt;
+    private BannerDesign bannerDesign;
     private final Map<String, Object> ownershipHistory = new LinkedHashMap<>();
 
     public WDEtown(String townName, String nationName) {
@@ -109,6 +110,7 @@ public class WDEtown implements ConfigurationSerializable {
         Object rawWealthUpdatedAt = map.get("wealthUpdatedAt");
         this.wealthUpdatedAt = rawWealthUpdatedAt instanceof Number
                 ? Math.max(0L, ((Number) rawWealthUpdatedAt).longValue()) : 0L;
+        this.bannerDesign = BannerDesign.fromMap(map.get("bannerDesign"));
     }
 
     @Override
@@ -136,6 +138,9 @@ public class WDEtown implements ConfigurationSerializable {
         map.put("conscripts", conscripts);
         map.put("wealth", wealth);
         map.put("wealthUpdatedAt", wealthUpdatedAt);
+        if (bannerDesign != null) {
+            map.put("bannerDesign", bannerDesign.toMap());
+        }
         map.put("ownershipHistory", new LinkedHashMap<>(ownershipHistory));
         return map;
     }
@@ -162,6 +167,14 @@ public class WDEtown implements ConfigurationSerializable {
 
     public void setNationName(String nationName) {
         this.nationName = nationName;
+    }
+
+    public BannerDesign getBannerDesign() {
+        return bannerDesign;
+    }
+
+    public void setBannerDesign(BannerDesign bannerDesign) {
+        this.bannerDesign = bannerDesign;
     }
 
     public long getWarPeaceSince() {

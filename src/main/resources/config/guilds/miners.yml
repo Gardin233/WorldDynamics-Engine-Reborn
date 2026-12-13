@@ -1,0 +1,26 @@
+name: 矿业行会
+ai-materials: [COAL, RAW_IRON, RAW_COPPER, RAW_GOLD, REDSTONE]
+ai-amount-min: 16
+ai-amount-max: 64
+ai-reward-min: "30"
+ai-reward-max: "120"
+ai-experience-reward: "12.0"
+skill-tree:
+  nodes:
+    ore_sorting:
+      name: 矿石分拣
+      description: 提高行会 AI 订单报酬 10%。
+      skill-points: 1
+      ai-reward-bonus: 0.10
+    reinforced_picks:
+      name: 强化镐具
+      description: 提高行会 AI 订单报酬 15%。
+      requires: ore_sorting
+      skill-points: 2
+      ai-reward-bonus: 0.15
+    deep_mining:
+      name: 深层采掘
+      description: 提高行会 AI 订单报酬 25%。
+      requires: reinforced_picks
+      skill-points: 3
+      ai-reward-bonus: 0.25

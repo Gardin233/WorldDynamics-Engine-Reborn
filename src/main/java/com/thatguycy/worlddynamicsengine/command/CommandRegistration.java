@@ -50,10 +50,13 @@ public final class CommandRegistration {
         handler.registerSubCommand("history", new HistoryCommand(plugin));
         handler.registerSubCommand("background", new BackgroundCommand(plugin, residents));
         handler.registerSubCommand("tasks", new RandomTextTasksCommand(plugin));
-        handler.registerSubCommand("menu", new MenuCommand(plugin));
+        var menuCommand = new MenuCommand(plugin);
+        handler.registerSubCommand("menu", menuCommand);
+        handler.registerSubCommand("honors", menuCommand);
         handler.registerSubCommand("town", new TownCommand(towns));
         handler.registerSubCommand("nation", new NationCommand(nations, residents));
         handler.registerSubCommand("org", new OrgCommand(nations, towns, organizations, economy));
+        handler.registerSubCommand("guild", new GuildCommand(plugin));
         handler.registerSubCommand("ideology", new ReligionCommand(
                 nations, towns, residents, religions, economy,
                 plugin.getIdeologyChurchManager(), plugin.getIdeologyRitualManager()));

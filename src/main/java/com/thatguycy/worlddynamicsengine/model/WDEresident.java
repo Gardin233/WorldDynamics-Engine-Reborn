@@ -29,6 +29,9 @@ public class WDEresident implements ConfigurationSerializable {
     private String username;
     private String religionName;
     private String betrayedReligionName;
+    private String conversionDiscountReligionName;
+    private double conversionDiscountPercent;
+    private long conversionDiscountExpiresAt;
     private UUID churchUuid;
     private long churchChangedAt;
     private boolean religionChosen;
@@ -99,6 +102,9 @@ public class WDEresident implements ConfigurationSerializable {
         this.username = username;
         this.religionName = "None";
         this.betrayedReligionName = "";
+        this.conversionDiscountReligionName = "";
+        this.conversionDiscountPercent = 0D;
+        this.conversionDiscountExpiresAt = 0L;
         this.churchUuid = null;
         this.churchChangedAt = 0L;
         this.religionChosen = false;
@@ -142,6 +148,20 @@ public class WDEresident implements ConfigurationSerializable {
         this.username = String.valueOf(map.getOrDefault("username", "Unknown"));
         this.religionName = String.valueOf(map.getOrDefault("religionName", "None"));
         this.betrayedReligionName = normalizeStringValue(map.get("betrayedReligionName"));
+        this.conversionDiscountReligionName = normalizeStringValue(map.get("conversionDiscountReligionName"));
+        Object rawConversionDiscountPercent = map.get("conversionDiscountPercent");
+        double storedConversionDiscountPercent = rawConversionDiscountPercent instanceof Number number
+                ? number.doubleValue() : 0D;
+        this.conversionDiscountPercent = Double.isFinite(storedConversionDiscountPercent)
+                ? Math.max(0D, Math.min(1D, storedConversionDiscountPercent)) : 0D;
+        Object rawConversionDiscountExpiresAt = map.get("conversionDiscountExpiresAt");
+        this.conversionDiscountExpiresAt = rawConversionDiscountExpiresAt instanceof Number number
+                ? Math.max(0L, number.longValue()) : 0L;
+        if (this.conversionDiscountReligionName.isBlank()
+                || this.conversionDiscountPercent <= 0D
+                || this.conversionDiscountExpiresAt <= 0L) {
+            clearConversionDiscount();
+        }
         this.flags = readStringSet(map.get("flags"));
         this.bondedAnimalUuids = readStringSet(map.get("bondedAnimalUuids"));
         String churchUuidValue = normalizeStringValue(map.get("churchUuid"));
@@ -292,6 +312,9 @@ public class WDEresident implements ConfigurationSerializable {
         map.put("username", username);
         map.put("religionName", religionName);
         map.put("betrayedReligionName", betrayedReligionName);
+        map.put("conversionDiscountReligionName", conversionDiscountReligionName);
+        map.put("conversionDiscountPercent", conversionDiscountPercent);
+        map.put("conversionDiscountExpiresAt", conversionDiscountExpiresAt);
         map.put("churchUuid", churchUuid == null ? "" : churchUuid.toString());
         map.put("churchChangedAt", churchChangedAt);
         map.put("religionChosen", religionChosen);
@@ -398,6 +421,36 @@ public class WDEresident implements ConfigurationSerializable {
 
     public String getBetrayedReligionName() {
         return betrayedReligionName;
+    }
+
+    public double getConversionDiscountPercent(String targetReligionName, long now) {
+        if (conversionDiscountExpiresAt <= now
+                || targetReligionName == null
+                || !conversionDiscountReligionName.equalsIgnoreCase(targetReligionName)) {
+            return 0D;
+        }
+        return conversionDiscountPercent;
+    }
+
+    public long getConversionDiscountExpiresAt() {
+        return conversionDiscountExpiresAt;
+    }
+
+    public void grantConversionDiscount(String targetReligionName, double percent, long expiresAt) {
+        String target = normalizeStringValue(targetReligionName);
+        if (target.isBlank() || !Double.isFinite(percent) || percent <= 0D || expiresAt <= 0L) {
+            clearConversionDiscount();
+            return;
+        }
+        conversionDiscountReligionName = target;
+        conversionDiscountPercent = Math.max(0D, Math.min(1D, percent));
+        conversionDiscountExpiresAt = expiresAt;
+    }
+
+    public void clearConversionDiscount() {
+        conversionDiscountReligionName = "";
+        conversionDiscountPercent = 0D;
+        conversionDiscountExpiresAt = 0L;
     }
 
     public void setBetrayedReligionName(String betrayedReligionName) {

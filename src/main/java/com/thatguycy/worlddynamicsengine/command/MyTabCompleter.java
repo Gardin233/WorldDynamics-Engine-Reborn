@@ -56,6 +56,7 @@ public class MyTabCompleter implements TabCompleter {
                 completions.add("background");
                 completions.add("tasks");
                 completions.add("menu");
+                completions.add("honors");
                 completions.add("inn");
                 completions.add("rally");
                 completions.add("war");
@@ -67,10 +68,71 @@ public class MyTabCompleter implements TabCompleter {
                 completions.add("alms");
                 completions.add("contract");
                 completions.add("org"); // Added 'org'
+                completions.add("guild");
                 completions.add("ideology");
                 completions.add("mood");
                 completions.add("health");
                 // 按需添加更多一级选项
+            } else if (rootArg.equals("guild")) {
+                var guildManager = WorldDynamicsEngine.getInstance().getGuildManager();
+                if (args.length == 2) {
+                    completions.addAll(Arrays.asList("help", "list", "info", "menu", "create", "join",
+                            "leave", "rename", "leader", "banner", "treasury", "order", "orders",
+                            "employment", "contribute", "build", "skill"));
+                } else if (args.length == 3) {
+                    switch (args[1].toLowerCase(java.util.Locale.ROOT)) {
+                        case "create" -> completions.addAll(guildManager.getTypeIds());
+                        case "join" -> guildManager.getGuilds().forEach(guild ->
+                                completions.add(guild.getGuildUuid().toString().substring(0, 8)));
+                        case "leader" -> completions.addAll(onlinePlayerNames);
+                        case "banner" -> completions.addAll(Arrays.asList("bind", "clear", "info"));
+                        case "treasury" -> completions.addAll(Arrays.asList("balance", "deposit", "withdraw"));
+                        case "order", "orders" -> completions.addAll(Arrays.asList("list", "create", "complete", "cancel"));
+                        case "employment" -> completions.addAll(Arrays.asList("list", "cancel"));
+                        case "contribute", "build" -> completions.addAll(Arrays.asList("1", "10"));
+                        case "skill" -> completions.addAll(Arrays.asList("list", "upgrade"));
+                    }
+                } else if (args.length == 4) {
+                    switch (args[1].toLowerCase(java.util.Locale.ROOT)) {
+                        case "order", "orders" -> {
+                            if (args[2].equalsIgnoreCase("list")) guildManager.getGuilds().forEach(guild ->
+                                    completions.add(guild.getGuildUuid().toString().substring(0, 8)));
+                            else if (args[2].equalsIgnoreCase("complete") || args[2].equalsIgnoreCase("cancel")) {
+                                guildManager.getGuilds().forEach(guild -> guildManager
+                                        .getOrders(guild.getGuildUuid(), true).forEach(order -> completions.add(order.getShortId())));
+                            } else if (args[2].equalsIgnoreCase("create")) guildManager.getGuilds().forEach(guild ->
+                                    completions.add(guild.getGuildUuid().toString().substring(0, 8)));
+                        }
+                        case "skill" -> {
+                            if (args[2].equalsIgnoreCase("upgrade") && sender instanceof Player player) {
+                                var guild = guildManager.getPlayerGuild(player.getUniqueId());
+                                if (guild != null) completions.addAll(guildManager.skillIds(guild.getTypeId()));
+                            }
+                        }
+                        case "employment" -> {
+                            if (args[2].equalsIgnoreCase("cancel")) {
+                                completions.addAll(Arrays.asList("nation", "town"));
+                            }
+                        }
+                    }
+                } else if (args.length == 5 && rootArg.equals("guild")
+                        && args[1].equalsIgnoreCase("employment")
+                        && args[2].equalsIgnoreCase("cancel")
+                        && sender instanceof Player player) {
+                    var guild = guildManager.getPlayerGuild(player.getUniqueId());
+                    if (guild != null) {
+                        String prefix = args[3].equalsIgnoreCase("nation") ? "nation:" : "town:";
+                        guildManager.getActiveEmployments(guild.getGuildUuid()).stream()
+                                .filter(entry -> entry.getKey().startsWith(prefix))
+                                .map(entry -> entry.getKey().substring(prefix.length()))
+                                .forEach(completions::add);
+                    }
+                } else if (args.length == 5 && args[1].equalsIgnoreCase("order")
+                        && args[2].equalsIgnoreCase("create")) {
+                    for (org.bukkit.Material material : org.bukkit.Material.values()) {
+                        if (material.isItem() && !material.isAir()) completions.add(material.name());
+                    }
+                }
             } else if (rootArg.equals("gift")) {
                 if (args.length == 2) completions.addAll(onlinePlayerNames);
                 else if (args.length == 4 && WorldDynamicsEngine.getInstance().getEconomyBridge() != null) {
@@ -180,6 +242,7 @@ public class MyTabCompleter implements TabCompleter {
                             .filter(r -> !("town".equalsIgnoreCase(args[2]) && targetTown == null)
                                     || r == com.thatguycy.worlddynamicsengine.model.war.WarReason.INDEPENDENCE)
                             .filter(r -> !("town".equalsIgnoreCase(args[2]) && r == com.thatguycy.worlddynamicsengine.model.war.WarReason.DESTROY_THREAT))
+                            .filter(r -> !("town".equalsIgnoreCase(args[2]) && r == com.thatguycy.worlddynamicsengine.model.war.WarReason.IMPERIAL_CONQUEST))
                             .filter(r -> WorldDynamicsEngine.getInstance().getWarStartJudge().warReasonFailure(r,
                                     r == com.thatguycy.worlddynamicsengine.model.war.WarReason.INDEPENDENCE
                                             && "town".equalsIgnoreCase(args[2]) && home != null ? "town:" + home.getName() : actorNation,
@@ -260,9 +323,10 @@ public class MyTabCompleter implements TabCompleter {
                     completions.addAll(WorldDynamicsEngine.getInstance().getEconomyBridge().currencies());
                 }
             } else if (rootArg.equals("ideology") && args.length == 2) {
-                completions.addAll(Arrays.asList("help", "menu", "create", "info", "list", "setplayer", "setnation", "settown", "setmemes", "abdicate", "excommunicate", "treasury", "donate", "settithe", "governance", "cardinal", "bull", "vote", "church", "council", "ritual", "split"));
+                completions.addAll(Arrays.asList("help", "menu", "create", "info", "list", "setplayer", "setnation", "settown", "setmemes", "abdicate", "action", "excommunicate", "treasury", "donate", "settithe", "governance", "cardinal", "bull", "vote", "church", "council", "ritual", "split", "banner"));
             } else if (rootArg.equals("ideology") && args.length == 3) {
                 switch (args[1].toLowerCase()) {
+                    case "banner":
                     case "info":
                     case "setmemes":
                     case "abdicate":
@@ -277,13 +341,16 @@ public class MyTabCompleter implements TabCompleter {
                         completions.addAll(religionManager.getAllReligionNames());
                         break;
                     case "church":
-                        completions.addAll(Arrays.asList("create", "list", "join", "leave", "abdicate", "disband", "treasury"));
+                        completions.addAll(Arrays.asList("create", "list", "join", "leave", "abdicate", "disband", "treasury", "banner"));
                         break;
                     case "council":
                         completions.addAll(Arrays.asList("propose", "vote", "list"));
                         break;
                     case "ritual":
                         completions.addAll(Arrays.asList("list", "register", "start"));
+                        break;
+                    case "action":
+                        completions.addAll(Arrays.asList("consecrate", "bless", "excommunicate"));
                         break;
                     case "split":
                         completions.addAll(religionManager.getAllReligionNames());
@@ -310,6 +377,10 @@ public class MyTabCompleter implements TabCompleter {
                     completions.addAll(onlinePlayerNames);
                 } else if (args[1].equalsIgnoreCase("excommunicate")) {
                     completions.addAll(Arrays.asList("player", "town", "nation"));
+                } else if (args[1].equalsIgnoreCase("action")
+                        && ("bless".equalsIgnoreCase(args[2])
+                        || "excommunicate".equalsIgnoreCase(args[2]))) {
+                    completions.addAll(onlinePlayerNames);
                 } else if (args[1].equalsIgnoreCase("settithe")) {
                     completions.add("fixed");
                 } else if (args[1].equalsIgnoreCase("governance")) {
@@ -324,8 +395,10 @@ public class MyTabCompleter implements TabCompleter {
                     TownyUniverse.getInstance().getResidents().forEach(resident -> completions.add(resident.getName()));
                 } else if (args[1].equalsIgnoreCase("donate")) {
                     completions.addAll(Arrays.asList("100", "1000"));
+                } else if (args[1].equalsIgnoreCase("banner")) {
+                    completions.addAll(Arrays.asList("bind", "clear", "info"));
                 } else if (args[1].equalsIgnoreCase("church")
-                        && Arrays.asList("create", "list", "join", "leave", "abdicate", "disband", "treasury")
+                        && Arrays.asList("create", "list", "join", "leave", "abdicate", "disband", "treasury", "banner")
                                 .contains(args[2].toLowerCase())
                         || args[1].equalsIgnoreCase("council")
                                 && Arrays.asList("propose", "list").contains(args[2].toLowerCase())
@@ -345,7 +418,7 @@ public class MyTabCompleter implements TabCompleter {
                     && ((args[1].equalsIgnoreCase("council") && args[2].equalsIgnoreCase("propose"))
                             || (args[1].equalsIgnoreCase("council") && args[2].equalsIgnoreCase("vote"))
                             || (args[1].equalsIgnoreCase("church")
-                                    && Arrays.asList("join", "treasury", "disband", "abdicate")
+                                    && Arrays.asList("join", "treasury", "disband", "abdicate", "banner")
                                             .contains(args[2].toLowerCase()))
                             || args[1].equalsIgnoreCase("split"))) {
                 if (args[1].equalsIgnoreCase("council") && args[2].equalsIgnoreCase("propose")) {
@@ -355,7 +428,7 @@ public class MyTabCompleter implements TabCompleter {
                 } else if (args[1].equalsIgnoreCase("church")) {
                     String action = args[2].toLowerCase();
                     if (action.equals("join") || action.equals("treasury") || action.equals("disband")
-                            || action.equals("abdicate")) {
+                            || action.equals("abdicate") || action.equals("banner")) {
                         WorldDynamicsEngine.getInstance().getIdeologyChurchManager()
                                 .getChurches(args[3]).stream().filter(church -> church.isActive())
                                 .forEach(church -> completions.add(church.getChurchName()));
@@ -380,6 +453,9 @@ public class MyTabCompleter implements TabCompleter {
             } else if (rootArg.equals("ideology") && args.length == 6
                     && args[1].equalsIgnoreCase("church") && args[2].equalsIgnoreCase("treasury")) {
                 completions.addAll(Arrays.asList("deposit", "withdraw"));
+            } else if (rootArg.equals("ideology") && args.length == 6
+                    && args[1].equalsIgnoreCase("church") && args[2].equalsIgnoreCase("banner")) {
+                completions.addAll(Arrays.asList("bind", "clear", "info"));
             } else if (rootArg.equals("ideology") && args.length == 5 && args[1].equalsIgnoreCase("cardinal")) {
                 TownyUniverse.getInstance().getResidents().forEach(resident -> completions.add(resident.getName()));
             } else if (rootArg.equals("ideology") && args.length == 5 && args[1].equalsIgnoreCase("settithe")) {
@@ -402,9 +478,21 @@ public class MyTabCompleter implements TabCompleter {
                 completions.addAll(Arrays.asList("help", "menu"));
                 TownyUniverse.getInstance().getTowns().forEach(town -> completions.add(town.getName()));
             } else if (args[0].equalsIgnoreCase("town") && args.length == 3) {
-                completions.addAll(Arrays.asList("menu", "setgovtype", "setleader", "nominateleader", "voteleader", "setelectiondays", "setconscript", "setconscriptprivilege"));
+                completions.addAll(Arrays.asList("menu", "banner", "setgovtype", "setleader", "nominateleader",
+                        "voteleader", "setelectiondays", "setconscript", "setconscriptprivilege", "hireguild",
+                        "fireguild"));
             } else if (args[0].equalsIgnoreCase("town") && args.length == 4) {
                 switch (args[2].toLowerCase()) {
+                    case "banner":
+                        completions.addAll(Arrays.asList("bind", "clear", "info"));
+                        break;
+                    case "hireguild":
+                    case "fireguild":
+                        WorldDynamicsEngine.getInstance().getGuildManager().getGuilds().stream()
+                                .filter(WorldDynamicsEngine.getInstance().getGuildManager()::isMercenaryGuild)
+                                .forEach(guild -> completions.add(
+                                        guild.getGuildUuid().toString().substring(0, 8)));
+                        break;
                     case "setgovtype":
                         completions.addAll(WorldDynamicsEngine.getInstance().getValidTownGovernmentTypes());
                         completions.addAll(Arrays.asList("独裁", "共和"));
@@ -442,9 +530,26 @@ public class MyTabCompleter implements TabCompleter {
                 completions.addAll(Arrays.asList("menu", "setgovtype", "setgovleader", "startelection", "addgovmember", "kickgovmember",
                         "appointposition", "dismissposition", "withdraw", "historyadd", "historyedit",
                         "appointarmycommander", "votearmycommander", "voteposition", "enlistarmymember", "dischargearmymember", "tpconscript", "tpchaircommander", "settowntax", "voteleader",
-                        "adddiplomat", "removediplomat"));
+                        "adddiplomat", "removediplomat", "banner", "illegalguild", "hireguild", "fireguild"));
+            } else if (args[0].equalsIgnoreCase("nation") && args.length == 5
+                    && args[2].equalsIgnoreCase("illegalguild")) {
+                completions.addAll(Arrays.asList("enabled", "disabled"));
             } else if (args[0].equalsIgnoreCase("nation") && args.length == 4) {
                 switch (args[2].toLowerCase()) {
+                    case "banner":
+                        completions.addAll(Arrays.asList("bind", "clear", "info"));
+                        break;
+                    case "illegalguild":
+                        WorldDynamicsEngine.getInstance().getGuildManager().getGuilds().forEach(guild ->
+                                completions.add(guild.getGuildUuid().toString().substring(0, 8)));
+                        break;
+                    case "hireguild":
+                    case "fireguild":
+                        WorldDynamicsEngine.getInstance().getGuildManager().getGuilds().stream()
+                                .filter(WorldDynamicsEngine.getInstance().getGuildManager()::isMercenaryGuild)
+                                .forEach(guild -> completions.add(
+                                        guild.getGuildUuid().toString().substring(0, 8)));
+                        break;
                     case "setgovtype":
                         completions.addAll(WorldDynamicsEngine.getInstance().getValidGovernmentTypes());
                         completions.addAll(Arrays.asList("独裁", "民主", "贵族议会", "君主议会制"));

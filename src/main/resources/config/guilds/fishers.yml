@@ -1,0 +1,26 @@
+name: 渔业行会
+ai-materials: [COD, SALMON, TROPICAL_FISH, PUFFERFISH]
+ai-amount-min: 8
+ai-amount-max: 32
+ai-reward-min: "20"
+ai-reward-max: "100"
+ai-experience-reward: "10.0"
+skill-tree:
+  nodes:
+    net_mending:
+      name: 渔网修补
+      description: 提高行会 AI 订单报酬 10%。
+      skill-points: 1
+      ai-reward-bonus: 0.10
+    deep_water_fishing:
+      name: 深水捕捞
+      description: 提高行会 AI 订单报酬 15%。
+      requires: net_mending
+      skill-points: 2
+      ai-reward-bonus: 0.15
+    fish_preservation:
+      name: 鱼获保鲜
+      description: 提高行会 AI 订单报酬 25%。
+      requires: deep_water_fishing
+      skill-points: 3
+      ai-reward-bonus: 0.25

@@ -28,6 +28,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
 import com.thatguycy.worlddynamicsengine.ideology.doctrine.calculator.ProselytizingDoctrineCalculator;
@@ -51,6 +52,8 @@ public class ReligionManager {
     private static final long DAY_MILLIS = TimeUnit.DAYS.toMillis(1);
     /** 传教戒律的规范化标识。 */
     private static final String PROSELYTIZING_DOCTRINE = "gardin233:wder/proselytizing";
+    private static final Set<String> EXCOMMUNICATION_MOOD_MEMES =
+            Set.of("collectivist", "loyalty", "proselytizer");
     /** 旧版模因标识到本地化名称的映射。 */
     private static final Map<String, String> LEGACY_MEME_NAMES = createLegacyMemeNames();
 
@@ -138,6 +141,13 @@ public class ReligionManager {
             return null;
         }
         return religions.get(religionName.toLowerCase());
+    }
+
+    public synchronized WDEreligion getReligion(UUID ideologyUuid) {
+        if (ideologyUuid == null) return null;
+        return religions.values().stream()
+                .filter(religion -> ideologyUuid.equals(religion.getIdeologyUuid()))
+                .findFirst().orElse(null);
     }
 
     /**
@@ -343,6 +353,7 @@ public class ReligionManager {
             if (engine.getIdeologyChurchManager() != null) {
                 engine.getIdeologyChurchManager().closeIdeology(religion);
             }
+            clearExcommunicationMoodEffects(religion);
 
             for (var town : engine.getTownManager().getAllTowns()) {
                 if (religion.getReligionName().equalsIgnoreCase(town.getReligionName())) {
@@ -599,6 +610,19 @@ public class ReligionManager {
         }
         WDEresident resident = engine.getResidentManager().getResident(residentUuid);
         String currentIdeology = resident == null ? null : resident.getReligionName();
+        WDEreligion selectedIdeology = getReligion(currentIdeology);
+        if (resident != null && selectedIdeology != null
+                && selectedIdeology.isPlayerExcommunicated(residentUuid)) {
+            resident.setReligionName("None");
+            resident.setReligionChosen(true);
+            engine.getResidentManager().saveResident(resident);
+            currentIdeology = "None";
+            Player online = Bukkit.getPlayer(residentUuid);
+            if (online != null) {
+                online.sendMessage(engine.getLocaleMessage(engine.userLang,
+                        "religion_target_excommunicated"));
+            }
+        }
         String previousIdeology = resident == null
                 ? observedResidentReligions.remove(residentUuid)
                 : observedResidentReligions.put(residentUuid, currentIdeology);
@@ -642,6 +666,67 @@ public class ReligionManager {
                 updated.recordCardinalChange(residentUuid, name, false, System.currentTimeMillis(),
                         "MEMBERSHIP_CHANGED");
                 persistGovernanceUpdate(updated);
+            }
+        }
+        if (resident != null) reconcileExcommunicationMoodForResident(resident);
+    }
+
+    /** Rebuilds persistent excommunication mood sources for all followers of an ideology. */
+    public synchronized void reconcileExcommunicationMoodEffects(WDEreligion ideology) {
+        if (ideology == null || ((WorldDynamicsEngine) plugin).getMoodManager() == null) return;
+        for (WDEresident resident : ((WorldDynamicsEngine) plugin).getResidentManager().getAllResidents()) {
+            reconcileExcommunicationMoodForResident(resident, ideology);
+        }
+    }
+
+    /** Rebuilds all saved excommunication mood effects after mood services initialize. */
+    public synchronized void reconcileAllExcommunicationMoodEffects() {
+        if (((WorldDynamicsEngine) plugin).getMoodManager() == null) return;
+        for (WDEreligion ideology : new ArrayList<>(religions.values())) {
+            reconcileExcommunicationMoodEffects(ideology);
+        }
+    }
+
+    private void reconcileExcommunicationMoodForResident(WDEresident resident) {
+        for (WDEreligion ideology : new ArrayList<>(religions.values())) {
+            reconcileExcommunicationMoodForResident(resident, ideology);
+        }
+    }
+
+    private void reconcileExcommunicationMoodForResident(WDEresident resident, WDEreligion ideology) {
+        WorldDynamicsEngine engine = (WorldDynamicsEngine) plugin;
+        if (resident == null || engine.getMoodManager() == null) return;
+        Set<String> affectedMemes = new LinkedHashSet<>();
+        engine.getIdeologyConfig().getStringList("actions.excommunicate.affectedMemes").stream()
+                .filter(value -> value != null && !value.isBlank())
+                .map(value -> value.trim().toLowerCase(Locale.ROOT))
+                .forEach(affectedMemes::add);
+        if (affectedMemes.isEmpty()) affectedMemes.addAll(EXCOMMUNICATION_MOOD_MEMES);
+        boolean relevantMeme = getConfiguredMemes(ideology.getMemes()).stream()
+                .anyMatch(affectedMemes::contains);
+        int configuredPenalty = engine.getIdeologyConfig().getInt(
+                "actions.excommunicate.memberMoodPenalty", -8);
+        int penalty = ideology.getReligionName().equalsIgnoreCase(resident.getReligionName())
+                && !ideology.isPlayerExcommunicated(resident.getUserUUID())
+                && relevantMeme && configuredPenalty != 0
+                ? -(int) Math.max(1L, Math.min(100L, Math.abs((long) configuredPenalty))) : 0;
+        for (String excommunicatedUuid : ideology.getExcommunicatedPlayers().keySet()) {
+            String prefix = "excommunication|" + ideology.getIdeologyUuid()
+                    + "|" + excommunicatedUuid + "|";
+            engine.getMoodManager().replacePersistentMoodModifier(resident.getUserUUID(), prefix,
+                    penalty == 0 ? null : prefix + "follower", penalty);
+        }
+    }
+
+    private void clearExcommunicationMoodEffects(WDEreligion ideology) {
+        WorldDynamicsEngine engine = (WorldDynamicsEngine) plugin;
+        if (engine.getMoodManager() == null) return;
+        for (WDEresident resident : engine.getResidentManager().getAllResidents()) {
+            for (String excommunicatedUuid : ideology.getExcommunicatedPlayers().keySet()) {
+                String prefix = "excommunication|" + ideology.getIdeologyUuid()
+                        + "|" + excommunicatedUuid + "|";
+                engine.getMoodManager().replacePersistentMoodModifier(
+                        resident.getUserUUID(), prefix, null, 0);
             }
         }
     }

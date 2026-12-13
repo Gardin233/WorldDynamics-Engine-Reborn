@@ -3,6 +3,7 @@ package com.thatguycy.worlddynamicsengine.manager.ideology.mood;
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import com.thatguycy.worlddynamicsengine.api.ideology.PlayerMoodEvent;
 import com.thatguycy.worlddynamicsengine.model.WDEresident;
+import com.thatguycy.worlddynamicsengine.model.WDEreligion;
 import com.thatguycy.worlddynamicsengine.util.WeightedSelector;
 import com.palmergames.bukkit.towny.TownyAPI;
 import io.papermc.paper.datacomponent.DataComponentTypes;
@@ -1854,8 +1855,14 @@ public final class MentalCollapseManager implements Listener {
         FileConfiguration config = plugin.getIdeologyConfig();
         String defaultFaith = config == null ? "普世价值"
                 : config.getString("mood.defaultCulture.name", "普世价值");
+        List<String> eligibleFaiths = religions.getAllReligionNames().stream()
+                .filter(name -> {
+                    WDEreligion faith = religions.getReligion(name);
+                    return faith != null && !faith.isPlayerExcommunicated(player.getUniqueId());
+                })
+                .toList();
         List<String> choices = faithChangeCandidates(
-                religions.getAllReligionNames(), current, defaultFaith);
+                eligibleFaiths, current, defaultFaith);
         if (choices.isEmpty()) return false;
 
         String selected = choices.get(ThreadLocalRandom.current().nextInt(choices.size()));

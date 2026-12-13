@@ -54,6 +54,28 @@
                             <shadedPattern>com.thatguycy.worlddynamicsengine</shadedPattern>
                         </relocation>
                     </relocations>
+                    <filters>
+                        <filter>
+                            <artifact>*:*</artifact>
+                            <excludes>
+                                <exclude>META-INF/MANIFEST.MF</exclude>
+                                <exclude>META-INF/versions/9/module-info.class</exclude>
+                            </excludes>
+                        </filter>
+                        <filter>
+                            <artifact>dev.dejvokep:boosted-yaml</artifact>
+                            <excludes>
+                                <exclude>org/intellij/lang/annotations/**</exclude>
+                                <exclude>org/jetbrains/annotations/**</exclude>
+                            </excludes>
+                        </filter>
+                    </filters>
+                    <transformers>
+                        <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                        <transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer">
+                            <resource>LICENSE</resource>
+                        </transformer>
+                    </transformers>
                 </configuration>
                 <executions>
                     <execution>

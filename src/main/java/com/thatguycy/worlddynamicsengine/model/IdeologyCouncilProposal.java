@@ -20,6 +20,7 @@ public final class IdeologyCouncilProposal implements ConfigurationSerializable 
      */
     public enum Type {
         SET_MEMES, SET_DOCTRINE, SET_TITHE,
+        SET_IDEOLOGY_BANNER, SET_CHURCH_BANNER,
         SANCTION_CHURCH, LIFT_SANCTION, APPEAL_SANCTION,
         REFORM_UNION
     }

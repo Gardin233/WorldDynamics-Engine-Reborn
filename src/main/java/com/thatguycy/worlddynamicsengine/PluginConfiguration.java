@@ -76,6 +76,7 @@ final class PluginConfiguration {
     private File backgroundConfigFile;
     private File backgroundStagesConfigFile;
     private File dropsConfigFile;
+    private File honorsConfigFile;
     private FileConfiguration townConfig;
     private FileConfiguration nationConfig;
     private FileConfiguration organizationConfig;
@@ -84,6 +85,7 @@ final class PluginConfiguration {
     private FileConfiguration backgroundConfig;
     private FileConfiguration backgroundStagesConfig;
     private FileConfiguration dropsConfig;
+    private FileConfiguration honorsConfig;
     private long organizationMaintenanceIntervalHours;
     void ensureResources() {
         files.ensureResources();
@@ -442,6 +444,7 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
         backgroundConfigFile = files.resolve("config/background/definitions.yml");
         backgroundStagesConfigFile = files.resolve("config/background/stages.yml");
         dropsConfigFile = files.resolve("config/gameplay/drops.yml");
+        honorsConfigFile = files.resolve("config/gameplay/honors.yml");
         nationConfig = files.load(nationConfigFile);
         townConfig = files.load(townConfigFile);
         ensureRallyDefaults(nationConfig, nationConfigFile, "250.00", "62.50");
@@ -454,6 +457,7 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
         backgroundConfig = files.load(backgroundConfigFile);
         backgroundStagesConfig = files.load(backgroundStagesConfigFile);
         dropsConfig = files.load(dropsConfigFile);
+        honorsConfig = files.load(honorsConfigFile);
     }
 
     void saveModuleConfigs() {
@@ -465,6 +469,7 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
         files.save(backgroundConfig, backgroundConfigFile);
         files.save(backgroundStagesConfig, backgroundStagesConfigFile);
         files.save(dropsConfig, dropsConfigFile);
+        files.save(honorsConfig, honorsConfigFile);
     }
 
     private void ensureNationGovernmentDefaults() {
@@ -1308,6 +1313,10 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
 
     FileConfiguration getDropsConfig() {
         return dropsConfig;
+    }
+
+    FileConfiguration getHonorsConfig() {
+        return honorsConfig;
     }
 
     boolean isRegularTownWarParticipationAllowed() {

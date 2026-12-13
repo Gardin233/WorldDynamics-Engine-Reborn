@@ -107,6 +107,7 @@ class PluginConfigurationTest {
         assertTrue(exported.contains("config/culture/golden-bulls/faithful_devotion.yml"));
         assertTrue(exported.contains("config/culture/golden-bulls/church_freedom.yml"));
         assertTrue(exported.contains("config/culture/golden-bulls/eternal_wisdom.yml"));
+        assertTrue(exported.contains("config/culture/rituals/indoctrination.yml"));
         assertFalse(exported.contains("config/culture/doctrines/namespace/wde/war.yml"));
         assertTrue(exported.contains("config/culture/inspirations/arrow_armor_piercing.yml"));
         assertTrue(exported.contains("config/culture/inspirations/nonhuman_slayer.yml"));
@@ -251,18 +252,28 @@ class PluginConfigurationTest {
                 rangeBlocks: 32
                 weights:
                   follower: 0.03
+                baptism:
+                  enabled: true
+                  minimumAudience: 2
+                  forcedConversionChance: 0.35
+                  conversionCostDiscount: 0.5
+                  discountDurationSeconds: 604800
                 """);
         var files = new ConfigurationFiles(
                 folder::toFile, (path, replace) -> { }, () -> Logger.getLogger("PluginConfigurationTest"));
 
         var culture = files.loadCultureConfig(folder.resolve("config/culture/settings.yml").toFile());
-
         assertEquals("Community Feast",
                 culture.getString("ritualTypes.community_feast.displayName"));
         assertEquals(List.of("feast"),
                 culture.getStringList("ritualTypes.community_feast.aliases"));
         assertEquals(1, culture.getInt("ritualTypes.community_feast.requiredParticipants"));
         assertEquals(600L, culture.getLong("ritualTypes.community_feast.durationSeconds"));
+        assertEquals(0.03D, culture.getDouble("ritualTypes.community_feast.weights.follower"));
+        assertTrue(culture.getBoolean("ritualTypes.community_feast.baptism.enabled"));
+        assertEquals(2, culture.getInt("ritualTypes.community_feast.baptism.minimumAudience"));
+        assertEquals(0.35D,
+                culture.getDouble("ritualTypes.community_feast.baptism.forcedConversionChance"));
         assertFalse(culture.contains("ritualTypes.community_feast.id"));
     }
 

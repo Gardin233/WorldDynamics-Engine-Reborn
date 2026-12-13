@@ -184,6 +184,9 @@ public class TownyEventListener implements Listener {
         if (killer == null || killer.equals(victim)) {
             return;
         }
+        if (plugin.getGuildManager() != null) {
+            plugin.getGuildManager().forceLeaveOutlawedGuildAfterNationKill(killer, victim);
+        }
         plugin.getWarManager().recordUnifiedWarKill(killer, victim);
     }
 

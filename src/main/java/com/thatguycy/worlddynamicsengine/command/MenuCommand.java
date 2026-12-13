@@ -29,6 +29,9 @@ final class MenuCommand implements CommandExecutor {
     record Request(String viewer, MenuPage page, List<String> parameters) {}
 
     static Request parse(String[] args) {
+        if (args.length == 1 && "honors".equalsIgnoreCase(args[0])) {
+            return new Request(null, MenuPage.HONORS, List.of());
+        }
         if (args.length <= 1) return new Request(null, MenuPage.HOME, List.of());
         MenuPage page = MenuPage.parse(args[1]);
         boolean explicitViewer = page == null;

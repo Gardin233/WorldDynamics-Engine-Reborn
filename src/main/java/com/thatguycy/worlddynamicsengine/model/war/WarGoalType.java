@@ -11,7 +11,7 @@ public enum WarGoalType {
         if (reason == null) return NONE;
         return switch (reason) {
             case CONQUEST, RECONQUEST -> CAPTURE_TOWN;
-            case INDEPENDENCE, HOLY_WAR, EXPORT_REVOLUTION -> OCCUPY_CAPITAL;
+            case IMPERIAL_CONQUEST, INDEPENDENCE, HOLY_WAR, EXPORT_REVOLUTION -> OCCUPY_CAPITAL;
             case HUMILIATE_RIVAL, DESTROY_THREAT -> SHOW_HEGEMONY;
             case TRADE_CONFLICT -> NONE;
         };

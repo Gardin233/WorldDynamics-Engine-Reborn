@@ -1,4 +1,4 @@
-package com.thatguycy.worlddynamicsengine.manager.ideology.relic;
+package com.thatguycy.worlddynamicsengine.manager.ideology.effect;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import java.util.HashMap;
@@ -11,11 +11,11 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
 /**
- * 应用非戒律类的持久药水效果，例如宗教圣物效果。
+ * 汇总并应用由多个系统贡献的持久药水效果。
  * 所有操作均在服务器主线程执行。
  * 管理期间接管对应效果类型，不尝试恢复被覆盖的原版或外部插件效果。
  */
-public final class DoctrineBuffManager {
+public final class PersistentEffectManager {
     private final WorldDynamicsEngine plugin;
     private final Map<UUID, PlayerState> players = new HashMap<>();
     private long pulse;
@@ -26,7 +26,7 @@ public final class DoctrineBuffManager {
         Map<PotionEffectType, Integer> applied = Map.of();
     }
 
-    public DoctrineBuffManager(WorldDynamicsEngine plugin) {
+    public PersistentEffectManager(WorldDynamicsEngine plugin) {
         this.plugin = plugin;
     }
 

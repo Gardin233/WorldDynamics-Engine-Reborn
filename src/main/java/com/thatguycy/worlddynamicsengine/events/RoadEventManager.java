@@ -63,9 +63,9 @@ final class RoadEventManager {
             roadSpeedTask.cancel();
             roadSpeedTask = null;
         }
-        if (plugin.getDoctrineBuffManager() != null) {
+        if (plugin.getPersistentEffectManager() != null) {
             for (Player player : Bukkit.getOnlinePlayers()) {
-                plugin.getDoctrineBuffManager().removeSource(player, ROAD_SPEED_SOURCE);
+                plugin.getPersistentEffectManager().removeSource(player, ROAD_SPEED_SOURCE);
             }
         }
     }
@@ -142,7 +142,7 @@ final class RoadEventManager {
     private static final String ROAD_SPEED_SOURCE = "road-speed-boost";
 
     private void refreshRoadSpeed() {
-        if (plugin.getDoctrineBuffManager() == null) return;
+        if (plugin.getPersistentEffectManager() == null) return;
         ConfigurationSection roadConfig = section(ROOT);
         ConfigurationSection speedConfig = roadConfig == null
                 ? null : roadConfig.getConfigurationSection("speed-boost");
@@ -154,7 +154,7 @@ final class RoadEventManager {
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (player.isDead()) {
-                plugin.getDoctrineBuffManager().removeSource(player, ROAD_SPEED_SOURCE);
+                plugin.getPersistentEffectManager().removeSource(player, ROAD_SPEED_SOURCE);
                 continue;
             }
             boolean ridingRoadHorse = player.getVehicle() instanceof AbstractHorse horse
@@ -162,7 +162,7 @@ final class RoadEventManager {
             boolean onRoad = enabled && !player.isFlying()
                     && (ridingRoadHorse || !player.isInsideVehicle() && player.isOnGround()
                     && isOnConfiguredRoad(player.getLocation(), roads));
-            plugin.getDoctrineBuffManager().replaceSystemPersistent(player, ROAD_SPEED_SOURCE,
+            plugin.getPersistentEffectManager().replaceSystemPersistent(player, ROAD_SPEED_SOURCE,
                     onRoad ? Map.of(PotionEffectType.SPEED, level) : Map.of());
         }
 

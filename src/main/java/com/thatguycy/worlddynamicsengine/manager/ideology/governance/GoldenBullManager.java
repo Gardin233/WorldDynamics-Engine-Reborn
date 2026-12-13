@@ -326,7 +326,7 @@ public final class GoldenBullManager {
     }
 
     private void refreshOnlineBuffs() {
-        if (plugin.getDoctrineBuffManager() == null) return;
+        if (plugin.getPersistentEffectManager() == null) return;
         for (WDEreligion ideology : plugin.getReligionManager().getAllReligions()) {
             if (definitions.values().stream().anyMatch(definition ->
                     definition.enabled()
@@ -343,7 +343,7 @@ public final class GoldenBullManager {
     }
 
     private void refreshOnlineBuffs(Player player) {
-        if (player == null || plugin.getDoctrineBuffManager() == null) return;
+        if (player == null || plugin.getPersistentEffectManager() == null) return;
         for (WDEreligion ideology : knownIdeologies.values()) {
             refreshOnlineBuffs(player, ideology);
         }
@@ -367,7 +367,7 @@ public final class GoldenBullManager {
                                 && ideology.isGoldenBullActivated(definition.id()))
                         .mapToInt(GoldenBullDefinition::strengthLevel).max().orElse(0)
                 : 0;
-        plugin.getDoctrineBuffManager().replacePersistent(player,
+        plugin.getPersistentEffectManager().replacePersistent(player,
                 HOLY_WAR_SOURCE + ideology.getIdeologyUuid(),
                 strengthLevel > 0 ? Map.of(PotionEffectType.STRENGTH, strengthLevel) : Map.of());
         for (String bullId : trackedPotionBullIds) {
@@ -378,7 +378,7 @@ public final class GoldenBullManager {
                     && !ideology.isPlayerExcommunicated(player.getUniqueId())
                     && ideology.hasGoldenBull(bullId);
             String source = POTION_SOURCE_PREFIX + bullId + ":" + ideology.getIdeologyUuid();
-            plugin.getDoctrineBuffManager().replacePersistent(player, source,
+            plugin.getPersistentEffectManager().replacePersistent(player, source,
                     receivesLuck ? Map.of(PotionEffectType.LUCK, definition.luckLevel()) : Map.of());
         }
     }

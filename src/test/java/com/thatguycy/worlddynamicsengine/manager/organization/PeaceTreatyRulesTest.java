@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thatguycy.worlddynamicsengine.model.war.WarGoalState;
+import com.thatguycy.worlddynamicsengine.model.war.WarGoalType;
 import com.thatguycy.worlddynamicsengine.model.war.WarReason;
 import com.thatguycy.worlddynamicsengine.manager.organization.WarManager.PeaceTreatyClauseState;
 import com.thatguycy.worlddynamicsengine.manager.organization.WarManager.PeaceTreatyClauseState.ClauseType;
@@ -53,6 +54,17 @@ class PeaceTreatyRulesTest {
                 clause(ClauseType.FORCE_DEMOCRATIZATION, Map.of())));
         assertTrue(PeaceTreatyRules.matchesWarGoal(WarReason.EXPORT_REVOLUTION, goal, "Attacker",
                 clause(ClauseType.FORCE_DEMOCRATIZATION, Map.of("president", "Candidate"))));
+    }
+
+    @Test
+    void imperialConquestMatchesForceVassalizationClause() {
+        var goal = new WarGoalState(WarGoalType.OCCUPY_CAPITAL, "Capital", "Target",
+                null, null, 0L, true);
+
+        assertTrue(PeaceTreatyRules.matchesWarGoal(WarReason.IMPERIAL_CONQUEST, goal, "Empire",
+                clause(ClauseType.FORCE_VASSALIZE, Map.of())));
+        assertFalse(PeaceTreatyRules.matchesWarGoal(WarReason.IMPERIAL_CONQUEST, goal, "Empire",
+                clause(ClauseType.HUMILIATE, Map.of())));
     }
 
     @Test

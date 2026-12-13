@@ -175,14 +175,16 @@ public final class WarStartJudge {
         overlaps.forEach((alliance, members) -> result.removedFromAttackerAlliances.addAll(
                 organizations.removeConflictingAllianceMembers(alliance.name(), members)));
         result.hostilePairsApplied = attackerSide.size() * defenderSide.size();
+        boolean forcedTreatyAllowed = attackerAlliances.isEmpty() && defenderAlliances.isEmpty()
+                && defenderSide.size() == 1
+                && (attackerSide.size() == 1 || reason == WarReason.IMPERIAL_CONQUEST);
         String selectedOrganization = goalOrganizationName;
         if (reason == WarReason.DESTROY_THREAT && (selectedOrganization == null || selectedOrganization.isBlank())) {
             selectedOrganization = snapshot.threatNames(defenderNationName).getFirst();
         }
         wars.openApprovedWar(new WarDeclaration(warAttackerLeader, warDefenderLeader, attackerSide, defenderSide,
                 reason, attackerNationName, defenderNationName, goalTownName, selectedOrganization,
-                attackerAlliances.isEmpty() && defenderAlliances.isEmpty()
-                        && attackerSide.size() == 1 && defenderSide.size() == 1, true), nationManager);
+                forcedTreatyAllowed, true), nationManager);
 
         return result;
     }
@@ -249,7 +251,7 @@ public final class WarStartJudge {
         var engine = (com.thatguycy.worlddynamicsengine.WorldDynamicsEngine) plugin;
         if (!engine.isRegularTownWarParticipationAllowed() || attacker == null || defender == null
                 || attacker == defender || reason == null || reason == WarReason.INDEPENDENCE
-                || reason == WarReason.DESTROY_THREAT) {
+                || reason == WarReason.DESTROY_THREAT || reason == WarReason.IMPERIAL_CONQUEST) {
             if (!engine.isRegularTownWarParticipationAllowed()) {
                 return TownWarStartResult.failed("war_town_regular_disabled");
             }
@@ -303,6 +305,18 @@ public final class WarStartJudge {
         return switch (reason) {
             case INDEPENDENCE -> IndependenceWarRule.isValid(actor, target, snapshot.overlord())
                     ? null : "war_reason_independence_invalid";
+            case IMPERIAL_CONQUEST -> {
+                var empire = organizations.getSovereignEmpireByNation(actor);
+                if (empire == null || !actor.equalsIgnoreCase(empire.getChairmanNationName())) {
+                    yield "war_reason_requires_empire_chairman";
+                }
+                var targetEmpire = organizations.getSovereignEmpireByNation(target);
+                boolean targetIsEmpireChairman = targetEmpire != null
+                        && target.equalsIgnoreCase(targetEmpire.getChairmanNationName());
+                boolean eligible = defender != null && !empire.hasMemberNation(target)
+                        && !targetIsEmpireChairman;
+                yield eligible ? null : "war_reason_imperial_conquest_target_invalid";
+            }
             case HOLY_WAR -> {
                 String ownIdeology = attacker == null ? null : attacker.getReligionName();
                 String enemyIdeology = defender == null ? null : defender.getReligionName();

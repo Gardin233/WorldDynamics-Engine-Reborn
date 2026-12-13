@@ -18,8 +18,8 @@ class CultureModuleTest {
         assertNull(module.getIdeologyTreasuryManager());
         assertNull(module.getRitualMoodDoctrineManager());
         assertNull(module.getFoodDoctrineManager());
-        assertNull(module.getRelicManager());
-        assertNull(module.getDoctrineBuffManager());
+        assertNull(module.getIdeologyActionManager());
+        assertNull(module.getPersistentEffectManager());
         assertNull(module.getMoodManager());
         assertNull(module.getWarMoodDoctrineManager());
         assertNull(module.getBondingPainDoctrineManager());

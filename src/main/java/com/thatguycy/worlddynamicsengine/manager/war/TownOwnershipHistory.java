@@ -13,6 +13,48 @@ import java.util.Map;
 public final class TownOwnershipHistory {
     private TownOwnershipHistory() {}
 
+    /**
+     * Marks whether the plugin has enough lineage data to prove a town has never joined a nation.
+     */
+    public static void initializeHonorLineage(WDEtown town, boolean createdDuringRuntime) {
+        if (town == null) return;
+        var history = town.getOwnershipHistory();
+        boolean knownNationOwner = isNationOwner(town.getNationName())
+                || isNationOwner(String.valueOf(history.get("owner")));
+        if (history.get("intervals") instanceof List<?> savedIntervals) {
+            knownNationOwner |= savedIntervals.stream()
+                    .filter(Map.class::isInstance)
+                    .map(Map.class::cast)
+                    .anyMatch(interval -> isNationOwner(String.valueOf(interval.get("owner"))));
+        }
+        if (knownNationOwner) {
+            history.put("honorsEverNationMember", true);
+            history.put("honorsLineageKnown", true);
+        } else if (createdDuringRuntime) {
+            history.putIfAbsent("honorsEverNationMember", false);
+            history.put("honorsLineageKnown", true);
+        } else if (!history.containsKey("honorsLineageKnown")) {
+            history.put("honorsLineageKnown", false);
+        }
+    }
+
+    public static boolean isHonorFreeCity(WDEtown town) {
+        if (town == null) return false;
+        Map<String, Object> history = town.getOwnershipHistory();
+        if (!Boolean.TRUE.equals(history.get("honorsLineageKnown"))
+                || Boolean.TRUE.equals(history.get("honorsEverNationMember"))) {
+            return false;
+        }
+        if (isNationOwner(town.getNationName()) || isNationOwner(String.valueOf(history.get("owner")))) {
+            return false;
+        }
+        if (history.get("intervals") instanceof List<?> intervals) {
+            return intervals.stream().filter(Map.class::isInstance).map(Map.class::cast)
+                    .noneMatch(interval -> isNationOwner(String.valueOf(interval.get("owner"))));
+        }
+        return true;
+    }
+
     @SuppressWarnings("unchecked")
     private static List<Map<String, Object>> intervals(WDEtown town) {
         Object raw = town.getOwnershipHistory().get("intervals");
@@ -25,6 +67,10 @@ public final class TownOwnershipHistory {
     public static void change(WorldDynamicsEngine plugin, WDEtown town, String owner) {
         owner = owner == null ? "None" : owner;
         var history = town.getOwnershipHistory();
+        if (isNationOwner(owner)) {
+            history.put("honorsEverNationMember", true);
+            history.put("honorsLineageKnown", true);
+        }
         if (owner.equalsIgnoreCase(String.valueOf(history.get("owner")))) return;
         long now = System.currentTimeMillis();
         String world = plugin.getWarConfig().getString("reasons.reconquest.world", "world");
@@ -75,5 +121,10 @@ public final class TownOwnershipHistory {
         for (var interval : intervals(town)) {
             if (oldName.equalsIgnoreCase(String.valueOf(interval.get("owner")))) interval.put("owner", newName);
         }
+    }
+
+    private static boolean isNationOwner(String owner) {
+        return owner != null && !owner.isBlank() && !"none".equalsIgnoreCase(owner)
+                && !"null".equalsIgnoreCase(owner);
     }
 }

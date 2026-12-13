@@ -66,6 +66,22 @@ public class NationCommand implements CommandExecutor {
                         sender.sendMessage(TextColors.RED + msg("common_only_players"));
                     }
                     return true;
+                case "banner":
+                    if (nation == null) {
+                        sender.sendMessage(TextColors.RED + msg("nation_not_found_with_name", nationName));
+                        return true;
+                    }
+                    return BannerBindingCommand.execute(sender, "nation", nationName,
+                            args.length == 4 ? args[3] : null, nation.getBannerDesign(),
+                            () -> sender instanceof Player player
+                                    && nationManager.hasNationExecutiveAuthority(nationName, player.getName()),
+                            nation::setBannerDesign, nationManager::saveNations);
+                case "illegalguild":
+                    return handleIllegalGuild(sender, nationName, args);
+                case "hireguild":
+                    return handleGuildEmployment(sender, nationName, args, true);
+                case "fireguild":
+                    return handleGuildEmployment(sender, nationName, args, false);
                 case "setgovtype":
                     if (WorldDynamicsEngine.getInstance().govEnabled) {
                         return handleSetGovType(sender, nation, args, WorldDynamicsEngine.getInstance());
@@ -1241,6 +1257,105 @@ public class NationCommand implements CommandExecutor {
 
         sender.sendMessage(TextColors.GREEN + msg("nation_town_tax_updated", townName, msg("town_tax_type_" + normalizedTaxType.toLowerCase()), formatTownTaxAmount(normalizedTaxType, amount)));
         return true;
+    }
+
+    private boolean handleIllegalGuild(CommandSender sender, String nationName, String[] args) {
+        if (args.length < 5) {
+            sender.sendMessage(TextColors.RED + msg("nation_usage_illegalguild"));
+            return true;
+        }
+        if (!(sender instanceof Player player)
+                || !nationManager.hasNationExecutiveAuthority(nationName, player.getName())) {
+            sender.sendMessage(TextColors.RED + msg("common_no_authority"));
+            return true;
+        }
+        Boolean illegal = parseEnabledFlag(args[4]);
+        if (illegal == null) {
+            sender.sendMessage(TextColors.RED + msg("common_enabled_disabled"));
+            return true;
+        }
+        var guilds = WorldDynamicsEngine.getInstance().getGuildManager();
+        var guild = guilds.getGuild(args[3]);
+        if (guild == null) {
+            sender.sendMessage(TextColors.RED + msg("guild_error_not_found"));
+            return true;
+        }
+        try {
+            guilds.setNationIllegal(args[3], nationName, illegal);
+        } catch (IllegalArgumentException exception) {
+            String key = switch (exception.getMessage() == null ? "" : exception.getMessage()) {
+                case "guild_employed_by_nation" -> "guild_error_outlaw_employment";
+                default -> "guild_employment_failed";
+            };
+            sender.sendMessage(TextColors.RED + msg(key));
+            return true;
+        } catch (IllegalStateException exception) {
+            sender.sendMessage(TextColors.RED + msg("guild_employment_storage_failed"));
+            return true;
+        }
+        sender.sendMessage(TextColors.GREEN + msg(illegal ? "guild_outlawed_by_nation" : "guild_legalized_by_nation",
+                guild.getName(), nationName));
+        return true;
+    }
+
+    private boolean handleGuildEmployment(CommandSender sender, String nationName, String[] args, boolean hire) {
+        if (args.length < 4) {
+            sender.sendMessage(TextColors.RED + msg(hire ? "nation_usage_hireguild" : "nation_usage_fireguild"));
+            return true;
+        }
+        if (!(sender instanceof Player player)
+                || !nationManager.hasNationExecutiveAuthority(nationName, player.getName())) {
+            sender.sendMessage(TextColors.RED + msg("common_no_authority"));
+            return true;
+        }
+        Nation townyNation = TownyUniverse.getInstance().getNation(nationName);
+        if (townyNation == null) {
+            sender.sendMessage(TextColors.RED + msg("nation_not_found_with_name", nationName));
+            return true;
+        }
+        var guilds = WorldDynamicsEngine.getInstance().getGuildManager();
+        try {
+            if (hire) {
+                long expiry = guilds.hire(player, args[3], townyNation, true);
+                var guild = guilds.getGuild(args[3]);
+                sender.sendMessage(TextColors.GREEN + msg("guild_employment_started",
+                        guild == null ? args[3] : guild.getName(), formatGuildEmploymentExpiry(expiry)));
+            } else if (guilds.endEmployment(args[3], true, nationName)) {
+                sender.sendMessage(TextColors.GREEN + msg("guild_employment_ended", args[3], nationName));
+            } else {
+                sender.sendMessage(TextColors.RED + msg("guild_employment_not_active"));
+            }
+        } catch (IllegalArgumentException exception) {
+            sender.sendMessage(TextColors.RED + msg(guildFailureMessageKey(exception.getMessage())));
+        } catch (IllegalStateException exception) {
+            sender.sendMessage(TextColors.RED + msg("guild_employment_storage_failed"));
+            WorldDynamicsEngine.getInstance().getLogger().warning(
+                    "Nation guild employment operation failed: " + exception.getMessage());
+        }
+        return true;
+    }
+
+    private static Boolean parseEnabledFlag(String value) {
+        return switch (value.toLowerCase(java.util.Locale.ROOT)) {
+            case "enabled", "enable", "true", "on", "yes" -> true;
+            case "disabled", "disable", "false", "off", "no" -> false;
+            default -> null;
+        };
+    }
+
+    private static String guildFailureMessageKey(String code) {
+        return switch (code == null ? "" : code) {
+            case "only_mercenary_guild" -> "guild_error_only_mercenary";
+            case "guild_outlawed_in_nation" -> "guild_error_outlawed";
+            case "employer_insufficient_funds" -> "guild_error_employer_funds";
+            case "invalid_guild_economy_config" -> "guild_error_invalid_config";
+            case "invalid_employer", "invalid_contract_duration" -> "guild_employment_failed";
+            default -> "guild_employment_failed";
+        };
+    }
+
+    private static String formatGuildEmploymentExpiry(long expiry) {
+        return new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new java.util.Date(expiry));
     }
 
     private boolean hasNationAuthority(CommandSender sender, NationManager nationManager) {

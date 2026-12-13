@@ -34,6 +34,9 @@ public final class WDEChurch implements ConfigurationSerializable {
     private final List<Map<String, Object>> history = new ArrayList<>();
     private BigDecimal treasuryBalance = BigDecimal.ZERO;
     private State state = State.ACTIVE;
+    private BannerDesign bannerDesign;
+    private UUID bannerChangedBy;
+    private long bannerChangedAt;
     private String sanctionReason = "";
     private long sanctionExpiresAt;
     private String lastAppealReason = "";
@@ -79,6 +82,12 @@ public final class WDEChurch implements ConfigurationSerializable {
         } catch (IllegalArgumentException ignored) {
             state = State.ACTIVE;
         }
+        bannerDesign = BannerDesign.fromMap(map.get("bannerDesign"));
+        Object bannerEditor = map.get("bannerChangedBy");
+        if (bannerEditor != null && !String.valueOf(bannerEditor).isBlank()) {
+            bannerChangedBy = UUID.fromString(String.valueOf(bannerEditor));
+        }
+        bannerChangedAt = readLong(map.get("bannerChangedAt"), 0L);
         sanctionReason = String.valueOf(map.getOrDefault("sanctionReason", ""));
         sanctionExpiresAt = readLong(map.get("sanctionExpiresAt"), 0L);
         lastAppealReason = String.valueOf(map.getOrDefault("lastAppealReason", ""));
@@ -108,6 +117,11 @@ public final class WDEChurch implements ConfigurationSerializable {
         map.put("history", copyHistoryForSerialization(history));
         map.put("treasuryBalance", treasuryBalance.toPlainString());
         map.put("state", state.name());
+        if (bannerDesign != null) {
+            map.put("bannerDesign", bannerDesign.toMap());
+        }
+        map.put("bannerChangedBy", bannerChangedBy == null ? "" : bannerChangedBy.toString());
+        map.put("bannerChangedAt", bannerChangedAt);
         map.put("sanctionReason", sanctionReason);
         map.put("sanctionExpiresAt", sanctionExpiresAt);
         map.put("lastAppealReason", lastAppealReason);
@@ -130,6 +144,9 @@ public final class WDEChurch implements ConfigurationSerializable {
     public UUID getHeadUuid() { return headUuid; }
     public String getHeadName() { return headName; }
     public BigDecimal getTreasuryBalance() { return treasuryBalance; }
+    public BannerDesign getBannerDesign() { return bannerDesign; }
+    public UUID getBannerChangedBy() { return bannerChangedBy; }
+    public long getBannerChangedAt() { return bannerChangedAt; }
     public State getState() { return state; }
     public String getSanctionReason() { return sanctionReason; }
     public long getSanctionExpiresAt() { return sanctionExpiresAt; }
@@ -204,6 +221,25 @@ public final class WDEChurch implements ConfigurationSerializable {
 
     public void markGovernanceAction(long timestamp) {
         lastGovernanceActionAt = timestamp;
+    }
+
+    public void setBannerDesign(BannerDesign design, UUID changedBy, UUID proposalUuid, long at) {
+        if (!isActive() || changedBy == null || proposalUuid == null || at < 0L) {
+            throw new IllegalArgumentException("An active church banner change requires an editor and proposal.");
+        }
+        bannerDesign = design;
+        bannerChangedBy = changedBy;
+        bannerChangedAt = at;
+        lastGovernanceActionAt = at;
+        Map<String, Object> parameters = new LinkedHashMap<>();
+        parameters.put("proposalUuid", proposalUuid.toString());
+        parameters.put("changedBy", changedBy.toString());
+        parameters.put("bound", design != null);
+        if (design != null) {
+            parameters.put("baseColor", design.baseColor().name());
+            parameters.put("patternCount", design.patternCount());
+        }
+        record("BANNER_UPDATED", at, parameters);
     }
 
     public void creditTreasury(BigDecimal amount, UUID transactionUuid, String actorUuid, long at) {

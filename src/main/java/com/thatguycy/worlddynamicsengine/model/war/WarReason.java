@@ -6,7 +6,7 @@ import java.util.Locale;
  * 定义战争理由及命令解析标识；独立战争的使用资格由宣战流程进一步校验。
  */
 public enum WarReason {
-    CONQUEST, RECONQUEST, INDEPENDENCE, HOLY_WAR, TRADE_CONFLICT,
+    CONQUEST, RECONQUEST, IMPERIAL_CONQUEST, INDEPENDENCE, HOLY_WAR, TRADE_CONFLICT,
     HUMILIATE_RIVAL, EXPORT_REVOLUTION, DESTROY_THREAT;
 
     public static WarReason parse(String raw) {

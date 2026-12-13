@@ -1,0 +1,22 @@
+id: indoctrination
+displayName: "教化仪式"
+aliases:
+  - baptism
+  - 教化
+  - 受洗
+requiredParticipants: 1
+durationSeconds: 900
+rangeBlocks: 48.0
+weights:
+  follower: 0.02
+  cardinal: 0.05
+  ideologyLeader: 0.20
+  synodalChurchHead: 0.20
+baptism:
+  enabled: true
+  # 教化者是仪式主持人；唯一固定参与者为非本信仰的受洗者。
+  minimumAudience: 2
+  # 仅在仪式评级为“成功”或“完美”时判定以下效果。
+  forcedConversionChance: 0.35
+  conversionCostDiscount: 0.50
+  discountDurationSeconds: 604800

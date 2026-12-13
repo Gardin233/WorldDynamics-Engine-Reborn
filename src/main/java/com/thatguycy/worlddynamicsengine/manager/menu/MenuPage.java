@@ -14,7 +14,7 @@ public enum MenuPage {
     BACKGROUND(0, 0), BACKGROUND_STAGE(1, 1), BACKGROUND_DETAIL(2, 2),
     CULTURE(0, 0), CULTURE_LIST(0, 0), CULTURE_MANAGE(0, 0), CULTURE_DETAIL(1, 1),
     TREASURY(1, 1), DOCTRINES(1, 1), ATTITUDES(2, 2), MEMES(1, 1),
-    CARAVAN_TRADES(0, 0);
+    CARAVAN_TRADES(0, 0), HONORS(0, 0);
 
     private final int min;
     private final int max;

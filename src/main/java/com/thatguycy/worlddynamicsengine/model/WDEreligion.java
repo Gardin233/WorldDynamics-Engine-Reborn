@@ -44,6 +44,9 @@ public class WDEreligion implements ConfigurationSerializable {
     private TitheType titheType = TitheType.FIXED;
     private BigDecimal titheAmount = BigDecimal.ZERO;
     private boolean legacyPercentageTithe;
+    private BannerDesign bannerDesign;
+    private UUID bannerChangedBy;
+    private long bannerChangedAt;
     private GovernanceMode governanceMode = GovernanceMode.LIFETIME;
     private boolean governanceModeMigrated;
     private boolean ideologyUuidMigrated;
@@ -163,6 +166,10 @@ public class WDEreligion implements ConfigurationSerializable {
         }
 
         copyFlatMap(map.get("memeCooldown"), this.memeCooldown);
+        this.bannerDesign = BannerDesign.fromMap(map.get("bannerDesign"));
+        this.bannerChangedBy = parseOptionalUuid(map.get("bannerChangedBy"));
+        Object rawBannerChangedAt = map.get("bannerChangedAt");
+        this.bannerChangedAt = rawBannerChangedAt instanceof Number number ? Math.max(0L, number.longValue()) : 0L;
         Object rawDoctrineCooldowns = map.get("doctrineCooldowns");
         if (rawDoctrineCooldowns instanceof Map<?, ?> cooldownMap) {
             for (Map.Entry<?, ?> entry : cooldownMap.entrySet()) {
@@ -198,6 +205,11 @@ public class WDEreligion implements ConfigurationSerializable {
         map.put("treasuryBalance", treasuryBalance.toPlainString());
         map.put("titheType", titheType.name());
         map.put("titheAmount", titheAmount.toPlainString());
+        if (bannerDesign != null) {
+            map.put("bannerDesign", bannerDesign.toMap());
+        }
+        map.put("bannerChangedBy", bannerChangedBy == null ? "" : bannerChangedBy.toString());
+        map.put("bannerChangedAt", bannerChangedAt);
         map.put("governanceMode", governanceMode.name());
         map.put("cardinals", new LinkedHashMap<>(cardinals));
         map.put("goldenBulls", new ArrayList<>(goldenBulls));
@@ -215,6 +227,27 @@ public class WDEreligion implements ConfigurationSerializable {
 
     public BigDecimal getTreasuryBalance() {
         return treasuryBalance;
+    }
+
+    public BannerDesign getBannerDesign() {
+        return bannerDesign;
+    }
+
+    public UUID getBannerChangedBy() {
+        return bannerChangedBy;
+    }
+
+    public long getBannerChangedAt() {
+        return bannerChangedAt;
+    }
+
+    public void setBannerDesign(BannerDesign bannerDesign, UUID changedBy, long changedAt) {
+        if (changedBy == null || changedAt < 0L) {
+            throw new IllegalArgumentException("Banner editor and timestamp are required.");
+        }
+        this.bannerDesign = bannerDesign;
+        this.bannerChangedBy = changedBy;
+        this.bannerChangedAt = changedAt;
     }
 
     // 仍禁止面向玩家的提款；治理费用必须使用专用扣款方法。

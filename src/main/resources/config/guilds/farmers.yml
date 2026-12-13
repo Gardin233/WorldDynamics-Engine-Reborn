@@ -1,0 +1,26 @@
+name: 农民行会
+ai-materials: [WHEAT, CARROT, POTATO, BEETROOT, PUMPKIN]
+ai-amount-min: 16
+ai-amount-max: 64
+ai-reward-min: "20"
+ai-reward-max: "90"
+ai-experience-reward: "10.0"
+skill-tree:
+  nodes:
+    crop_rotation:
+      name: 轮作耕种
+      description: 提高行会 AI 订单报酬 10%。
+      skill-points: 1
+      ai-reward-bonus: 0.10
+    improved_tools:
+      name: 改良农具
+      description: 提高行会 AI 订单报酬 15%。
+      requires: crop_rotation
+      skill-points: 2
+      ai-reward-bonus: 0.15
+    seed_selection:
+      name: 良种培育
+      description: 提高行会 AI 订单报酬 25%。
+      requires: improved_tools
+      skill-points: 3
+      ai-reward-bonus: 0.25

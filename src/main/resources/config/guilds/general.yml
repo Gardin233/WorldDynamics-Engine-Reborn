@@ -1,0 +1,26 @@
+name: 综合行会
+ai-materials: [IRON_INGOT, BREAD, OAK_LOG, COD, COAL]
+ai-amount-min: 8
+ai-amount-max: 48
+ai-reward-min: "20"
+ai-reward-max: "110"
+ai-experience-reward: "10.0"
+skill-tree:
+  nodes:
+    shared_standards:
+      name: 通用标准
+      description: 提高行会 AI 订单报酬 10%。
+      skill-points: 1
+      ai-reward-bonus: 0.10
+    trade_network:
+      name: 商贸网络
+      description: 提高行会 AI 订单报酬 15%。
+      requires: shared_standards
+      skill-points: 2
+      ai-reward-bonus: 0.15
+    master_crafts:
+      name: 百工精进
+      description: 提高行会 AI 订单报酬 25%。
+      requires: trade_network
+      skill-points: 3
+      ai-reward-bonus: 0.25

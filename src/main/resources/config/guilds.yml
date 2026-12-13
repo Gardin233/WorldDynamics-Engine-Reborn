@@ -1,0 +1,27 @@
+ai-orders:
+  enabled: true
+  interval-seconds: 7200
+  maximum-active-per-guild: 5
+  level-scaling:
+    demand-increase-per-level: 0.10
+    reward-increase-per-level: 0.05
+
+orders:
+  maximum-active-per-guild: 24
+
+progression:
+  construction-offering-cost: "100"
+  experience-min: "1.0"
+  experience-max: "3.0"
+  base-experience-per-level: "100.0"
+  experience-increase-per-level: "25.0"
+
+employment:
+  contract-days: 30
+  fees:
+    nation: "500"
+    town: "150"
+
+mercenary:
+  rally-surcharge: "25"
+  surcharge-kickback-percent: 50

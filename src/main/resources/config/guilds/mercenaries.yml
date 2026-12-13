@@ -1,0 +1,26 @@
+name: 雇佣兵行会
+ai-materials: [IRON_INGOT, ARROW, SHIELD, CROSSBOW]
+ai-amount-min: 8
+ai-amount-max: 32
+ai-reward-min: "35"
+ai-reward-max: "130"
+ai-experience-reward: "12.0"
+skill-tree:
+  nodes:
+    field_drills:
+      name: 野战操练
+      description: 提高行会 AI 订单报酬 10%。
+      skill-points: 1
+      ai-reward-bonus: 0.10
+    supply_lines:
+      name: 军需补给
+      description: 提高行会 AI 订单报酬 15%。
+      requires: field_drills
+      skill-points: 2
+      ai-reward-bonus: 0.15
+    veteran_company:
+      name: 老兵连队
+      description: 提高行会 AI 订单报酬 25%。
+      requires: supply_lines
+      skill-points: 3
+      ai-reward-bonus: 0.25

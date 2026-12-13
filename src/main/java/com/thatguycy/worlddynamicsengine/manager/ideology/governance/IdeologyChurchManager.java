@@ -4,6 +4,7 @@ import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
 import com.thatguycy.worlddynamicsengine.manager.economy.EconomyBridge;
 import com.thatguycy.worlddynamicsengine.manager.governance.ResidentManager;
 import com.thatguycy.worlddynamicsengine.manager.storage.DataStorageManager;
+import com.thatguycy.worlddynamicsengine.model.BannerDesign;
 import com.thatguycy.worlddynamicsengine.model.IdeologyCouncilProposal;
 import com.thatguycy.worlddynamicsengine.model.WDEChurch;
 import com.thatguycy.worlddynamicsengine.model.WDEreligion;
@@ -577,6 +578,21 @@ public final class IdeologyChurchManager {
         switch (type) {
             case SET_MEMES -> validateMemePayload(ideology, values);
             case SET_DOCTRINE -> validateDoctrinePayload(ideology, values);
+            case SET_IDEOLOGY_BANNER -> {
+                if (proposer.isSanctioned(System.currentTimeMillis()) || targetToken != null) {
+                    throw new IllegalArgumentException("A sanctioned church cannot propose a banner change.");
+                }
+                validateBannerPayload(values);
+            }
+            case SET_CHURCH_BANNER -> {
+                WDEChurch target = findChurch(ideology, targetToken);
+                if (target == null || !target.isActive()
+                        || !target.getChurchUuid().equals(proposer.getChurchUuid())
+                        || proposer.isSanctioned(System.currentTimeMillis())) {
+                    throw new IllegalArgumentException("Only an unsanctioned church head may propose their own church banner.");
+                }
+                validateBannerPayload(values);
+            }
             case SET_TITHE -> {
                 try {
                     WDEreligion.validateTithePolicy(
@@ -719,6 +735,8 @@ public final class IdeologyChurchManager {
         try {
             switch (proposal.getType()) {
                 case SET_MEMES, SET_DOCTRINE, SET_TITHE -> executeDefinitionProposal(source, proposal, now);
+                case SET_IDEOLOGY_BANNER, SET_CHURCH_BANNER ->
+                        executeBannerProposal(source, proposal, proposerChurch, now);
                 case SANCTION_CHURCH, LIFT_SANCTION, APPEAL_SANCTION ->
                         executeSanctionProposal(source, proposal, now);
                 case REFORM_UNION -> executeUnionReform(source, proposal, now);
@@ -726,6 +744,51 @@ public final class IdeologyChurchManager {
         } catch (IllegalArgumentException ex) {
             markProposalFailed(proposal, now, sanitizeOutcome(ex.getMessage()));
         }
+    }
+
+    private void validateBannerPayload(Map<String, Object> payload) {
+        if (Boolean.TRUE.equals(payload.get("clear"))) {
+            return;
+        }
+        if (BannerDesign.fromMap(payload.get("bannerDesign")) == null) {
+            throw new IllegalArgumentException("The council banner design is invalid.");
+        }
+    }
+
+    private void executeBannerProposal(WDEreligion source, IdeologyCouncilProposal proposal,
+                                       WDEChurch proposerChurch, long now) {
+        Map<String, Object> payload = proposal.getPayload();
+        BannerDesign design = Boolean.TRUE.equals(payload.get("clear"))
+                ? null : BannerDesign.fromMap(payload.get("bannerDesign"));
+        if (design == null && !Boolean.TRUE.equals(payload.get("clear"))) {
+            throw new IllegalArgumentException("BANNER_DESIGN_NO_LONGER_VALID");
+        }
+
+        IdeologyCouncilProposal completed = copy(proposal);
+        completed.complete(now, design == null ? "BANNER_CLEARED" : "BANNER_UPDATED");
+        if (proposal.getType() == IdeologyCouncilProposal.Type.SET_IDEOLOGY_BANNER) {
+            WDEreligion updated = copy(source);
+            updated.setBannerDesign(design, proposal.getProposerUuid(), now);
+            commit(List.of(
+                            write("religions", updated.getReligionName().toLowerCase(Locale.ROOT), updated),
+                            write(PROPOSALS_CATEGORY, completed.getProposalUuid().toString(), completed)),
+                    List.of(updated), List.of(), List.of(completed), List.of());
+            return;
+        }
+
+        WDEChurch target = proposal.getTargetChurchUuid() == null
+                ? null : churches.get(proposal.getTargetChurchUuid());
+        if (target == null || !target.isActive()
+                || !target.getChurchUuid().equals(proposerChurch.getChurchUuid())
+                || !target.getSourceIdeologyUuid().equals(source.getIdeologyUuid())) {
+            throw new IllegalArgumentException("TARGET_CHURCH_NO_LONGER_ELIGIBLE");
+        }
+        WDEChurch updated = copy(target);
+        updated.setBannerDesign(design, proposal.getProposerUuid(), proposal.getProposalUuid(), now);
+        commit(List.of(
+                        write(CHURCHES_CATEGORY, updated.getChurchUuid().toString(), updated),
+                        write(PROPOSALS_CATEGORY, completed.getProposalUuid().toString(), completed)),
+                List.of(), List.of(updated), List.of(completed), List.of());
     }
 
     private void executeDefinitionProposal(WDEreligion source, IdeologyCouncilProposal proposal, long now) {

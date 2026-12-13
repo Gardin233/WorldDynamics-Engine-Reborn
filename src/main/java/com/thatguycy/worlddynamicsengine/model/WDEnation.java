@@ -41,6 +41,7 @@ public class WDEnation implements ConfigurationSerializable {
     private Map<String, String> diplomaticRelations;
     private Map<String, Boolean> tradingStatus;
     private Map<String, Object> settings;
+    private BannerDesign bannerDesign;
     private String diplomaticStatus;
     private String resourceControl;
     private String economicPolicies;
@@ -115,6 +116,7 @@ public class WDEnation implements ConfigurationSerializable {
         this.diplomaticRelations = readStringMap(map.get("DiplomaticRelations"));
         this.tradingStatus = readBooleanMap(map.get("TradingStatus"));
         this.settings = map.get("settings") instanceof Map<?, ?> ? new LinkedHashMap<>((Map<String, Object>) map.get("settings")) : new LinkedHashMap<>();
+        this.bannerDesign = BannerDesign.fromMap(map.get("bannerDesign"));
     }
 
     @NotNull
@@ -146,6 +148,9 @@ public class WDEnation implements ConfigurationSerializable {
         map.put("DiplomaticRelations", diplomaticRelations);
         map.put("TradingStatus", tradingStatus);
         map.put("settings", settings);
+        if (bannerDesign != null) {
+            map.put("bannerDesign", bannerDesign.toMap());
+        }
         return map;
     }
 
@@ -390,6 +395,14 @@ public class WDEnation implements ConfigurationSerializable {
 
     public void setSetting(String key, Object value) {
         settings.put(key, value);
+    }
+
+    public BannerDesign getBannerDesign() {
+        return bannerDesign;
+    }
+
+    public void setBannerDesign(BannerDesign bannerDesign) {
+        this.bannerDesign = bannerDesign;
     }
 
     // 设置单项贸易状态

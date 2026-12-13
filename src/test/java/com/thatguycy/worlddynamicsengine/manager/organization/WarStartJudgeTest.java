@@ -23,6 +23,7 @@ import com.thatguycy.worlddynamicsengine.model.WDEnation;
 import com.thatguycy.worlddynamicsengine.model.WDEorg;
 import com.thatguycy.worlddynamicsengine.model.WarLedger;
 import com.thatguycy.worlddynamicsengine.model.war.WarReason;
+import com.palmergames.bukkit.towny.object.Nation;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -87,6 +88,29 @@ class WarStartJudgeTest {
 
         assertEquals("war_reason_independence_invalid", judge.warReasonFailure(WarReason.INDEPENDENCE, "A", "D"));
         assertNull(judge.warReasonFailure(WarReason.INDEPENDENCE, "A", "C"));
+    }
+
+    @Test
+    void imperialConquestRequiresEmpireChairmanAndEligibleTarget() {
+        WDEorg empire = new WDEorg("Empire", UUID.randomUUID(), "A", "Capital", "SOVEREIGN_EMPIRE");
+        empire.addMemberNation("B");
+        WDEorg rivalEmpire = new WDEorg("Rival Empire", UUID.randomUUID(), "C", "RivalCapital",
+                "SOVEREIGN_EMPIRE");
+        when(organizations.getAllOrganizations()).thenReturn(List.of(alliance, empire, rivalEmpire));
+        when(organizations.getSovereignEmpireByNation("A")).thenReturn(empire);
+        when(organizations.getSovereignEmpireByNation("B")).thenReturn(empire);
+        when(organizations.getSovereignEmpireByNation("C")).thenReturn(null);
+        when(nations.getNation("B")).thenReturn(new WDEnation("B"));
+
+        assertNull(judge.warReasonFailure(WarReason.IMPERIAL_CONQUEST, "A", "C"));
+        assertEquals("war_reason_requires_empire_chairman",
+                judge.warReasonFailure(WarReason.IMPERIAL_CONQUEST, "B", "C"));
+        assertEquals("war_reason_imperial_conquest_target_invalid",
+                judge.warReasonFailure(WarReason.IMPERIAL_CONQUEST, "A", "B"));
+
+        when(organizations.getSovereignEmpireByNation("C")).thenReturn(rivalEmpire);
+        assertEquals("war_reason_imperial_conquest_target_invalid",
+                judge.warReasonFailure(WarReason.IMPERIAL_CONQUEST, "A", "C"));
     }
 
     @Test

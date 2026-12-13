@@ -7,7 +7,6 @@ import com.thatguycy.worlddynamicsengine.listener.ideology.DoctrineBuffListener;
 import com.thatguycy.worlddynamicsengine.listener.ideology.FoodDoctrineListener;
 import com.thatguycy.worlddynamicsengine.listener.ideology.IdeologyRitualListener;
 import com.thatguycy.worlddynamicsengine.listener.ideology.IdeologyTreasuryListener;
-import com.thatguycy.worlddynamicsengine.listener.ideology.RelicBuffListener;
 import com.thatguycy.worlddynamicsengine.manager.history.IdeologyHistoryManager;
 import java.util.UUID;
 import org.bukkit.event.Listener;
@@ -29,14 +28,14 @@ import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.RanchingDoctr
 import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.RoughingItDoctrineManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.WarMoodDoctrineManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.governance.IdeologyChurchManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.governance.GoldenBullManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.governance.IdeologyTreasuryManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.governance.GoldenBullManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.governance.IdeologyActionManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.inspiration.InspirationManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.mood.MentalCollapseManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.mood.MoodManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.mood.NonhumanizationMoodManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.relic.DoctrineBuffManager;
-import com.thatguycy.worlddynamicsengine.manager.ideology.relic.RelicManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.effect.PersistentEffectManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.ritual.IdeologyRitualManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.ritual.RitualMoodDoctrineManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.religion.FaithConflictManager;
@@ -52,11 +51,11 @@ public final class CultureModule {
     private IdeologyRitualManager ideologyRitualManager;
     private RitualMoodDoctrineManager ritualMoodDoctrineManager;
     private FoodDoctrineManager foodDoctrineManager;
-    private RelicManager relicManager;
+    private IdeologyActionManager actionManager;
     private AnimalKillingDoctrineManager animalKillingDoctrineManager;
     private AnimalResonanceDoctrineManager animalResonanceDoctrineManager;
     private AnimalPersonhoodLeashManager animalPersonhoodLeashManager;
-    private DoctrineBuffManager doctrineBuffManager;
+    private PersistentEffectManager persistentEffectManager;
     private MoodManager moodManager;
     private BondingPainDoctrineManager bondingPainDoctrineManager;
     private ComfortDoctrineManager comfortDoctrineManager;
@@ -85,16 +84,17 @@ public final class CultureModule {
 
     public void initializeDefinitions() {
         foodDoctrineManager = new FoodDoctrineManager(plugin);
-        relicManager = new RelicManager(plugin);
     }
 
     public void initializeCore() {
         religionManager = new ReligionManager(plugin);
         ideologyChurchManager = new IdeologyChurchManager(plugin);
         ideologyRitualManager = new IdeologyRitualManager(plugin);
-        doctrineBuffManager = new DoctrineBuffManager(plugin);
+        persistentEffectManager = new PersistentEffectManager(plugin);
         moodManager = new MoodManager(plugin);
         ritualMoodDoctrineManager = new RitualMoodDoctrineManager(plugin);
+        actionManager = new IdeologyActionManager(plugin);
+        religionManager.reconcileAllExcommunicationMoodEffects();
     }
 
     public void initializeActions() {
@@ -148,7 +148,8 @@ public final class CultureModule {
         register(ranchingDoctrineManager);
         register(new IdeologyTreasuryListener(plugin));
         register(new IdeologyRitualListener(ideologyRitualManager));
-        register(new DoctrineBuffListener(doctrineBuffManager));
+        register(actionManager);
+        register(new DoctrineBuffListener(persistentEffectManager));
         register(new AnimalKillingDoctrineListener(animalKillingDoctrineManager));
         register(animalResonanceDoctrineManager);
         register(animalPersonhoodLeashManager);
@@ -163,10 +164,6 @@ public final class CultureModule {
         register(mentalCollapseManager);
         mentalCollapseManager.initializeOnlinePlayers();
         register(nonhumanizationMoodManager);
-        var relicListener = new RelicBuffListener(
-                plugin, relicManager, plugin.getResidentManager(), religionManager, doctrineBuffManager);
-        register(relicListener);
-        relicListener.initializeOnlinePlayers();
         register(new FoodDoctrineListener(plugin));
     }
 
@@ -175,7 +172,7 @@ public final class CultureModule {
     }
 
     public void startActionTasks() {
-        if (doctrineBuffManager != null) doctrineBuffManager.start();
+        if (persistentEffectManager != null) persistentEffectManager.start();
         if (goldenBullManager != null) goldenBullManager.start();
         if (moodManager != null) moodManager.start();
         if (potionDoctrineManager != null) potionDoctrineManager.start();
@@ -205,7 +202,7 @@ public final class CultureModule {
     }
 
     public void prepareReload() {
-        if (doctrineBuffManager != null) doctrineBuffManager.clearAll();
+        if (persistentEffectManager != null) persistentEffectManager.clearAll();
         if (mentalCollapseManager != null) mentalCollapseManager.stopTasks();
         if (ideologyRitualManager != null) ideologyRitualManager.cancelAll();
     }
@@ -219,13 +216,13 @@ public final class CultureModule {
 
     public void reloadDefinitions() {
         if (foodDoctrineManager != null) foodDoctrineManager.reload();
-        if (relicManager != null) relicManager.reload();
         if (animalKillingDoctrineManager != null) animalKillingDoctrineManager.reload();
         if (miningDoctrineManager != null) miningDoctrineManager.reload();
         if (loggingTreesDoctrineManager != null) loggingTreesDoctrineManager.reload();
         if (potionDoctrineManager != null) potionDoctrineManager.reload();
         if (ideologyRitualManager != null) ideologyRitualManager.reload();
         if (goldenBullManager != null) goldenBullManager.reload();
+        if (religionManager != null) religionManager.reconcileAllExcommunicationMoodEffects();
     }
 
     public void evaluateOnlinePlayersNow() {
@@ -262,8 +259,8 @@ public final class CultureModule {
     public GoldenBullManager getGoldenBullManager() { return goldenBullManager; }
     public FoodDoctrineManager getFoodDoctrineManager() { return foodDoctrineManager; }
     public PotionDoctrineManager getPotionDoctrineManager() { return potionDoctrineManager; }
-    public RelicManager getRelicManager() { return relicManager; }
-    public DoctrineBuffManager getDoctrineBuffManager() { return doctrineBuffManager; }
+    public IdeologyActionManager getIdeologyActionManager() { return actionManager; }
+    public PersistentEffectManager getPersistentEffectManager() { return persistentEffectManager; }
     public MoodManager getMoodManager() { return moodManager; }
     public WarMoodDoctrineManager getWarMoodDoctrineManager() { return warMoodDoctrineManager; }
     public BondingPainDoctrineManager getBondingPainDoctrineManager() { return bondingPainDoctrineManager; }

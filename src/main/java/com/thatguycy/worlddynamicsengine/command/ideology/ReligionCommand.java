@@ -13,8 +13,10 @@ import com.thatguycy.worlddynamicsengine.manager.governance.TownManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.governance.IdeologyTreasuryManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.governance.IdeologyChurchManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.governance.GoldenBullManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.governance.IdeologyActionManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.ritual.IdeologyRitualManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.religion.ReligionManager;
+import com.thatguycy.worlddynamicsengine.model.BannerDesign;
 import com.thatguycy.worlddynamicsengine.model.IdeologyCouncilProposal;
 import com.thatguycy.worlddynamicsengine.model.IdeologyRitualDefinition;
 import com.thatguycy.worlddynamicsengine.model.WDEnation;
@@ -89,6 +91,7 @@ public class ReligionCommand implements CommandExecutor {
             case "setplayer" -> handleSetPlayerReligion(sender, args, plugin);
             case "setnation" -> handleSetNationReligion(sender, args);
             case "settown" -> handleSetTownReligion(sender, args);
+            case "action" -> handleCultureAction(sender, args, plugin);
             case "abdicate" -> handleAbdicate(sender, args);
             case "excommunicate" -> handleExcommunicate(sender, args);
             case "setmemes" -> handleSetMemes(sender, args);
@@ -100,6 +103,7 @@ public class ReligionCommand implements CommandExecutor {
             case "vote" -> handleElectionVote(sender, args);
             case "church" -> handleChurch(sender, args);
             case "council" -> handleCouncil(sender, args);
+            case "banner" -> handleIdeologyBanner(sender, args);
             case "ritual" -> handleRitual(sender, args);
             case "split" -> handleSplit(sender, args);
             case "treasury" -> {
@@ -401,13 +405,16 @@ public class ReligionCommand implements CommandExecutor {
             List<WDEChurch> churches = churchManager.getChurches(ideology.getReligionName()).stream()
                     .filter(WDEChurch::isActive).toList();
             sender.sendMessage(TextColors.GOLD + msg("church_list_header", ideology.getReligionName(), churches.size()));
-            for (WDEChurch church : churches) {
+for (WDEChurch church : churches) {
                 sender.sendMessage(TextColors.YELLOW + church.getChurchName() + TextColors.GRAY
                         + " [" + church.getChurchUuid() + "] " + msg("church_list_head", church.getHeadName())
                         + " " + msg("church_list_members", church.getMembers().size())
                         + (church.isSanctioned(System.currentTimeMillis()) ? " " + msg("church_sanctioned") : ""));
             }
             return true;
+        }
+        if ("banner".equals(action)) {
+            return handleChurchBanner(sender, args);
         }
 
         Player player = requirePlayer(sender);
@@ -476,6 +483,247 @@ public class ReligionCommand implements CommandExecutor {
             WorldDynamicsEngine.getInstance().getLogger().severe("Failed church operation: " + ex.getMessage());
         }
         return true;
+    }
+
+    private boolean handleIdeologyBanner(CommandSender sender, String[] args) {
+        if (args.length < 4) {
+            sender.sendMessage(TextColors.RED + msg("religion_usage_banner"));
+            return true;
+        }
+        WDEreligion ideology = religionManager.getReligion(args[2]);
+        if (ideology == null) {
+            sender.sendMessage(TextColors.RED + msg("religion_not_found"));
+            return true;
+        }
+
+        String action = args[3].toLowerCase(Locale.ROOT);
+        if ("info".equals(action) || "show".equals(action)) {
+            if (args.length != 4) {
+                sender.sendMessage(TextColors.RED + msg("religion_usage_banner"));
+                return true;
+            }
+            sendBannerInfo(sender, "ideology", ideology.getReligionName(), ideology.getBannerDesign());
+            return true;
+        }
+        if (!"bind".equals(action) && !"clear".equals(action)) {
+            sender.sendMessage(TextColors.RED + msg("religion_usage_banner"));
+            return true;
+        }
+
+        Player player = requirePlayer(sender);
+        if (player == null) return true;
+        if (!player.hasPermission("wde.player")) {
+            sender.sendMessage(TextColors.RED + msg("command_no_permission"));
+            return true;
+        }
+        boolean synodal = ideology.getGovernanceMode() == WDEreligion.GovernanceMode.SYNODAL;
+        String reason = null;
+        if (synodal) {
+            reason = councilReason(args, 4);
+            if (reason == null) {
+                sender.sendMessage(TextColors.RED + msg("banner_council_reason_required"));
+                return true;
+            }
+        } else if (args.length != 4) {
+            sender.sendMessage(TextColors.RED + msg("religion_usage_banner"));
+            return true;
+        } else if (!isPontiff(player, ideology)) {
+            sender.sendMessage(TextColors.RED + msg("religion_only_pontiff"));
+            return true;
+        }
+
+        if ("clear".equals(action) && ideology.getBannerDesign() == null) {
+            sender.sendMessage(TextColors.YELLOW + msg("banner_not_bound",
+                    msg("banner_target_ideology"), ideology.getReligionName()));
+            return true;
+        }
+
+        BannerDesign design = null;
+        if ("bind".equals(action)) {
+            design = captureBanner(player);
+            if (design == null) return true;
+        }
+        if (synodal) {
+            Map<String, Object> payload = bannerPayload(design);
+            try {
+                UUID proposal = churchManager.submitProposal(player, ideology.getReligionName(),
+                        IdeologyCouncilProposal.Type.SET_IDEOLOGY_BANNER, null, payload, reason);
+                sender.sendMessage(TextColors.GREEN + msg("banner_council_proposed",
+                        proposal.toString()));
+            } catch (IllegalArgumentException ex) {
+                sendBannerProposalFailure(sender, ex);
+            } catch (RuntimeException ex) {
+                sender.sendMessage(TextColors.RED + msg("religion_treasury_storage_error"));
+                WorldDynamicsEngine.getInstance().getLogger().severe(
+                        "Failed ideology banner proposal: " + ex.getMessage());
+            }
+            return true;
+        }
+
+        try {
+            ideology.setBannerDesign(design, player.getUniqueId(), System.currentTimeMillis());
+            religionManager.saveReligions();
+            sendBannerChange(sender, "ideology", ideology.getReligionName(), design);
+        } catch (RuntimeException ex) {
+            sender.sendMessage(TextColors.RED + msg("religion_treasury_storage_error"));
+            WorldDynamicsEngine.getInstance().getLogger().severe(
+                    "Failed to save ideology banner: " + ex.getMessage());
+        }
+        return true;
+    }
+
+    private boolean handleChurchBanner(CommandSender sender, String[] args) {
+        if (args.length < 6) {
+            sender.sendMessage(TextColors.RED + msg("religion_usage_church_banner"));
+            return true;
+        }
+        WDEreligion ideology = religionManager.getReligion(args[3]);
+        if (ideology == null) {
+            sender.sendMessage(TextColors.RED + msg("religion_not_found"));
+            return true;
+        }
+        WDEChurch church = findActiveChurch(ideology, args[4]);
+        if (church == null) {
+            sender.sendMessage(TextColors.RED + msg("church_banner_target_not_found"));
+            return true;
+        }
+        String action = args[5].toLowerCase(Locale.ROOT);
+        if ("info".equals(action) || "show".equals(action)) {
+            if (args.length != 6) {
+                sender.sendMessage(TextColors.RED + msg("religion_usage_church_banner"));
+                return true;
+            }
+            sendBannerInfo(sender, "church", church.getChurchName(), church.getBannerDesign());
+            return true;
+        }
+        if (!"bind".equals(action) && !"clear".equals(action)) {
+            sender.sendMessage(TextColors.RED + msg("religion_usage_church_banner"));
+            return true;
+        }
+        if (ideology.getGovernanceMode() != WDEreligion.GovernanceMode.SYNODAL) {
+            sender.sendMessage(TextColors.RED + msg("church_banner_synodal_only"));
+            return true;
+        }
+        String reason = councilReason(args, 6);
+        if (reason == null) {
+            sender.sendMessage(TextColors.RED + msg("banner_council_reason_required"));
+            return true;
+        }
+
+        Player player = requirePlayer(sender);
+        if (player == null) return true;
+        if (!player.hasPermission("wde.player")) {
+            sender.sendMessage(TextColors.RED + msg("command_no_permission"));
+            return true;
+        }
+        WDEresident resident = residentManager.getResident(player.getUniqueId());
+        WDEChurch actorChurch = churchManager.getActiveChurchForResident(resident, ideology);
+        if (actorChurch == null || !actorChurch.getChurchUuid().equals(church.getChurchUuid())
+                || !player.getUniqueId().equals(church.getHeadUuid())) {
+            sender.sendMessage(TextColors.RED + msg("church_head_required"));
+            return true;
+        }
+        if ("clear".equals(action) && church.getBannerDesign() == null) {
+            sender.sendMessage(TextColors.YELLOW + msg("banner_not_bound",
+                    msg("banner_target_church"), church.getChurchName()));
+            return true;
+        }
+
+        BannerDesign design = null;
+        if ("bind".equals(action)) {
+            design = captureBanner(player);
+            if (design == null) return true;
+        }
+        try {
+            UUID proposal = churchManager.submitProposal(player, ideology.getReligionName(),
+                    IdeologyCouncilProposal.Type.SET_CHURCH_BANNER, church.getChurchUuid().toString(),
+                    bannerPayload(design), reason);
+            sender.sendMessage(TextColors.GREEN + msg("banner_council_proposed",
+                    proposal.toString()));
+        } catch (IllegalArgumentException ex) {
+            sendBannerProposalFailure(sender, ex);
+        } catch (RuntimeException ex) {
+            sender.sendMessage(TextColors.RED + msg("religion_treasury_storage_error"));
+            WorldDynamicsEngine.getInstance().getLogger().severe(
+                    "Failed church banner proposal: " + ex.getMessage());
+        }
+        return true;
+    }
+
+    private BannerDesign captureBanner(Player player) {
+        if (!BannerDesign.isBannerItem(player.getInventory().getItemInMainHand())) {
+            player.sendMessage(TextColors.RED + msg("banner_invalid_item"));
+            return null;
+        }
+        try {
+            return BannerDesign.capture(player.getInventory().getItemInMainHand());
+        } catch (BannerDesign.PatternLimitException ex) {
+            player.sendMessage(TextColors.RED + msg("banner_patterns_limit"));
+        } catch (IllegalArgumentException ex) {
+            player.sendMessage(TextColors.RED + msg("banner_invalid_item"));
+        }
+        return null;
+    }
+
+    private Map<String, Object> bannerPayload(BannerDesign design) {
+        Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        if (design == null) payload.put("clear", true);
+        else payload.put("bannerDesign", design.toMap());
+        return payload;
+    }
+
+    private String councilReason(String[] args, int markerIndex) {
+        return args.length > markerIndex + 1 && "--".equals(args[markerIndex])
+                ? String.join(" ", java.util.Arrays.copyOfRange(args, markerIndex + 1, args.length))
+                : null;
+    }
+
+    private WDEChurch findActiveChurch(WDEreligion ideology, String token) {
+        if (token == null || token.isBlank()) return null;
+        try {
+            WDEChurch byUuid = churchManager.getChurch(UUID.fromString(token));
+            if (byUuid != null && byUuid.isActive()
+                    && byUuid.getSourceIdeologyUuid().equals(ideology.getIdeologyUuid())) {
+                return byUuid;
+            }
+        } catch (IllegalArgumentException ignored) {
+        }
+        return churchManager.getChurches(ideology.getReligionName()).stream()
+                .filter(WDEChurch::isActive)
+                .filter(church -> church.getChurchName().equalsIgnoreCase(token))
+                .findFirst().orElse(null);
+    }
+
+    private void sendBannerInfo(CommandSender sender, String targetType, String targetName,
+                                BannerDesign design) {
+        String target = msg("banner_target_" + targetType);
+        if (design == null) {
+            sender.sendMessage(TextColors.YELLOW + msg("banner_not_bound", target, targetName));
+        } else {
+            sender.sendMessage(TextColors.YELLOW + msg("banner_current", target, targetName,
+                    design.baseColor().name(), design.patternCount(), BannerDesign.MAX_PATTERNS));
+        }
+    }
+
+    private void sendBannerChange(CommandSender sender, String targetType, String targetName,
+                                  BannerDesign design) {
+        String target = msg("banner_target_" + targetType);
+        if (design == null) {
+            sender.sendMessage(TextColors.GREEN + msg("banner_cleared", target, targetName));
+        } else {
+            sender.sendMessage(TextColors.GREEN + msg("banner_bound", target, targetName,
+                    design.baseColor().name(), design.patternCount()));
+        }
+    }
+
+    private void sendBannerProposalFailure(CommandSender sender, IllegalArgumentException exception) {
+        String detail = exception.getMessage() == null ? "" : exception.getMessage();
+        String key = detail.contains("cooldown") ? "church_cooldown"
+                : detail.contains("head") || detail.contains("unsanctioned")
+                        ? "church_head_required"
+                        : detail.contains("sanction") ? "church_sanction_restricted"
+                        : "council_proposal_rejected";
+        sender.sendMessage(TextColors.RED + msg(key));
     }
 
     private boolean handleCouncil(CommandSender sender, String[] args) {
@@ -649,6 +897,8 @@ public class ReligionCommand implements CommandExecutor {
                     : detail.contains("already exists") ? "ritual_already_exists"
                     : detail.contains("treasur") || detail.contains("balance") ? "ritual_insufficient_treasury"
                     : detail.contains("leader") || detail.contains("church head") ? "ritual_authority_required"
+                    : detail.contains("audience") ? "ritual_audience_invalid"
+                    : detail.contains("baptism") || detail.contains("non-follower") ? "ritual_baptism_target_invalid"
                     : detail.contains("Duelists") || detail.contains("duelist") ? "ritual_duelist_invalid"
                     : detail.contains("participant") || detail.contains("count") ? "ritual_participant_invalid"
                     : detail.contains("host") || detail.contains("follow") ? "ritual_membership_required"
@@ -754,6 +1004,9 @@ public class ReligionCommand implements CommandExecutor {
                 + TextColors.WHITE + religion.getPontiffName());
         sender.sendMessage(TextColors.YELLOW + msg("religion_info_governance") + TextColors.WHITE
                 + msg("religion_governance_" + religion.getGovernanceMode().name().toLowerCase(Locale.ROOT)));
+        sender.sendMessage(TextColors.YELLOW + msg("religion_banner_info") + TextColors.WHITE
+                + (religion.getBannerDesign() == null ? msg("common_none")
+                : religion.getBannerDesign().summary()));
         if (religion.getGovernanceMode() == WDEreligion.GovernanceMode.CARDINAL) {
             sender.sendMessage(TextColors.YELLOW + msg("religion_info_cardinals") + TextColors.WHITE
                     + religion.getCardinals().size() + "/" + religionManager.getCardinalSeatLimit(religion)
@@ -864,6 +1117,10 @@ public class ReligionCommand implements CommandExecutor {
             sender.sendMessage(TextColors.RED + msg("religion_not_found"));
             return true;
         }
+        if (religion.isPlayerExcommunicated(player.getUniqueId())) {
+            sender.sendMessage(TextColors.RED + msg("religion_target_excommunicated"));
+            return true;
+        }
 
         if (matchesReligion(currentReligion, religion.getReligionName())) {
             sender.sendMessage(TextColors.YELLOW + msg("religion_player_already_set", religion.getReligionName()));
@@ -872,8 +1129,9 @@ public class ReligionCommand implements CommandExecutor {
 
         boolean firstFree = isFirstReligionSelection(resident.isReligionChosen(), currentReligion, religion.getReligionName());
         if (requiresPaidConversion(resident.isReligionChosen(), currentReligion, religion.getReligionName())) {
-            EconomyBridge.Charge cost = applyIdeologicalAllianceDiscount(resolveResidentNationName(player), plugin.getReligionPlayerConversionCostCharge());
-            cost = plugin.getGoldenBullManager().applyConversionDiscount(religion.getReligionName(), cost);
+            EconomyBridge.Charge cost = getPlayerConversionCharge(player, religion.getReligionName());
+            double ritualDiscount = resident.getConversionDiscountPercent(
+                    religion.getReligionName(), System.currentTimeMillis());
             if (economyBridge == null) {
                 sender.sendMessage(TextColors.RED + msg("religion_economy_provider_missing"));
                 return true;
@@ -882,6 +1140,7 @@ public class ReligionCommand implements CommandExecutor {
                 sender.sendMessage(TextColors.RED + msg("religion_player_not_enough_money", economyBridge.format(cost)));
                 return true;
             }
+            if (ritualDiscount > 0D) resident.clearConversionDiscount();
             sender.sendMessage(TextColors.YELLOW + msg("religion_player_conversion_paid", economyBridge.format(cost)));
         } else if (firstFree) {
             sender.sendMessage(TextColors.YELLOW + msg("religion_first_selection_free"));
@@ -972,6 +1231,10 @@ public class ReligionCommand implements CommandExecutor {
         }
 
         WDEreligion religion = religionManager.getReligion(requestedReligion);
+        if (religion != null && religion.isPlayerExcommunicated(targetResident.getUUID())) {
+            actor.sendMessage(TextColors.RED + msg("religion_target_excommunicated"));
+            return true;
+        }
         if (religion == null && !matchesReligion(requestedReligion, townReligion) && !matchesReligion(requestedReligion, nationReligion)) {
             actor.sendMessage(TextColors.RED + msg("religion_not_found"));
             return true;
@@ -1363,7 +1626,68 @@ public class ReligionCommand implements CommandExecutor {
         religionManager.saveReligion(religion);
         sender.sendMessage(TextColors.GREEN + msg("religion_memes_set", religion.getReligionName(), formatMemeList(religion.getMemes())));
         broadcast("religion_broadcast_memes_updated", religion.getReligionName(), formatMemeList(religion.getMemes()));
+        religionManager.reconcileExcommunicationMoodEffects(religion);
         return true;
+    }
+
+    private boolean handleCultureAction(CommandSender sender, String[] args,
+                                        WorldDynamicsEngine plugin) {
+        Player actor = requirePlayer(sender);
+        if (actor == null) return true;
+        if (args.length < 3) {
+            sender.sendMessage(TextColors.RED + msg("religion_action_usage"));
+            return true;
+        }
+
+        String action = args[2].toLowerCase(Locale.ROOT);
+        try {
+            var manager = plugin.getIdeologyActionManager();
+            IdeologyActionManager.ActionResult result = switch (action) {
+                case "consecrate" -> {
+                    if (args.length != 3) throw new IllegalArgumentException("usage");
+                    yield manager.consecrate(actor);
+                }
+                case "bless" -> {
+                    if (args.length != 4) throw new IllegalArgumentException("usage");
+                    yield manager.bless(actor, args[3]);
+                }
+                case "excommunicate" -> {
+                    if (args.length != 4) throw new IllegalArgumentException("usage");
+                    yield manager.excommunicate(actor, args[3]);
+                }
+                default -> throw new IllegalArgumentException("usage");
+            };
+            sendCultureActionSuccess(sender, result);
+        } catch (IllegalArgumentException exception) {
+            String detail = exception.getMessage() == null ? "" : exception.getMessage();
+            String key = detail.startsWith("religion_action_")
+                    ? detail : "religion_action_usage";
+            sender.sendMessage(TextColors.RED + msg(key));
+        } catch (RuntimeException exception) {
+            sender.sendMessage(TextColors.RED + msg("religion_action_storage_failed"));
+            plugin.getLogger().severe("Cultural action failed: " + exception.getMessage());
+        }
+        return true;
+    }
+
+    private void sendCultureActionSuccess(CommandSender sender,
+                                          IdeologyActionManager.ActionResult result) {
+        String cost = economyBridge.format(result.cost());
+        String key = switch (result.action()) {
+            case "consecrate" -> "religion_action_consecrated";
+            case "bless" -> "religion_action_blessed";
+            default -> "religion_action_excommunicated";
+        };
+        switch (result.action()) {
+            case "consecrate" -> sender.sendMessage(TextColors.GREEN + msg(key,
+                    result.relicItemName(), result.ideologyName(), cost, result.treasuryName()));
+            case "bless" -> sender.sendMessage(TextColors.GREEN + msg(key,
+                    result.targetName(), result.moodChange(), result.durationMinutes(),
+                    cost, result.treasuryName()));
+            default -> sender.sendMessage(TextColors.GREEN + msg(key,
+                    result.targetName(), result.ideologyName(), cost, result.treasuryName(),
+                    result.moodChange()));
+        }
     }
 
     private boolean handlePlayerExcommunication(CommandSender sender, WDEreligion religion, String playerName) {
@@ -1388,9 +1712,22 @@ public class ReligionCommand implements CommandExecutor {
             return true;
         }
 
-        religion.excommunicatePlayer(resident.getUUID(), resident.getName());
-        religionManager.saveReligion(religion);
-        sender.sendMessage(TextColors.GREEN + msg("religion_player_excommunicated", resident.getName(), religion.getReligionName()));
+        Player actor = requirePlayer(sender);
+        if (actor == null) return true;
+        try {
+            IdeologyActionManager.ActionResult result =
+                    WorldDynamicsEngine.getInstance().getIdeologyActionManager()
+                            .excommunicate(actor, playerName, religion.getReligionName());
+            sendCultureActionSuccess(sender, result);
+        } catch (IllegalArgumentException exception) {
+            String detail = exception.getMessage() == null ? "" : exception.getMessage();
+            sender.sendMessage(TextColors.RED + msg(detail.startsWith("religion_action_")
+                    ? detail : "religion_action_usage"));
+        } catch (RuntimeException exception) {
+            sender.sendMessage(TextColors.RED + msg("religion_action_storage_failed"));
+            WorldDynamicsEngine.getInstance().getLogger().severe(
+                    "Player excommunication action failed: " + exception.getMessage());
+        }
         return true;
     }
 
@@ -1604,6 +1941,15 @@ public class ReligionCommand implements CommandExecutor {
         return religionChosen && !isNoneReligion(targetReligion) && !matchesReligion(currentReligion, targetReligion);
     }
 
+    private EconomyBridge.Charge applyPersonalConversionDiscount(EconomyBridge.Charge charge, double discount) {
+        if (charge == null || !Double.isFinite(discount) || discount <= 0D) return charge;
+        BigDecimal multiplier = BigDecimal.ONE.subtract(
+                BigDecimal.valueOf(Math.max(0D, Math.min(1D, discount))));
+        BigDecimal amount = charge.amount().multiply(multiplier)
+                .setScale(2, java.math.RoundingMode.HALF_UP);
+        return new EconomyBridge.Charge(amount, charge.currency());
+    }
+
     public EconomyBridge.Charge getPlayerConversionCharge(Player player) {
         return applyIdeologicalAllianceDiscount(resolveResidentNationName(player),
                 WorldDynamicsEngine.getInstance().getReligionPlayerConversionCostCharge());
@@ -1612,8 +1958,12 @@ public class ReligionCommand implements CommandExecutor {
     public EconomyBridge.Charge getPlayerConversionCharge(Player player, String targetIdeology) {
         EconomyBridge.Charge cost = getPlayerConversionCharge(player);
         WorldDynamicsEngine plugin = WorldDynamicsEngine.getInstance();
-        return plugin.getGoldenBullManager() == null ? cost
+        cost = plugin.getGoldenBullManager() == null ? cost
                 : plugin.getGoldenBullManager().applyConversionDiscount(targetIdeology, cost);
+        WDEresident resident = player == null ? null : residentManager.getResident(player.getUniqueId());
+        double discount = resident == null ? 0D
+                : resident.getConversionDiscountPercent(targetIdeology, System.currentTimeMillis());
+        return applyPersonalConversionDiscount(cost, discount);
     }
 
     private EconomyBridge.Charge applyIdeologicalAllianceDiscount(String nationName, EconomyBridge.Charge baseCharge) {
