@@ -27,6 +27,18 @@ class CultureConfigRepairOvereatingTest {
     }
 
     @Test
+    void addsDimensionTravelDefaultsWithoutReplacingCustomGracePeriods() {
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("mood.doctrineActions.dimensionTravel.gracePeriodDays", 14);
+
+        new CultureConfigRepair(config, "default").apply();
+
+        assertTrue(config.getBoolean("mood.doctrineActions.dimensionTravel.enabled"));
+        assertEquals(14, config.getInt("mood.doctrineActions.dimensionTravel.gracePeriodDays"));
+        assertEquals(1, config.getInt("mood.doctrineActions.dimensionTravel.checkIntervalMinutes"));
+    }
+
+    @Test
     void addsOvereatingDefaultsAndLoyaltyOutcomeWithoutReplacingCustomEffects() {
         YamlConfiguration config = new YamlConfiguration();
         config.set("memes.registry.loyalty.moodEffects.collapse", List.of("custom_effect"));

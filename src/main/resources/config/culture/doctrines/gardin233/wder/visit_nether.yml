@@ -1,0 +1,26 @@
+id: "gardin233:wder/visit_nether"
+title: "前往下界"
+color: "&c"
+lore: "对于前往下界的态度；长期不前往会使热爱下界的信徒心情低落。"
+meme:
+  - nether_love:
+      default:
+        - love
+      cant_use:
+        - hate
+attitudes:
+  - hate:
+      title: "厌恶"
+      color: "&8"
+      moodChange:
+        compliant: 1
+        violation: 2
+      lore: "厌恶下界；近期前往下界会降低心情。"
+  - love:
+      title: "喜爱"
+      color: "&c"
+      requiresMeme: "nether_love"
+      moodChange:
+        compliant: 1
+        violation: 2
+      lore: "喜爱下界；七天内前往可维持喜悦，长期不前往会降低心情。"

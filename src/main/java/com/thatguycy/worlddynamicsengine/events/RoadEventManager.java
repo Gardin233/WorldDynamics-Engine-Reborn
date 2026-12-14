@@ -4,13 +4,18 @@ import com.palmergames.bukkit.towny.TownyAPI;
 import com.palmergames.bukkit.towny.object.TownBlock;
 import com.palmergames.bukkit.towny.object.WorldCoord;
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -18,6 +23,7 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.AbstractHorse;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
@@ -34,26 +40,43 @@ import org.bukkit.util.BoundingBox;
 final class RoadEventManager {
     private static final String ROOT = "road-events";
     private static final String VINDICATOR_EVENT = "events.blocking-vindicator";
+    private static final String PILLAGER_TENT_EVENT = "events.pillager-tent";
     private static final int TOWN_BLOCK_SIZE = 16;
 
     private final WorldDynamicsEngine plugin;
     private final EventManager eventManager;
+    private final RoadStructureManager structureManager;
+    private final PillagerTentRoadEvent pillagerTentEvent;
+    private final File oncePerPlayerHistoryFile;
+    private final Map<UUID, Set<String>> completedOncePerPlayerEvents = new LinkedHashMap<>();
     private final Random random = new Random();
     private BukkitTask roadSpeedTask;
     private boolean running;
+    private boolean oncePerPlayerHistoryLoaded;
     private long nextAttemptAtMillis;
 
     RoadEventManager(WorldDynamicsEngine plugin, EventManager eventManager) {
         this.plugin = plugin;
         this.eventManager = eventManager;
+        this.structureManager = new RoadStructureManager(plugin, eventManager);
+        this.pillagerTentEvent = new PillagerTentRoadEvent(plugin, structureManager);
+        this.oncePerPlayerHistoryFile = new File(plugin.getDataFolder(),
+                "data/road-event-history.yml");
+    }
+
+    void reload() {
+        loadOncePerPlayerHistory();
+        structureManager.reload();
     }
 
     void start() {
+        loadOncePerPlayerHistory();
         nextAttemptAtMillis = 0L;
         running = true;
         if (roadSpeedTask != null) roadSpeedTask.cancel();
         roadSpeedTask = plugin.getServer().getScheduler().runTaskTimer(
                 plugin, () -> refreshRoadSpeed(), 1L, 10L);
+        structureManager.start();
     }
 
     void stop() {
@@ -63,6 +86,8 @@ final class RoadEventManager {
             roadSpeedTask.cancel();
             roadSpeedTask = null;
         }
+        structureManager.stop();
+        saveOncePerPlayerHistory();
         if (plugin.getPersistentEffectManager() != null) {
             for (Player player : Bukkit.getOnlinePlayers()) {
                 plugin.getPersistentEffectManager().removeSource(player, ROAD_SPEED_SOURCE);
@@ -84,9 +109,12 @@ final class RoadEventManager {
         }
 
         ConfigurationSection roadConfig = section(ROOT);
-        ConfigurationSection eventConfig = section(ROOT + "." + VINDICATOR_EVENT);
+        ConfigurationSection vindicatorConfig = section(ROOT + "." + VINDICATOR_EVENT);
+        ConfigurationSection pillagerTentConfig = section(ROOT + "." + PILLAGER_TENT_EVENT);
+        ConfigurationSection structureConfig = structureGenerationConfig(pillagerTentConfig);
         if (roadConfig == null || !roadConfig.getBoolean("enabled", true)
-                || eventConfig == null || !eventConfig.getBoolean("enabled", true)) {
+                || !hasAvailableRoadEvent(player, vindicatorConfig, pillagerTentConfig,
+                        structureConfig)) {
             return;
         }
 
@@ -116,12 +144,131 @@ final class RoadEventManager {
             return;
         }
 
-        List<Location> spawnLocations = findSpawnGroup(player, roadConfig, eventConfig);
-        if (spawnLocations.size() != Math.max(1, Math.min(10,
-                eventConfig.getInt("spawn-count", 3)))) {
+        double vindicatorWeight = eventWeightForPlayer(
+                player, "blocking-vindicator", vindicatorConfig);
+        double pillagerTentWeight = structureManager.isAvailable(structureConfig)
+                ? eventWeightForPlayer(player, "pillager-tent", pillagerTentConfig) : 0.0D;
+        String eventType = selectEventType(
+                random.nextDouble(), vindicatorWeight, pillagerTentWeight);
+        if ("pillager-tent".equals(eventType)) {
+            if (pillagerTentEvent.tryStart(player, roadConfig,
+                    pillagerTentConfig, structureConfig)) {
+                recordOncePerPlayerEvent(player, "pillager-tent", pillagerTentConfig);
+            }
             return;
         }
-        spawnVindicators(player, spawnLocations);
+        if (eventType == null || vindicatorConfig == null) return;
+        List<Location> spawnLocations = findSpawnGroup(player, roadConfig, vindicatorConfig);
+        if (spawnLocations.size() != Math.max(1, Math.min(10,
+                vindicatorConfig.getInt("spawn-count", 3)))) {
+            return;
+        }
+        if (spawnVindicators(player, spawnLocations)) {
+            recordOncePerPlayerEvent(player, "blocking-vindicator", vindicatorConfig);
+        }
+    }
+
+    static String selectEventType(double roll, double vindicatorWeight, double pillagerTentWeight) {
+        if (!Double.isFinite(roll) || roll < 0.0D || roll >= 1.0D) return null;
+        double first = validEventWeight(vindicatorWeight);
+        double second = validEventWeight(pillagerTentWeight);
+        double total = first + second;
+        if (total <= 0.0D) return null;
+        double selected = roll * total;
+        return selected < first ? "blocking-vindicator" : second > 0.0D
+                ? "pillager-tent" : "blocking-vindicator";
+    }
+
+    private boolean hasAvailableRoadEvent(Player player, ConfigurationSection vindicator,
+                                          ConfigurationSection pillagerTent,
+                                          ConfigurationSection structure) {
+        double vindicatorWeight = eventWeightForPlayer(
+                player, "blocking-vindicator", vindicator);
+        double pillagerTentWeight = structureManager.isAvailable(structure)
+                ? eventWeightForPlayer(player, "pillager-tent", pillagerTent) : 0.0D;
+        return vindicatorWeight > 0.0D || pillagerTentWeight > 0.0D;
+    }
+
+    private ConfigurationSection structureGenerationConfig(ConfigurationSection eventConfig) {
+        ConfigurationSection nested = eventConfig == null
+                ? null : eventConfig.getConfigurationSection("structure-generation");
+        return nested != null ? nested : section(ROOT + ".events.structure-generation");
+    }
+
+    private double eventWeightForPlayer(Player player, String eventId,
+                                        ConfigurationSection config) {
+        if (config == null || !config.getBoolean("enabled", true)) return 0.0D;
+        return effectiveEventWeight(config.getDouble("event-weight", 1.0D),
+                config.getBoolean("once-per-player", false),
+                hasCompletedOncePerPlayerEvent(player.getUniqueId(), eventId));
+    }
+
+    static double effectiveEventWeight(double weight, boolean oncePerPlayer,
+                                       boolean alreadyTriggered) {
+        return oncePerPlayer && alreadyTriggered ? 0.0D : validEventWeight(weight);
+    }
+
+    private synchronized boolean hasCompletedOncePerPlayerEvent(UUID playerId, String eventId) {
+        return completedOncePerPlayerEvents.getOrDefault(playerId, Set.of()).contains(eventId);
+    }
+
+    private void recordOncePerPlayerEvent(Player player, String eventId,
+                                          ConfigurationSection config) {
+        if (config == null || !config.getBoolean("once-per-player", false)) return;
+        synchronized (this) {
+            if (!completedOncePerPlayerEvents
+                    .computeIfAbsent(player.getUniqueId(), ignored -> new LinkedHashSet<>())
+                    .add(eventId)) {
+                return;
+            }
+            saveOncePerPlayerHistory();
+        }
+    }
+
+    private synchronized void loadOncePerPlayerHistory() {
+        if (oncePerPlayerHistoryLoaded) return;
+        oncePerPlayerHistoryLoaded = true;
+        if (!oncePerPlayerHistoryFile.isFile()) return;
+
+        YamlConfiguration data = YamlConfiguration.loadConfiguration(oncePerPlayerHistoryFile);
+        ConfigurationSection players = data.getConfigurationSection("players");
+        if (players == null) return;
+        for (String key : players.getKeys(false)) {
+            try {
+                UUID playerId = UUID.fromString(key);
+                List<String> events = data.getStringList("players." + key + ".completed");
+                if (!events.isEmpty()) {
+                    completedOncePerPlayerEvents.put(playerId, new LinkedHashSet<>(events));
+                }
+            } catch (IllegalArgumentException exception) {
+                plugin.getLogger().warning("Ignoring invalid player UUID in road-event history: "
+                        + key);
+            }
+        }
+    }
+
+    private synchronized void saveOncePerPlayerHistory() {
+        if (!oncePerPlayerHistoryLoaded) return;
+        YamlConfiguration data = new YamlConfiguration();
+        for (Map.Entry<UUID, Set<String>> entry : completedOncePerPlayerEvents.entrySet()) {
+            data.set("players." + entry.getKey() + ".completed",
+                    List.copyOf(entry.getValue()));
+        }
+        File parent = oncePerPlayerHistoryFile.getParentFile();
+        if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
+            plugin.getLogger().warning("Could not create road event history folder.");
+            return;
+        }
+        try {
+            data.save(oncePerPlayerHistoryFile);
+        } catch (IOException exception) {
+            plugin.getLogger().warning("Could not save road event history: "
+                    + exception.getMessage());
+        }
+    }
+
+    private static double validEventWeight(double weight) {
+        return Double.isFinite(weight) ? Math.max(0.0D, Math.min(1000.0D, weight)) : 0.0D;
     }
 
     static boolean shouldAttempt(double roll, double chance) {
@@ -294,7 +441,7 @@ final class RoadEventManager {
         return isFarFromClaimedPlots(candidate, minimumClaimDistance);
     }
 
-    private boolean isFarFromClaimedPlots(Location location, double minimumDistance) {
+    static boolean isFarFromClaimedPlots(Location location, double minimumDistance) {
         if (minimumDistance <= 0.0D) {
             return true;
         }
@@ -327,12 +474,12 @@ final class RoadEventManager {
         return true;
     }
 
-    private void spawnVindicators(Player target, List<Location> locations) {
+    private boolean spawnVindicators(Player target, List<Location> locations) {
         List<Entity> spawned = new ArrayList<>(locations.size());
         for (Location location : locations) {
             if (!TownyWilderness.isUnclaimed(location)) {
                 spawned.forEach(Entity::remove);
-                return;
+                return false;
             }
             try {
                 Entity entity = location.getWorld().spawnEntity(location, EntityType.VINDICATOR);
@@ -341,7 +488,7 @@ final class RoadEventManager {
                         entity.remove();
                     }
                     spawned.forEach(Entity::remove);
-                    return;
+                    return false;
                 }
                 vindicator.setTarget(target);
                 spawned.add(vindicator);
@@ -349,9 +496,10 @@ final class RoadEventManager {
                 spawned.forEach(Entity::remove);
                 plugin.getLogger().fine("Could not spawn road-event vindicator: "
                         + exception.getMessage());
-                return;
+                return false;
             }
         }
+        return !spawned.isEmpty();
     }
 
     private static Block roadSurface(Location feetLocation) {

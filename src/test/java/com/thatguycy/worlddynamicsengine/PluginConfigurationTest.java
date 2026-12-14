@@ -90,6 +90,8 @@ class PluginConfigurationTest {
 
         assertTrue(exported.contains("config/political/nation.yml"));
         assertTrue(exported.contains("config/political/town.yml"));
+        assertFalse(exported.contains("config/tools.xml"));
+        assertTrue(exported.contains("config/tools.yml"));
         assertTrue(exported.contains("config/political/positions/diplomat.yml"));
         assertTrue(exported.contains("config/political/positions/parliamentarian.yml"));
         assertTrue(exported.contains("config/political/positions/marshal.yml"));
@@ -102,6 +104,10 @@ class PluginConfigurationTest {
         assertTrue(exported.contains("config/political/governments/noble_council.yml"));
         assertTrue(exported.contains("config/political/governments/monarchic_parliament.yml"));
         assertTrue(exported.contains("config/culture/doctrines/gardin233/wder/war.yml"));
+        assertTrue(exported.contains("config/culture/doctrines/gardin233/wder/visit_nether.yml"));
+        assertTrue(exported.contains("config/culture/doctrines/gardin233/wder/visit_end.yml"));
+        assertTrue(exported.contains("config/culture/memes/nether_love.yml"));
+        assertTrue(exported.contains("config/culture/memes/end_worship.yml"));
         assertTrue(exported.contains("config/culture/golden-bulls/fight_for_faith.yml"));
         assertTrue(exported.contains("config/culture/golden-bulls/divine_right.yml"));
         assertTrue(exported.contains("config/culture/golden-bulls/faithful_devotion.yml"));
@@ -110,6 +116,12 @@ class PluginConfigurationTest {
         assertTrue(exported.contains("config/culture/rituals/indoctrination.yml"));
         assertFalse(exported.contains("config/culture/doctrines/namespace/wde/war.yml"));
         assertTrue(exported.contains("config/culture/inspirations/arrow_armor_piercing.yml"));
+        assertTrue(exported.contains("config/guilds/ui/farmers.xml"));
+        assertTrue(exported.contains("config/guilds/ui/mercenaries.xml"));
+        assertTrue(exported.contains("config/guilds/ui/lumberjacks.xml"));
+        assertTrue(exported.contains("config/guilds/ui/fishers.xml"));
+        assertTrue(exported.contains("config/guilds/ui/miners.xml"));
+        assertTrue(exported.contains("config/guilds/ui/general.xml"));
         assertTrue(exported.contains("config/culture/inspirations/nonhuman_slayer.yml"));
         assertTrue(exported.contains("config/culture/inspirations/ritual_immersion.yml"));
         assertTrue(exported.contains("config/culture/inspirations/loyalty_trade.yml"));
@@ -134,6 +146,7 @@ class PluginConfigurationTest {
         assertTrue(exported.contains("config/events/town-events/caravan.yml"));
         assertTrue(exported.contains("config/events/road-events/settings.yml"));
         assertTrue(exported.contains("config/events/road-events/blocking-vindicator.yml"));
+        assertTrue(exported.contains("config/events/road-events/pillager-tent.yml"));
         assertTrue(exported.contains("lang/zh_cn/message.yml"));
         assertTrue(exported.contains("lang/zh_cn/history.yml"));
         assertTrue(Files.exists(folder.resolve("town.yml")));
@@ -581,6 +594,14 @@ class PluginConfigurationTest {
         assertFalse(configs.getNationConfig().contains("validGovernmentTypes"));
         assertEquals("42.00", configs.getTownConfig().getString("rally.cost"));
         assertTrue(configs.getTownConfig().getBoolean("rally.enabled"));
+        assertFalse(configs.getTownConfig().contains("townSpawn.requirePriorVisit"));
+        assertTrue(configs.getToolsConfiguration().townSpawnRequiresPriorVisit());
+        assertTrue(configs.getToolsYamlConfig()
+                .getBoolean("town-spawn.require-prior-visit"));
+        assertTrue(configs.getToolsYamlConfig()
+                .getBoolean("villager-enchantment-trades.enabled"));
+        assertEquals(List.of("minecraft:mending"), configs.getToolsYamlConfig()
+                .getStringList("villager-enchantment-trades.blocked-enchantments"));
         assertFalse(configs.getTownConfig().getBoolean("history.enabled", true));
         assertTrue(configs.getTownConfig().getBoolean("wealth.enabled"));
         assertEquals("50.00", configs.getTownConfig().getString("wealth.plot-value"));
@@ -613,6 +634,100 @@ class PluginConfigurationTest {
         assertEquals("0", configs.getIdeologyConfig().getString("economy.treasury.defaultTitheAmount"));
         assertEquals("42.00", configs.getTownConfig().getString("rally.cost"));
         assertEquals("50.00", configs.getTownConfig().getString("wealth.plot-value"));
+    }
+
+    @Test
+    void preservesDisabledTownSpawnVisitRequirement() throws Exception {
+        writeConfig("config/political/town.yml", """
+                townSpawn:
+                  requirePriorVisit: false
+                """);
+        var configs = configurationWithoutResources(folder);
+
+        configs.loadAndMigrate();
+        configs.readConfigSettings();
+
+        assertFalse(configs.getTownConfig().contains("townSpawn.requirePriorVisit"));
+        assertFalse(configs.getToolsConfiguration().townSpawnRequiresPriorVisit());
+        assertFalse(configs.getToolsYamlConfig()
+                .getBoolean("town-spawn.require-prior-visit"));
+    }
+
+    @Test
+    void migratesLegacyToolsXmlIntoToolsYaml() throws Exception {
+        writeConfig("config/tools.xml", """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <tools>
+                  <townSpawn><requirePriorVisit>false</requirePriorVisit></townSpawn>
+                  <enchantmentBookFilter>
+                    <enabled>true</enabled>
+                    <blockedEnchantments>
+                      <enchantment>MENDING</enchantment>
+                      <enchantment>custom:blocked</enchantment>
+                    </blockedEnchantments>
+                  </enchantmentBookFilter>
+                </tools>
+                """);
+        var configs = configurationWithoutResources(folder);
+
+        configs.loadAndMigrate();
+
+        assertFalse(configs.getToolsConfiguration().townSpawnRequiresPriorVisit());
+        assertTrue(configs.getToolsConfiguration().enchantmentBookFilterEnabled());
+        assertEquals(List.of("minecraft:mending", "custom:blocked"),
+                configs.getToolsYamlConfig()
+                        .getStringList("enchantment-book-filter.blocked-enchantments"));
+        assertTrue(Files.exists(folder.resolve("config/tools.yml")));
+    }
+
+    @Test
+    void preservesDisabledVillagerEnchantmentTradeFilterAndCustomBlockList() throws Exception {
+        writeConfig("config/tools.yml", """
+                villager-enchantment-trades:
+                  enabled: false
+                  blocked-enchantments:
+                    - minecraft:sharpness
+                """);
+        var configs = configurationWithoutResources(folder);
+
+        configs.loadAndMigrate();
+
+        assertFalse(configs.getToolsYamlConfig()
+                .getBoolean("villager-enchantment-trades.enabled"));
+        assertEquals(List.of("minecraft:sharpness"), configs.getToolsYamlConfig()
+                .getStringList("villager-enchantment-trades.blocked-enchantments"));
+        assertTrue(configs.getToolsYamlConfig().getBoolean("spear-damage.enabled"));
+        assertEquals(1.5D, configs.getToolsYamlConfig()
+                .getDouble("spear-damage.multipliers.HORSE"));
+        assertEquals(1.5D, configs.getToolsYamlConfig()
+                .getDouble("spear-damage.multipliers.MULE"));
+        assertEquals(1.5D, configs.getToolsYamlConfig()
+                .getDouble("spear-damage.multipliers.DONKEY"));
+        assertEquals(1.5D, configs.getToolsYamlConfig()
+                .getDouble("spear-damage.multipliers.PHANTOM"));
+        assertEquals(0.8D, configs.getToolsYamlConfig()
+                .getDouble("spear-damage.multipliers.PLAYER"));
+    }
+
+    @Test
+    void preservesCustomSpearDamageSettingsAndFillsMissingTargets() throws Exception {
+        writeConfig("config/tools.yml", """
+                spear-damage:
+                  enabled: false
+                  multipliers:
+                    HORSE: 2.25
+                """);
+        var configs = configurationWithoutResources(folder);
+
+        configs.loadAndMigrate();
+
+        assertFalse(configs.getToolsYamlConfig().getBoolean("spear-damage.enabled"));
+        assertEquals(2.25D, configs.getToolsYamlConfig()
+                .getDouble("spear-damage.multipliers.HORSE"));
+        assertEquals(1.5D, configs.getToolsYamlConfig()
+                .getDouble("spear-damage.multipliers.MULE"));
+        assertEquals(0.8D, configs.getToolsYamlConfig()
+                .getDouble("spear-damage.multipliers.PLAYER"));
     }
 
     @Test

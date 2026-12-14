@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<guild-skill-tree type="mercenaries" title="雇佣兵行会科技树" width="720" height="420">
+  <nodes>
+    <node id="field_drills" x="360" y="80" icon="IRON_SWORD"/>
+    <node id="supply_lines" x="360" y="190" icon="SHIELD"/>
+    <node id="veteran_company" x="360" y="300" icon="CROSSBOW"/>
+  </nodes>
+</guild-skill-tree>

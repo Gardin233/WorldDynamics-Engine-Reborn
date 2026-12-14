@@ -32,6 +32,12 @@ public final class DoctrineAttitudePolicy {
                                  Collection<String> configuredMemes) {
         String normalized = doctrine == null ? null : normalizeAttitudeId(doctrine.getId(), attitudeId);
         if (normalized == null || doctrine.getAttitude(normalized) == null) return false;
+        String requiredMeme = doctrine.getAttitude(normalized).getRequiredMemeId();
+        if (!requiredMeme.isBlank() && configuredMemes != null
+                && configuredMemes.stream().map(IdeologyMemeDefinition::normalizeId)
+                        .noneMatch(requiredMeme::equals)) {
+            return false;
+        }
         if (configuredMemes == null) return true;
         if (!canUseNonhumanizationAttitude(doctrine.getId(), normalized, configuredMemes)) return false;
         for (String memeId : configuredMemes) {

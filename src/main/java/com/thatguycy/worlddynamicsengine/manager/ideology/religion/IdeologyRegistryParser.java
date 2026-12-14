@@ -142,8 +142,17 @@ final class IdeologyRegistryParser {
         Map<?, ?> moodChange = asMap(values.get("moodChange"));
         int compliant = moodChange.containsKey("compliant") ? integerValue(moodChange.get("compliant"), -1) : -1;
         int violation = moodChange.containsKey("violation") ? integerValue(moodChange.get("violation"), -1) : -1;
+        String requiredMeme = getStringValue(values, "requiresMeme", "");
+        String normalizedRequiredMeme = requiredMeme.isBlank()
+                ? "" : normalizeMeme.apply(requiredMeme);
+        if (!requiredMeme.isBlank()
+                && (normalizedRequiredMeme == null || normalizedRequiredMeme.isBlank())) {
+            warning.accept("Skipped doctrine attitude with unknown required meme: " + rawAttitudeId);
+            return;
+        }
         var attitude = new IdeologyDoctrineAttitudeDefinition(
-                attitudeId, title, lore, color, moodWeight, compliant, violation);
+                attitudeId, title, lore, color, moodWeight, compliant, violation,
+                normalizedRequiredMeme);
         if (!attitude.isValid()) {
             warning.accept("Skipped doctrine attitude with missing title: " + rawAttitudeId);
             return;

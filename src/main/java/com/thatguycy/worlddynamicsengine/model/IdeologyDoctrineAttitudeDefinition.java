@@ -14,6 +14,7 @@ public class IdeologyDoctrineAttitudeDefinition {
     private final int moodWeight;
     private final int compliantMoodChange;
     private final int violationMoodChange;
+    private final String requiredMemeId;
 
     public IdeologyDoctrineAttitudeDefinition(String id, String title, String lore) {
         this(id, title, lore, "", 1, -1, -1);
@@ -29,6 +30,12 @@ public class IdeologyDoctrineAttitudeDefinition {
 
     public IdeologyDoctrineAttitudeDefinition(String id, String title, String lore, String color, int moodWeight,
                                               int compliantMoodChange, int violationMoodChange) {
+        this(id, title, lore, color, moodWeight, compliantMoodChange, violationMoodChange, "");
+    }
+
+    public IdeologyDoctrineAttitudeDefinition(String id, String title, String lore, String color, int moodWeight,
+                                              int compliantMoodChange, int violationMoodChange,
+                                              String requiredMemeId) {
         this.id = id == null ? "" : id.trim();
         this.title = title == null ? "" : title.trim();
         this.lore = lore == null ? "" : lore.trim();
@@ -36,6 +43,7 @@ public class IdeologyDoctrineAttitudeDefinition {
         this.moodWeight = Math.max(0, Math.min(10, moodWeight));
         this.compliantMoodChange = clampMoodChange(compliantMoodChange);
         this.violationMoodChange = clampMoodChange(violationMoodChange);
+        this.requiredMemeId = IdeologyMemeDefinition.normalizeId(requiredMemeId);
     }
 
     public String getId() {
@@ -66,6 +74,10 @@ public class IdeologyDoctrineAttitudeDefinition {
     /** 该态度继承通用或配置的心情变化值时返回 -1。 */
     public int getViolationMoodChange() {
         return violationMoodChange;
+    }
+
+    public String getRequiredMemeId() {
+        return requiredMemeId;
     }
 
     private static int clampMoodChange(int value) {

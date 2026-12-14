@@ -90,6 +90,21 @@ class DoctrineAttitudePolicyTest {
         assertFalse(DoctrineAttitudePolicy.canUse(doctrine, ID + "/required", memes));
     }
 
+    @Test
+    void requiredMemeAttitudesCannotBeSelectedWithoutTheirMeme() {
+        var hate = new IdeologyDoctrineAttitudeDefinition(ID + "/hate", "Hate", "");
+        var love = new IdeologyDoctrineAttitudeDefinition(
+                ID + "/love", "Love", "", "", 1, 1, 2, "nether_love");
+        var doctrine = new IdeologyDoctrineDefinition(
+                ID, "Dimension travel", "", "", List.of(hate, love), List.of(), "test");
+
+        assertTrue(DoctrineAttitudePolicy.canUse(doctrine, "love", null));
+        assertFalse(DoctrineAttitudePolicy.canUse(doctrine, "love", List.of()));
+        assertFalse(DoctrineAttitudePolicy.canUse(doctrine, "love", List.of("end_worship")));
+        assertTrue(DoctrineAttitudePolicy.canUse(doctrine, "love", List.of("nether_love")));
+        assertTrue(DoctrineAttitudePolicy.canUse(doctrine, "hate", List.of()));
+    }
+
     private static IdeologyDoctrineDefinition definition(String id, List<IdeologyDoctrineMemeConstraint> constraints) {
         return new IdeologyDoctrineDefinition(id, "Test", "", "",
                 List.of("neutral", "required", "other").stream()

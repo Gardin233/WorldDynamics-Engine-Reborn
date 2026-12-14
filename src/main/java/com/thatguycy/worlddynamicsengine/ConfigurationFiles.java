@@ -125,6 +125,7 @@ final class ConfigurationFiles {
                 "config/political/town.yml",
                 "config/political/organization.yml",
                 "config/political/war.yml",
+                "config/tools.yml",
                 "config/culture/settings.yml",
                 "config/culture/rituals/inspiring_speech.yml",
                 "config/culture/rituals/honor_duel.yml",
@@ -142,7 +143,9 @@ final class ConfigurationFiles {
                 "config/gameplay/honors.yml",
                 "config/events/town-events/generation.yml",
                 "config/events/road-events/settings.yml",
-                "config/events/road-events/blocking-vindicator.yml"));
+                "config/events/road-events/blocking-vindicator.yml",
+                "config/events/road-events/pillager-tent.yml",
+                "config/events/road-events/structure-generation.yml"));
         INSPIRATION_CONFIG_KEYS.keySet().forEach(id ->
                 resources.add("config/culture/inspirations/" + id + ".yml"));
         COLLAPSE_CONFIG_KEYS.keySet().forEach(id ->
@@ -154,6 +157,10 @@ final class ConfigurationFiles {
         for (String government : List.of("dictatorship", "democracy", "noble_council",
                 "monarchic_parliament")) {
             resources.add("config/political/governments/" + government + ".yml");
+        }
+        for (String guildType : List.of("farmers", "mercenaries", "lumberjacks",
+                "fishers", "miners", "general")) {
+            resources.add("config/guilds/ui/" + guildType + ".xml");
         }
         for (String event : List.of("raiding", "zombie-siege", "refugees", "nether-invasion",
                 "caravan", "lightning-storm", "wandering-livestock", "maddened-animals",
@@ -168,7 +175,8 @@ final class ConfigurationFiles {
         for (String meme : List.of("original_sin", "nature_primacy", "proselytizer", "loyalty",
                 "supremacist", "collectivist", "ritualist", "darkness", "tunneler", "cannibal",
                 "bloodfeeder", "pain_is_virtue", "nudist", "nonhuman_alienation", "raider",
-                "individualist", "animal_personhood", "human_primacy")) {
+                "individualist", "animal_personhood", "human_primacy", "nether_love",
+                "end_worship")) {
             resources.add("config/culture/memes/" + meme + ".yml");
         }
         resources.add("config/culture/doctrines/gardin233/wder/war.yml");
@@ -177,7 +185,7 @@ final class ConfigurationFiles {
                 "kindness", "potions", "killing_innocent_animals", "lighting", "field_battle",
                 "meat_eating", "mining", "raiding", "logging", "trees", "nonhumanization",
                 "rituals", "animal_resonance", "bonding", "comfort", "pain", "proselytizing",
-                "ranching", "roughing_it", "indoors")) {
+                "ranching", "roughing_it", "indoors", "visit_nether", "visit_end")) {
             resources.add("config/culture/doctrines/gardin233/wder/" + doctrine + ".yml");
         }
         return resources;

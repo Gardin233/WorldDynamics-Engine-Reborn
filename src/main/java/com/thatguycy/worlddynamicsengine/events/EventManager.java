@@ -62,6 +62,8 @@ public final class EventManager implements Listener, RandomEventRegistry {
     private static final List<String> CONFIG_RESOURCES = List.of(
             "config/events/town-events/generation.yml",
             "config/events/road-events/blocking-vindicator.yml",
+            "config/events/road-events/pillager-tent.yml",
+            "config/events/road-events/structure-generation.yml",
             "config/events/road-events/settings.yml",
             "config/events/town-events/raiding.yml",
             "config/events/town-events/zombie-siege.yml",
@@ -116,6 +118,7 @@ public final class EventManager implements Listener, RandomEventRegistry {
 
     public void reload() {
         loadConfig();
+        roadEventManager.reload();
         warnedInvalidFormula = null;
     }
 

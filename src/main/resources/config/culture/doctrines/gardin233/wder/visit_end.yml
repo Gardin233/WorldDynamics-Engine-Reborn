@@ -1,0 +1,26 @@
+id: "gardin233:wder/visit_end"
+title: "前往末地"
+color: "&5"
+lore: "对于前往末地的态度；长期不前往会使崇拜末地的信徒心情低落。"
+meme:
+  - end_worship:
+      default:
+        - love
+      cant_use:
+        - hate
+attitudes:
+  - hate:
+      title: "厌恶"
+      color: "&8"
+      moodChange:
+        compliant: 1
+        violation: 2
+      lore: "厌恶末地；近期前往末地会降低心情。"
+  - love:
+      title: "喜爱"
+      color: "&5"
+      requiresMeme: "end_worship"
+      moodChange:
+        compliant: 1
+        violation: 2
+      lore: "喜爱末地；七天内前往可维持喜悦，长期不前往会降低心情。"

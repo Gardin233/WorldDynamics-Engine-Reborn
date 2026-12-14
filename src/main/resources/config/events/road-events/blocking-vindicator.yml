@@ -2,6 +2,9 @@ road-events:
   events:
     blocking-vindicator:
       enabled: true
+      event-weight: 1.0
+      # If enabled, each player can trigger this event only once.
+      once-per-player: false
       spawn-count: 3
       group-radius-blocks: 4
       # Vindicator spawn locations must be on one of these blocks.

@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>行会科技树界面编辑器</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111310;
+      --panel: #191b17;
+      --panel-2: #20221c;
+      --line: #34372d;
+      --text: #ece8dc;
+      --muted: #99998b;
+      --gold: #d5ad63;
+      --gold-dim: #856a3e;
+      --green: #9aaa75;
+      --danger: #cf8170;
+      font-family: Inter, "Microsoft YaHei UI", "Noto Sans SC", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-width: 820px; min-height: 100vh; background: var(--bg); color: var(--text); }
+    button, input, select { font: inherit; }
+    button { color: inherit; }
+    .topbar { min-height: 68px; display: flex; align-items: center; gap: 16px; padding: 10px 18px; border-bottom: 1px solid var(--line); background: #171914; }
+    .brand { display: flex; align-items: center; gap: 11px; min-width: 230px; }
+    .brand-mark { width: 35px; height: 35px; display: grid; place-items: center; border: 1px solid var(--gold-dim); border-radius: 10px; color: var(--gold); font-size: 19px; }
+    .brand strong { display: block; font-size: 14px; letter-spacing: .04em; }
+    .brand small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .top-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; width: 100%; flex-wrap: wrap; }
+    .tool-button, .primary-button { min-height: 34px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); padding: 0 11px; cursor: pointer; }
+    .tool-button:hover { border-color: var(--gold-dim); background: #292a21; }
+    .primary-button { border-color: #927442; background: #705a35; color: #fff4db; font-weight: 650; }
+    .primary-button:hover { background: #846c41; }
+    button:disabled { opacity: .4; cursor: default; }
+    select, input { border: 1px solid var(--line); border-radius: 6px; outline: none; background: #11130f; color: var(--text); padding: 8px; }
+    input:focus, select:focus { border-color: var(--gold-dim); }
+    .toolbar-select { display: grid; gap: 3px; color: var(--muted); font-size: 9px; }
+    .toolbar-select select { min-width: 118px; min-height: 32px; padding: 5px 8px; color: var(--text); font-size: 11px; }
+    .workspace { display: grid; grid-template-columns: 205px minmax(380px, 1fr) 255px; min-height: calc(100vh - 68px); }
+    .sidebar, .inspector { background: var(--panel); }
+    .sidebar { padding: 17px 12px; border-right: 1px solid var(--line); }
+    .inspector { padding: 18px 14px; border-left: 1px solid var(--line); }
+    .section-head { display: flex; align-items: center; justify-content: space-between; margin: 0 4px 11px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+    .skill-list { display: grid; gap: 4px; }
+    .skill-item { width: 100%; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #aaa99c; padding: 9px; text-align: left; cursor: pointer; }
+    .skill-item:hover { background: #23251e; color: var(--text); }
+    .skill-item.active { border-color: #5d4c2f; background: #29271f; color: #f0d9a7; }
+    .skill-item small { display: block; margin-top: 3px; color: #838477; font-size: 10px; }
+    .side-note { margin: 16px 5px 0; color: var(--muted); font-size: 10px; line-height: 1.65; }
+    .canvas-column { min-width: 0; display: flex; flex-direction: column; }
+    .canvas-toolbar { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 14px; border-bottom: 1px solid var(--line); }
+    .canvas-title { overflow: hidden; color: #ded8c9; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .canvas-controls { display: flex; gap: 5px; }
+    .canvas-controls .tool-button { min-height: 28px; padding: 0 8px; font-size: 10px; }
+    .stage-scroll { flex: 1; min-height: 480px; overflow: auto; padding: 20px; background-color: #141611; background-image: radial-gradient(#36382e 1px, transparent 1px); background-size: 22px 22px; }
+    .game-dialog { width: max-content; max-width: 100%; margin: 0 auto; overflow: hidden; border: 1px solid #5c5039; background: linear-gradient(180deg, #343127, #26241e); box-shadow: 0 12px 32px #0008; }
+    .dialog-title { padding: 13px 12px 8px; color: #eee8da; font-size: 13px; font-weight: 600; text-align: center; }
+    #treeCanvas { display: block; max-width: 100%; height: auto; touch-action: none; }
+    .game-panel { fill: url(#panelGradient); stroke: #514633; stroke-width: 1; }
+    .edge-outline, .edge { fill: none; stroke-linecap: round; }
+    .edge-outline { stroke: #22160c; stroke-width: 4; }
+    .edge { stroke: #8c6a3a; stroke-width: 2; }
+    .node-ring, .root-ring { fill: #27251f; stroke: #d5ad63; stroke-width: 1.5; }
+    .node-icon { fill: #e9d8b0; font: 700 8px monospace; text-anchor: middle; pointer-events: none; }
+    .node { cursor: pointer; }
+    .node.draggable { cursor: ew-resize; }
+    .node.selected .node-ring { stroke: #fff0bc; }
+    .dialog-footer { display: flex; justify-content: center; gap: 7px; padding: 9px 10px 12px; }
+    .dialog-button { min-width: 65px; min-height: 27px; border: 1px solid #766344; border-radius: 3px; background: linear-gradient(#514734, #373127); box-shadow: inset 0 1px #93805d66, 0 2px #15130f; color: #e9dfc8; cursor: pointer; font-size: 10px; }
+    .dialog-button:hover { border-color: #c1a36b; background: linear-gradient(#65573a, #403829); }
+    .empty-canvas { display: grid; min-height: 60vh; place-content: center; justify-items: center; gap: 13px; color: var(--muted); text-align: center; }
+    .empty-canvas strong { color: var(--text); font-size: 16px; }
+    .empty-canvas p { max-width: 420px; margin: 0; font-size: 12px; line-height: 1.7; }
+    .inspector-title { margin: 0 0 4px; font-size: 15px; }
+    .inspector-subtitle { margin-bottom: 18px; color: var(--muted); font-size: 10px; line-height: 1.6; }
+    .field { display: grid; gap: 6px; margin: 13px 0; }
+    .field > span { color: #aaa99c; font-size: 10px; }
+    .field input { min-width: 0; }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .divider { height: 1px; margin: 16px 0; background: var(--line); }
+    .statusbar { display: flex; align-items: center; gap: 8px; min-height: 33px; padding: 0 13px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+    .statusbar.error .status-dot { background: var(--danger); }
+    .toast { position: fixed; right: 20px; bottom: 20px; z-index: 5; max-width: 380px; border: 1px solid #655333; border-radius: 8px; background: #28251d; box-shadow: 0 12px 34px #0008; padding: 11px 15px; color: #f0dfbc; font-size: 12px; opacity: 0; transform: translateY(8px); transition: .2s; pointer-events: none; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .drop-overlay { position: fixed; inset: 12px; z-index: 8; display: none; place-items: center; border: 2px dashed var(--gold); border-radius: 18px; background: #111310ef; color: var(--gold); font-size: 20px; pointer-events: none; }
+    .drop-overlay.show { display: grid; }
+    @media (max-width: 1080px) {
+      .workspace { grid-template-columns: 180px minmax(340px, 1fr); }
+      .inspector { grid-column: 1 / -1; border-top: 1px solid var(--line); border-left: 0; }
+      .topbar { align-items: flex-start; flex-direction: column; }
+      .top-actions { justify-content: flex-start; }
+    }
+    @media (max-width: 760px) {
+      body { min-width: 360px; }
+      .workspace { grid-template-columns: 132px minmax(220px, 1fr); min-height: calc(100vh - 120px); }
+      .sidebar { padding: 13px 7px; }
+      .stage-scroll { padding: 9px; }
+      .canvas-toolbar { align-items: flex-start; flex-direction: column; padding: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">G</div>
+      <div><strong>行会科技树界面编辑器</strong><small>拖动布局 · 导出 XML · 本地运行</small></div>
+    </div>
+    <div class="top-actions">
+      <label class="toolbar-select">行会类型
+        <select id="typeSelect">
+          <option value="farmers">农民行会</option>
+          <option value="mercenaries">雇佣兵行会</option>
+          <option value="lumberjacks">伐木行会</option>
+          <option value="fishers">渔业行会</option>
+          <option value="miners">矿业行会</option>
+          <option value="general">综合行会</option>
+        </select>
+      </label>
+      <button class="tool-button" id="yamlButton" type="button">导入行会 YAML</button>
+      <button class="tool-button" id="xmlButton" type="button">导入布局 XML</button>
+      <button class="tool-button" id="saveButton" type="button">保存草稿</button>
+      <button class="primary-button" id="exportButton" type="button">导出 XML</button>
+      <input id="yamlInput" type="file" accept=".yml,.yaml,text/yaml" hidden>
+      <input id="xmlInput" type="file" accept=".xml,text/xml,application/xml" hidden>
+    </div>
+  </header>
+  <main class="workspace">
+    <aside class="sidebar">
+      <div class="section-head"><span>技能节点</span><button class="tool-button" id="addNodeButton" type="button" title="只添加界面节点">+</button></div>
+      <div class="skill-list" id="skillList"></div>
+      <p class="side-note">一个技能对应一个分支。技能名称与前置关系从 YAML 读取；XML 只保存显示设置。</p>
+    </aside>
+    <section class="canvas-column">
+      <div class="canvas-toolbar">
+        <div class="canvas-title" id="canvasTitle">先导入行会 YAML 与布局 XML</div>
+        <div class="canvas-controls">
+          <button class="tool-button" id="overviewButton" type="button">总览</button>
+          <button class="tool-button" id="autoLayoutButton" type="button">按前置排序</button>
+          <button class="tool-button" id="centerButton" type="button">居中节点</button>
+        </div>
+      </div>
+      <div class="stage-scroll" id="stageScroll">
+        <div class="empty-canvas" id="emptyCanvas">
+          <strong>导入技能定义和界面布局</strong>
+          <p>先选择行会 YAML，再导入对应的布局 XML。点击总览圆环进入分支，拖动分支内的技能圆环可调整横向位置。</p>
+          <button class="primary-button" id="emptyYamlButton" type="button">选择行会 YAML</button>
+        </div>
+        <div class="game-dialog" id="gameDialog" hidden>
+          <div class="dialog-title" id="dialogTitle"></div>
+          <svg id="treeCanvas" role="img" aria-label="行会科技树 Dialog 预览"></svg>
+          <div class="dialog-footer" id="previewControls"></div>
+        </div>
+      </div>
+      <div class="statusbar" id="statusbar"><span class="status-dot"></span><span id="statusText">等待导入配置</span></div>
+    </section>
+    <aside class="inspector">
+      <h2 class="inspector-title">界面属性</h2>
+      <div class="inspector-subtitle" id="inspectorSubtitle">选择节点后可调整显示位置和物品图标。</div>
+      <form id="propertyForm">
+        <label class="field"><span>Dialog 标题</span><input id="titleInput" type="text" maxlength="64"></label>
+        <div class="pair">
+          <label class="field"><span>画布宽度</span><input id="widthInput" type="number" min="400" max="900" step="10"></label>
+          <label class="field"><span>排序坐标范围</span><input id="heightInput" type="number" min="240" max="900" step="10"></label>
+        </div>
+        <div class="divider"></div>
+        <label class="field"><span>节点 ID</span><input id="nodeIdInput" type="text" readonly></label>
+        <label class="field"><span>显示名称</span><input id="nodeNameInput" type="text" readonly></label>
+        <label class="field"><span>物品图标</span><input id="iconInput" type="text" placeholder="IRON_PICKAXE 或 ce:命名空间:物品ID"></label>
+        <div class="inspector-subtitle">CraftEngine 图标使用 ce:namespace:item_id；原版图标可直接填材质名。</div>
+        <div class="pair">
+          <label class="field"><span>分支横向 X</span><input id="xInput" type="number" min="0" max="900"></label>
+          <label class="field"><span>总览排序 Y</span><input id="yInput" type="number" min="0" max="900"></label>
+        </div>
+        <label class="field"><span>分支层数（从底部往上）</span><input id="layerInput" type="number" min="1" max="16"></label>
+      </form>
+    </aside>
+  </main>
+  <div class="drop-overlay" id="dropOverlay">松开以导入行会 YAML 或布局 XML</div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    "use strict";
+
+    const $ = (id) => document.getElementById(id);
+    const TYPE_NAMES = {
+      farmers: "农民行会", mercenaries: "雇佣兵行会", lumberjacks: "伐木行会",
+      fishers: "渔业行会", miners: "矿业行会", general: "综合行会"
+    };
+    const state = {
+      type: "farmers", title: "", width: 720, height: 420,
+      nodes: [], selectedId: null, dragging: null, loadedYaml: false,
+      branchId: null, page: 0, offset: 0
+    };
+    const VIEW_HEIGHT = 189, LAYER = 63, PER_PAGE = 6, NODE = 24;
+    const orderedNodes = () => [...state.nodes].sort((a, b) => a.y - b.y || a.x - b.x
+      || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const branchHeight = (node) => Math.max(VIEW_HEIGHT, LAYER * ((node.layer ?? 1) + 1));
+    let toastTimer;
+    const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g,
+      (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const escapeXml = (value) => String(value ?? "").replace(/[<>&'"]/g,
+      (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" })[c]);
+
+    function toast(message) {
+      $("toast").textContent = message;
+      $("toast").classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => $("toast").classList.remove("show"), 2600);
+    }
+
+    function setStatus(message, error = false) {
+      $("statusText").textContent = message;
+      $("statusbar").classList.toggle("error", error);
+    }
+
+    function currentStorageKey() {
+      return `wde-guild-tree-editor:${state.type}`;
+    }
+
+    function defaultState(type) {
+      state.type = type;
+      state.title = `${TYPE_NAMES[type]}科技树`;
+      state.width = 720;
+      state.height = 420;
+      state.nodes = [];
+      state.selectedId = null;
+      state.branchId = null;
+      state.page = 0;
+      state.loadedYaml = false;
+      $("typeSelect").value = type;
+      render();
+    }
+
+    function mergeSkills(skills) {
+      const existing = new Map(state.nodes.map(node => [node.id, node]));
+      const count = Math.max(skills.length, 1);
+      state.nodes = skills.map((skill, index) => {
+        const old = existing.get(skill.id);
+        return {
+          id: skill.id,
+          name: skill.name || skill.id,
+          requires: skill.requires || "",
+          icon: old?.icon || defaultIcon(index),
+          x: old?.x ?? Math.round(state.width / 2),
+          y: old?.y ?? Math.round(90 + index * Math.min(115, (state.height - 150) / count)),
+          layer: old?.layer ?? 1
+        };
+      });
+      state.loadedYaml = true;
+      state.selectedId = state.nodes[0]?.id ?? null;
+      render();
+    }
+
+    function defaultIcon(index) {
+      return ["ENCHANTED_BOOK", "IRON_HOE", "FISHING_ROD", "IRON_AXE", "IRON_PICKAXE"][index % 5];
+    }
+
+    function parseGuildYaml(text) {
+      const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+      let inTree = false;
+      let inNodes = false;
+      let current = null;
+      let guildName = "";
+      const skills = [];
+      for (const raw of lines) {
+        const line = raw.replace(/\s+#.*$/, "");
+        if (/^name\s*:/.test(line)) guildName = scalar(line.slice(line.indexOf(":") + 1));
+        if (/^skill-tree\s*:\s*$/.test(line)) { inTree = true; inNodes = false; current = null; continue; }
+        if (!inTree) continue;
+        if (/^\S/.test(line) && line.trim() && !line.startsWith("skill-tree:")) {
+          inTree = false;
+          continue;
+        }
+        if (/^\s{2}nodes\s*:\s*$/.test(line)) { inNodes = true; continue; }
+        if (!inNodes) continue;
+        const nodeMatch = line.match(/^\s{4}([A-Za-z0-9_-]+)\s*:\s*$/);
+        if (nodeMatch) {
+          current = { id: nodeMatch[1], name: nodeMatch[1], requires: "" };
+          skills.push(current);
+          continue;
+        }
+        if (!current) continue;
+        const nameMatch = line.match(/^\s{6}name\s*:\s*(.*)$/);
+        if (nameMatch) current.name = scalar(nameMatch[1]);
+        const reqMatch = line.match(/^\s{6}requires\s*:\s*(.*)$/);
+        if (reqMatch) current.requires = scalar(reqMatch[1]);
+      }
+      if (!skills.length) throw new Error("未找到 skill-tree.nodes 节点。");
+      if (guildName) state.title = `${guildName}科技树`;
+      return skills;
+    }
+
+    function scalar(value) {
+      return String(value ?? "").trim().replace(/^['"]|['"]$/g, "");
+    }
+
+    function parseXml(text) {
+      const doc = new DOMParser().parseFromString(text, "application/xml");
+      if (doc.querySelector("parsererror")) throw new Error("XML 格式无效。");
+      const root = doc.documentElement;
+      if (root?.tagName !== "guild-skill-tree") throw new Error("根元素必须是 guild-skill-tree。");
+      const type = root.getAttribute("type");
+      if (type && TYPE_NAMES[type]) {
+        state.type = type;
+        $("typeSelect").value = type;
+      }
+      state.title = root.getAttribute("title") || state.title;
+      state.width = clampNumber(root.getAttribute("width"), 720, 400, 900);
+      state.height = clampNumber(root.getAttribute("height"), 420, 240, 900);
+      const saved = new Map([...root.querySelectorAll("nodes > node")].map(node => [
+        node.getAttribute("id"),
+        {
+          id: node.getAttribute("id"),
+          name: node.getAttribute("id"),
+          icon: node.getAttribute("icon") || "ENCHANTED_BOOK",
+          x: clampNumber(node.getAttribute("x"), state.width / 2, 0, state.width),
+          y: clampNumber(node.getAttribute("y"), 100, 0, state.height),
+          layer: clampNumber(node.getAttribute("layer"), 1, 1, 16)
+        }
+      ]));
+      if (state.loadedYaml && state.nodes.length) {
+        state.nodes = state.nodes.map(node => {
+          const layout = saved.get(node.id);
+          return layout ? { ...node, icon: layout.icon, x: layout.x, y: layout.y, layer: layout.layer } : node;
+        });
+      } else {
+        state.nodes = [...saved.values()];
+      }
+      state.selectedId = state.nodes[0]?.id ?? null;
+      state.branchId = null;
+      state.page = 0;
+    }
+
+    function exportXml() {
+      const nodes = orderedNodes();
+      const lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        `<guild-skill-tree type="${escapeXml(state.type)}" title="${escapeXml(state.title)}" width="${state.width}" height="${state.height}">`,
+        "  <nodes>"
+      ];
+      for (const node of nodes) {
+        lines.push(`    <node id="${escapeXml(node.id)}" x="${Math.round(node.x)}" y="${Math.round(node.y)}" layer="${node.layer ?? 1}" icon="${escapeXml(node.icon || "ENCHANTED_BOOK")}"/>`);
+      }
+      lines.push("  </nodes>", "</guild-skill-tree>", "");
+      const blob = new Blob([lines.join("\n")], { type: "application/xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${state.type}.xml`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setStatus(`已导出 config/guilds/ui/${state.type}.xml`);
+    }
+
+    function saveDraft() {
+      localStorage.setItem(currentStorageKey(), JSON.stringify({
+        title: state.title, width: state.width, height: state.height, nodes: state.nodes
+      }));
+      $("saveButton").classList.add("saved");
+      setStatus("草稿已保存在当前浏览器。");
+    }
+
+    function restoreDraft(type) {
+      const raw = localStorage.getItem(`wde-guild-tree-editor:${type}`);
+      if (!raw) return false;
+      try {
+        const draft = JSON.parse(raw);
+        state.title = draft.title || `${TYPE_NAMES[type]}科技树`;
+        state.width = clampNumber(draft.width, 720, 400, 900);
+        state.height = clampNumber(draft.height, 420, 240, 900);
+        state.nodes = Array.isArray(draft.nodes) ? draft.nodes : [];
+        state.selectedId = state.nodes[0]?.id ?? null;
+        render();
+        setStatus("已恢复本机草稿；导出 XML 后才会更新服务器界面布局。");
+        return true;
+      } catch {
+        localStorage.removeItem(`wde-guild-tree-editor:${type}`);
+        return false;
+      }
+    }
+
+    function autoLayout() {
+      const rows = [...state.nodes].sort((a, b) => dependencyDepth(a) - dependencyDepth(b) || a.id.localeCompare(b.id));
+      rows.forEach((node, index) => {
+        node.y = Math.round(state.height * index / Math.max(1, rows.length - 1));
+      });
+      render();
+      setStatus("已按前置关系排列总览分支，未更改分支内的节点位置。");
+    }
+
+    function dependencyDepth(node, seen = new Set()) {
+      if (!node.requires || seen.has(node.id)) return 0;
+      const parent = state.nodes.find(candidate => candidate.id === node.requires);
+      if (!parent) return 0;
+      seen.add(node.id);
+      return Math.min(5, dependencyDepth(parent, seen) + 1);
+    }
+
+    function addNode() {
+      let index = state.nodes.length + 1;
+      let id = `new_skill_${index}`;
+      while (state.nodes.some(node => node.id === id)) id = `new_skill_${++index}`;
+      const node = {
+        id, name: id, requires: "", icon: "ENCHANTED_BOOK", layer: 1,
+        x: Math.round(state.width / 2), y: Math.min(state.height - 55, 90 + state.nodes.length * 70)
+      };
+      state.nodes.push(node);
+      openBranch(node);
+      setStatus("已添加界面节点。需要在对应 guilds/<type>.yml 中定义技能后，游戏才会显示其逻辑状态。");
+    }
+
+    function clampNumber(value, fallback, min, max) {
+      if (value == null || value === "") return fallback;
+      const number = Number(value);
+      return Number.isFinite(number) ? Math.max(min, Math.min(max, Math.round(number))) : fallback;
+    }
+
+    function render() {
+      const hasData = state.nodes.length > 0;
+      $("emptyCanvas").hidden = hasData;
+      $("gameDialog").hidden = !hasData;
+      renderCanvasTitle();
+      $("titleInput").value = state.title;
+      $("widthInput").value = state.width;
+      $("heightInput").value = state.height;
+      renderList();
+      renderInspector();
+      renderCanvas();
+      $("exportButton").disabled = !hasData;
+      $("saveButton").disabled = !hasData;
+    }
+
+    function renderList() {
+      const list = $("skillList");
+      list.replaceChildren();
+      for (const node of orderedNodes()) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `skill-item${node.id === state.selectedId ? " active" : ""}`;
+        button.innerHTML = `<span>${escapeHtml(node.name || node.id)}</span><small>${escapeHtml(node.id)}</small>`;
+        button.addEventListener("click", () => openBranch(node));
+        list.append(button);
+      }
+    }
+
+    function renderInspector() {
+      const node = state.nodes.find(candidate => candidate.id === state.selectedId);
+      $("inspectorSubtitle").textContent = node
+        ? "X 和层数控制分支内位置；总览按 Y、X 与技能 ID 排序。"
+        : "选择节点后可调整显示位置和物品图标。";
+      $("nodeIdInput").value = node?.id ?? "";
+      $("nodeNameInput").value = node?.name ?? "";
+      $("iconInput").value = node?.icon ?? "";
+      $("xInput").value = node?.x ?? "";
+      $("yInput").value = node?.y ?? "";
+      $("layerInput").value = node ? node.layer ?? 1 : "";
+      ["nodeIdInput", "nodeNameInput", "iconInput", "xInput", "yInput", "layerInput"].forEach(id => {
+        $(id).disabled = !node;
+      });
+    }
+
+    function renderCanvas() {
+      if (!state.nodes.length) return;
+      const svg = $("treeCanvas");
+      const width = Math.min(440, Math.floor(state.width / 2));
+      svg.setAttribute("viewBox", `0 0 ${width} ${VIEW_HEIGHT}`);
+      svg.setAttribute("width", width * 2);
+      svg.setAttribute("height", VIEW_HEIGHT * 2);
+      svg.replaceChildren();
+      $("previewControls").replaceChildren();
+      addSvg("defs", {}, svg, (defs) => {
+        const gradient = addSvg("linearGradient", { id: "panelGradient", x1: "0", y1: "0", x2: "0", y2: "1" }, defs);
+        addSvg("stop", { offset: "0%", "stop-color": "#343127" }, gradient);
+        addSvg("stop", { offset: "100%", "stop-color": "#26241e" }, gradient);
+      });
+      addSvg("rect", { x: 0, y: 0, width, height: VIEW_HEIGHT, class: "game-panel" }, svg);
+      const edge = (points) => {
+        for (const cls of ["edge-outline", "edge"]) {
+          addSvg("polyline", { points, class: cls }, svg);
+        }
+      };
+      const spot = (x, y, node, head, onClick, draggable = false) => {
+        if (y - NODE / 2 < 0 || y + NODE / 2 > VIEW_HEIGHT) return;
+        const group = addSvg("g", {
+          class: `node${draggable ? " draggable selected" : ""}`, "data-id": node?.id ?? "",
+          transform: `translate(${x},${y})`
+        }, svg);
+        addSvg("title", {}, group).textContent = node
+          ? `${node.name}${node.requires ? ` · 前置：${node.requires}` : ""}` : state.title;
+        addSvg("circle", { r: 11, class: head ? "root-ring" : "node-ring" }, group);
+        if (head) addSvg("circle", { r: 8.5, fill: "none", stroke: "#856a3e" }, group);
+        addSvg("text", { y: 3, class: "node-icon" }, group).textContent = node ? iconMark(node.icon) : "行";
+        if (onClick) group.addEventListener("click", onClick);
+        if (draggable) group.addEventListener("pointerdown", startDrag);
+      };
+      const cx = Math.floor(width / 2);
+      const branch = state.nodes.find(node => node.id === state.branchId);
+      if (branch) {
+        const height = branchHeight(branch);
+        const max = height - VIEW_HEIGHT;
+        state.offset = Math.max(0, Math.min(state.offset, max));
+        const headY = height - 33 - state.offset;
+        const skillY = headY - LAYER * (branch.layer ?? 1);
+        const x = clampNumber(branch.x * width / state.width, cx, NODE / 2, width - NODE / 2 - 1);
+        const mid = skillY + NODE / 2 + Math.floor((LAYER - NODE) / 2);
+        edge(`${cx},${headY - NODE / 2} ${cx},${mid} ${x},${mid} ${x},${skillY + NODE / 2}`);
+        spot(cx, headY, branch, true, showOverview);
+        spot(x, skillY, branch, false, null, true);
+        if (state.offset > 0) previewButton("▲", () => { state.offset -= LAYER; renderCanvas(); });
+        if (state.offset < max) previewButton("▼", () => { state.offset += LAYER; renderCanvas(); });
+        previewButton("返回总览", showOverview);
+      } else {
+        const cy = 93;
+        const nodes = orderedNodes();
+        const lastPage = Math.max(0, Math.ceil(nodes.length / PER_PAGE) - 1);
+        state.page = Math.min(state.page, lastPage);
+        const page = nodes.slice(state.page * PER_PAGE, (state.page + 1) * PER_PAGE);
+        const stretch = Math.min(1.55, (width / 2 - NODE / 2 - 1) / 84);
+        const radial = page.map((node, i) => {
+          const angle = (90 + 360 * (i + 0.5) / page.length) * Math.PI / 180;
+          const at = (r) => [
+            cx + Math.round(stretch * r * Math.cos(angle)),
+            Math.max(0, Math.round((cy - Math.round(r * (VIEW_HEIGHT - NODE - 4) / 168 * Math.sin(angle)) - 12) / 9) * 9) + 12
+          ];
+          return { node, head: at(46), preview: at(84) };
+        });
+        radial.forEach(({ head, preview }) => edge(`${cx},${cy} ${head.join(",")} ${preview.join(",")}`));
+        spot(cx, cy, null, true);
+        radial.forEach(({ node, head, preview }) => {
+          spot(...head, node, true, () => openBranch(node));
+          spot(...preview, node, false, () => openBranch(node));
+        });
+        if (state.page > 0) previewButton("◀", () => { state.page--; renderCanvas(); });
+        if (state.page < lastPage) previewButton("▶", () => { state.page++; renderCanvas(); });
+      }
+    }
+
+    function previewButton(label, action) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "dialog-button";
+      button.textContent = label;
+      button.addEventListener("click", action);
+      $("previewControls").append(button);
+    }
+
+    function openBranch(node) {
+      state.selectedId = state.branchId = node.id;
+      state.page = Math.floor(orderedNodes().findIndex(item => item.id === node.id) / PER_PAGE);
+      state.offset = branchHeight(node) - VIEW_HEIGHT;
+      render();
+    }
+
+    function showOverview() {
+      state.branchId = null;
+      render();
+    }
+
+    function iconMark(icon) {
+      const words = String(icon || "BOOK").split("_");
+      return words.map(word => word[0]).join("").slice(0, 2);
+    }
+
+    function addSvg(tag, attributes, parent, childBuilder) {
+      const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+      parent.append(element);
+      childBuilder?.(element);
+      return element;
+    }
+
+    function startDrag(event) {
+      if (event.button !== 0) return;
+      const id = event.currentTarget.getAttribute("data-id");
+      state.selectedId = id;
+      state.dragging = { id, pointerId: event.pointerId };
+      $("treeCanvas").setPointerCapture(event.pointerId);
+      event.preventDefault();
+      renderInspector();
+    }
+
+    $("treeCanvas").addEventListener("pointermove", event => {
+      if (!state.dragging) return;
+      const rect = $("treeCanvas").getBoundingClientRect();
+      const node = state.nodes.find(candidate => candidate.id === state.dragging.id);
+      if (!node) return;
+      node.x = clampNumber((event.clientX - rect.left) * state.width / rect.width, node.x, 0, state.width);
+      renderCanvas();
+      renderInspector();
+    });
+    $("treeCanvas").addEventListener("pointerup", () => { state.dragging = null; saveDraft(); });
+    $("treeCanvas").addEventListener("pointercancel", () => { state.dragging = null; });
+
+    $("typeSelect").addEventListener("change", event => {
+      if (state.nodes.length) saveDraft();
+      const type = event.target.value;
+      defaultState(type);
+      restoreDraft(type);
+    });
+    $("yamlButton").addEventListener("click", () => $("yamlInput").click());
+    $("emptyYamlButton").addEventListener("click", () => $("yamlInput").click());
+    $("xmlButton").addEventListener("click", () => $("xmlInput").click());
+    $("yamlInput").addEventListener("change", async event => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const skills = parseGuildYaml(await file.text());
+        mergeSkills(skills);
+        setStatus(`已从 ${file.name} 读取 ${skills.length} 个技能节点。`);
+      } catch (error) {
+        setStatus(error.message, true);
+        toast(error.message);
+      } finally {
+        event.target.value = "";
+      }
+    });
+    $("xmlInput").addEventListener("change", async event => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        parseXml(await file.text());
+        render();
+        setStatus(`已导入 ${file.name} 的界面布局。`);
+      } catch (error) {
+        setStatus(error.message, true);
+        toast(error.message);
+      } finally {
+        event.target.value = "";
+      }
+    });
+    $("exportButton").addEventListener("click", exportXml);
+    $("saveButton").addEventListener("click", saveDraft);
+    $("addNodeButton").addEventListener("click", addNode);
+    $("autoLayoutButton").addEventListener("click", autoLayout);
+    $("overviewButton").addEventListener("click", showOverview);
+    $("centerButton").addEventListener("click", () => {
+      const node = state.nodes.find(item => item.id === state.selectedId);
+      if (!node) return;
+      node.x = Math.round(state.width / 2);
+      render();
+    });
+    $("titleInput").addEventListener("input", event => { state.title = event.target.value; renderCanvasTitle(); });
+    $("widthInput").addEventListener("change", event => {
+      state.width = clampNumber(event.target.value, state.width, 400, 900);
+      render();
+    });
+    $("heightInput").addEventListener("change", event => {
+      state.height = clampNumber(event.target.value, state.height, 240, 900);
+      render();
+    });
+    $("iconInput").addEventListener("input", event => {
+      const node = state.nodes.find(item => item.id === state.selectedId);
+      if (!node) return;
+      const value = event.target.value.trim();
+      node.icon = /^ce:/i.test(value)
+        ? `ce:${value.slice(value.indexOf(":") + 1).toLowerCase().replace(/[^a-z0-9_.:/-]/g, "")}`
+        : value.toUpperCase().replace(/[^A-Z0-9_]/g, "");
+      renderCanvas();
+      renderList();
+    });
+    $("xInput").addEventListener("change", event => updateNodeCoordinate("x", event.target.value));
+    $("yInput").addEventListener("change", event => updateNodeCoordinate("y", event.target.value));
+    $("layerInput").addEventListener("change", event => {
+      const node = state.nodes.find(item => item.id === state.selectedId);
+      if (!node) return;
+      node.layer = clampNumber(event.target.value, node.layer ?? 1, 1, 16);
+      openBranch(node);
+      state.offset = 0;
+      renderCanvas();
+    });
+
+    function updateNodeCoordinate(key, value) {
+      const node = state.nodes.find(item => item.id === state.selectedId);
+      if (!node) return;
+      node[key] = clampNumber(value, node[key], 0, key === "x" ? state.width : state.height);
+      render();
+    }
+
+    function renderCanvasTitle() {
+      const branch = state.nodes.find(node => node.id === state.branchId);
+      $("dialogTitle").textContent = branch?.name || state.title || `${TYPE_NAMES[state.type]}科技树`;
+      $("canvasTitle").textContent = state.nodes.length
+        ? `${TYPE_NAMES[state.type]} · ${branch ? "技能分支" : `${state.nodes.length} 个分支`}`
+        : "先导入行会 YAML 与布局 XML";
+    }
+
+    const overlay = $("dropOverlay");
+    window.addEventListener("dragover", event => {
+      event.preventDefault();
+      overlay.classList.add("show");
+    });
+    window.addEventListener("dragleave", event => {
+      if (event.relatedTarget == null) overlay.classList.remove("show");
+    });
+    window.addEventListener("drop", async event => {
+      event.preventDefault();
+      overlay.classList.remove("show");
+      const file = event.dataTransfer.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        if (file.name.toLowerCase().endsWith(".xml")) parseXml(text);
+        else mergeSkills(parseGuildYaml(text));
+        render();
+        setStatus(`已导入 ${file.name}`);
+      } catch (error) {
+        setStatus(error.message, true);
+      }
+    });
+    window.addEventListener("keydown", event => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        saveDraft();
+      }
+    });
+
+    defaultState(state.type);
+    restoreDraft(state.type);
+  </script>
+</body>
+</html>

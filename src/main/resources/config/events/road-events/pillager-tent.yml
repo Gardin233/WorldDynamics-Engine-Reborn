@@ -1,0 +1,8 @@
+road-events:
+  events:
+    pillager-tent:
+      enabled: true
+      event-weight: 1.0
+      # Each player can trigger this event only once.
+      once-per-player: true
+      pillager-count: 4

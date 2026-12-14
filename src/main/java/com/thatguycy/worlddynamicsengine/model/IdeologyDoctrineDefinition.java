@@ -80,6 +80,7 @@ public class IdeologyDoctrineDefinition {
             case "cannibalism", "blood_feeding", "display_of_heads", "mining", "rituals" -> "disgust";
             case "meat_eating" -> "disgust_meat";
             case "potions" -> "forbidden";
+            case "visit_nether", "visit_end" -> "hate";
             default -> "";
         };
         String candidate = normalizedDoctrineId + "/" + opposite;

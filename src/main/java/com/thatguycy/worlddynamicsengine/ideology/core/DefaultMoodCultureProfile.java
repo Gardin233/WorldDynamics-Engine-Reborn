@@ -30,6 +30,10 @@ public final class DefaultMoodCultureProfile {
             if (doctrine == null) continue;
             definitions.put(doctrine.getId(), doctrine);
             String neutral = neutralAttitude(doctrine);
+            if (neutral == null && doctrine.getAttitudes().values().stream()
+                    .anyMatch(attitude -> !attitude.getRequiredMemeId().isBlank())) {
+                neutral = doctrine.getDefaultAttitudeId();
+            }
             if (neutral != null && DoctrineAttitudePolicy.canUse(doctrine, neutral, NO_MEMES)) {
                 result.put(doctrine.getId(), neutral);
             }

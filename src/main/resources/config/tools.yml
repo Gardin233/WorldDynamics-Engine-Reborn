@@ -1,0 +1,25 @@
+spear-damage:
+  enabled: true
+  # Unlisted entity types keep normal damage. Values multiply the final spear damage.
+  multipliers:
+    HORSE: 1.5
+    MULE: 1.5
+    DONKEY: 1.5
+    PHANTOM: 1.5
+    PLAYER: 0.8
+
+town-spawn:
+  # Players must visit a town before using /town spawn for it.
+  require-prior-visit: true
+
+enchantment-book-filter:
+  # Disabled by default; blocked enchantments are removed when books enter player inventory.
+  enabled: false
+  blocked-enchantments:
+    - minecraft:mending
+
+villager-enchantment-trades:
+  enabled: true
+  # Offers containing these stored enchantments are replaced with other tradeable enchantments.
+  blocked-enchantments:
+    - minecraft:mending

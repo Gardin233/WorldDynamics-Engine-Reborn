@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<guild-skill-tree type="farmers" title="农民行会科技树" width="720" height="420">
+  <nodes>
+    <node id="crop_rotation" x="360" y="80" icon="WHEAT"/>
+    <node id="improved_tools" x="360" y="190" icon="IRON_HOE"/>
+    <node id="seed_selection" x="360" y="300" icon="WHEAT_SEEDS"/>
+  </nodes>
+</guild-skill-tree>

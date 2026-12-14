@@ -1,0 +1,24 @@
+road-events:
+  events:
+    pillager-tent:
+      structure-generation:
+        enabled: true
+        maximum-active-structures: 16
+        cleanup:
+          # Remove a structure after no player has been in its nearby chunks this long.
+          idle-timeout-minutes: 10
+          check-interval-seconds: 30
+          player-radius-chunks: 1
+        placement:
+          attempts: 48
+          maximum-ground-height-difference: 1
+        # Templates may use a vanilla/datapack key or an NBT file in structures/.
+        # Each entry's minimum-size and maximum-size use [x, y, z].
+        structures:
+          feature_tent1:
+            enabled: true
+            key: minecraft:pillager_outpost/feature_tent1
+            weight: 1.0
+            biomes: []
+            minimum-size: [1, 1, 1]
+            maximum-size: [64, 64, 64]

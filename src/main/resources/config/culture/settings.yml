@@ -186,6 +186,11 @@ mood:
       moodPenalty: 5
       moodBonus: 5
       moodDurationMinutes: 5
+    dimensionTravel:
+      enabled: true
+      # 连续这么多现实日未前往对应维度后，喜爱态度开始扣减心情。
+      gracePeriodDays: 7
+      checkIntervalMinutes: 1
     rituals:
       enabled: true
       satisfactionDurationMinutes: 30

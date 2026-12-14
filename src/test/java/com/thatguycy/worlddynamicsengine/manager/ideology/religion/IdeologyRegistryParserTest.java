@@ -70,6 +70,14 @@ class IdeologyRegistryParserTest {
         assertTrue(memes.get("ritualist").getOutcomeEffects("collapse").contains("dark_vision"));
         assertTrue(memes.get("cannibal").getOutcomeEffects("collapse")
                 .contains("nervous_vomiting"));
+        assertEquals("下界热爱", memes.get("nether_love").getTitle());
+        assertEquals("末地崇拜", memes.get("end_worship").getTitle());
+        var netherDoctrine = doctrines.get("gardin233:wder/visit_nether");
+        assertEquals("nether_love", netherDoctrine
+                .getAttitude("gardin233:wder/visit_nether/love").getRequiredMemeId());
+        assertTrue(netherDoctrine.getMemeConstraint("nether_love")
+                .getDefaultAttitudeIds().contains("gardin233:wder/visit_nether/love"));
+        assertTrue(doctrines.containsKey("gardin233:wder/visit_end"));
     }
 
     @Test

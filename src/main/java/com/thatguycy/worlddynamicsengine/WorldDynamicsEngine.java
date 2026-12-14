@@ -15,6 +15,7 @@ import org.bstats.bukkit.Metrics;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.serialization.ConfigurationSerialization;
 import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.ServicePriority;
@@ -55,6 +56,11 @@ import com.thatguycy.worlddynamicsengine.listener.inn.InnListener;
 import com.thatguycy.worlddynamicsengine.listener.towny.NeutralityListener;
 import com.thatguycy.worlddynamicsengine.listener.towny.TownyEventListener;
 import com.thatguycy.worlddynamicsengine.listener.towny.TownyLifecycleListener;
+import com.thatguycy.worlddynamicsengine.tools.ToolsConfiguration;
+import com.thatguycy.worlddynamicsengine.tools.listener.EnchantmentBookFilterListener;
+import com.thatguycy.worlddynamicsengine.tools.listener.SpearDamageListener;
+import com.thatguycy.worlddynamicsengine.tools.listener.TownSpawnVisitListener;
+import com.thatguycy.worlddynamicsengine.tools.listener.VillagerEnchantmentTradeListener;
 import com.thatguycy.worlddynamicsengine.manager.background.BackgroundManager;
 import com.thatguycy.worlddynamicsengine.manager.diplomacy.ContractManager;
 import com.thatguycy.worlddynamicsengine.manager.drop.PlayerDropManager;
@@ -70,6 +76,7 @@ import com.thatguycy.worlddynamicsengine.manager.governance.TownManager;
 import com.thatguycy.worlddynamicsengine.manager.history.IdeologyHistoryManager;
 import com.thatguycy.worlddynamicsengine.manager.history.TownHistoryManager;
 import com.thatguycy.worlddynamicsengine.manager.HonorsManager;
+import com.thatguycy.worlddynamicsengine.manager.menu.GuildSkillTreeFontPack;
 import com.thatguycy.worlddynamicsengine.manager.GuildManager;
 import com.thatguycy.worlddynamicsengine.manager.inn.InnManager;
 import com.thatguycy.worlddynamicsengine.manager.menu.PlayerMenuManager;
@@ -133,6 +140,7 @@ public class WorldDynamicsEngine extends JavaPlugin {
     private PlayerGiftManager playerGiftManager;
     private HonorsManager honorsManager;
     private GuildManager guildManager;
+    private GuildSkillTreeFontPack guildSkillTreeFontPack;
     private MoodPlaceholderIntegration moodPlaceholderIntegration;
     private WarScoreboardManager warScoreboardManager;
     private WarScoringRegistryImpl warScoringRegistry;
@@ -202,6 +210,14 @@ public class WorldDynamicsEngine extends JavaPlugin {
                 BackgroundSystem.class, backgroundManager, this, ServicePriority.Normal);
         orgManager = new OrgManager(this, townManager);
         guildManager = new GuildManager(this);
+        if (getServer().getPluginManager().isPluginEnabled("CraftEngine")) {
+            guildSkillTreeFontPack = new GuildSkillTreeFontPack(this, guildManager);
+            if (registerGuildTreeShaderPatch(guildSkillTreeFontPack)) {
+                guildSkillTreeFontPack.initialize();
+            } else {
+                guildSkillTreeFontPack = null;
+            }
+        }
         honorsManager = new HonorsManager(this);
         warManager = new WarManager(this, townManager, orgManager, dataStorageManager);
         warStartJudge = new WarStartJudge(this, townManager, orgManager, warManager);
@@ -313,6 +329,25 @@ public class WorldDynamicsEngine extends JavaPlugin {
         }
     }
 
+    private boolean registerGuildTreeShaderPatch(GuildSkillTreeFontPack fontPack) {
+        String className = "com.thatguycy.worlddynamicsengine.manager.menu.GuildSkillTreeShaderPatch";
+        try {
+            Class<?> patchType = Class.forName(className, true, getClass().getClassLoader());
+            Object listener = patchType
+                    .getConstructor(WorldDynamicsEngine.class, GuildSkillTreeFontPack.class)
+                    .newInstance(this, fontPack);
+            if (!(listener instanceof Listener bukkitListener)) {
+                throw new IllegalStateException("Guild tree shader patch is not a Bukkit listener.");
+            }
+            getServer().getPluginManager().registerEvents(bukkitListener, this);
+            return true;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
+            getLogger().warning("CraftEngine shader patch unavailable; guild trees will use text fallback: "
+                    + exception.getMessage());
+            return false;
+        }
+    }
+
     public static WorldDynamicsEngine getInstance() {
         return instance;
     }
@@ -331,6 +366,10 @@ public class WorldDynamicsEngine extends JavaPlugin {
 
     public GuildManager getGuildManager() {
         return guildManager;
+    }
+
+    public GuildSkillTreeFontPack getGuildSkillTreeFontPack() {
+        return guildSkillTreeFontPack;
     }
 
     public FileConfiguration getHonorsConfig() {
@@ -494,6 +533,14 @@ public class WorldDynamicsEngine extends JavaPlugin {
 
     public FileConfiguration getTownConfig() {
         return configuration.getTownConfig();
+    }
+
+    public ToolsConfiguration getToolsConfiguration() {
+        return configuration.getToolsConfiguration();
+    }
+
+    public FileConfiguration getToolsYamlConfig() {
+        return configuration.getToolsYamlConfig();
     }
 
     public FileConfiguration getNationConfig() {
@@ -820,6 +867,10 @@ public class WorldDynamicsEngine extends JavaPlugin {
             getServer().getPluginManager().registerEvents(new InnListener(innManager), this);
         }
         getServer().getPluginManager().registerEvents(new TownyEventListener(this, orgManager, economyBridge), this);
+        getServer().getPluginManager().registerEvents(new TownSpawnVisitListener(this), this);
+        getServer().getPluginManager().registerEvents(new EnchantmentBookFilterListener(this), this);
+        getServer().getPluginManager().registerEvents(new VillagerEnchantmentTradeListener(this), this);
+        getServer().getPluginManager().registerEvents(new SpearDamageListener(this), this);
         cultureModule.registerListeners();
         getServer().getPluginManager().registerEvents(new TownyLifecycleListener(this), this);
         getServer().getPluginManager().registerEvents(new NeutralityListener(this), this);
@@ -941,6 +992,7 @@ public class WorldDynamicsEngine extends JavaPlugin {
         }
         cultureModule.reloadDefinitions();
         if (guildManager != null) guildManager.reloadConfiguration();
+        if (guildSkillTreeFontPack != null) guildSkillTreeFontPack.reload();
         if (backgroundManager == null && residentManager != null) {
             backgroundManager = new BackgroundManager(this, residentManager);
             getServer().getServicesManager().register(

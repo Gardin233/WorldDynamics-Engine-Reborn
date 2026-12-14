@@ -55,6 +55,8 @@ public class WDEresident implements ConfigurationSerializable {
     private long lastComfortSleepPlayedTicks;
     private boolean comfortSleepTracking;
     private long lastRitualParticipationAt;
+    private long dimensionTravelTrackingStartedAt;
+    private final Map<String, Long> dimensionLastVisitAt = new LinkedHashMap<>();
     private long stretchInspirationExpiresAt;
     private int alchemyDependencyPercent;
     private double alchemySatisfaction;
@@ -72,6 +74,7 @@ public class WDEresident implements ConfigurationSerializable {
     private long activeCollapseExpiresAt;
     private Set<String> appliedBackgroundBonusIds;
     private Set<String> bondedAnimalUuids;
+    private Set<String> visitedTownUuids;
     private Set<String> flags;
 
     /**
@@ -125,6 +128,7 @@ public class WDEresident implements ConfigurationSerializable {
         this.lastInspirationCheckAt = System.currentTimeMillis();
         this.lastComfortSleepPlayedTicks = -1L;
         this.comfortSleepTracking = false;
+        this.dimensionTravelTrackingStartedAt = System.currentTimeMillis();
         this.lastRitualParticipationAt = System.currentTimeMillis();
         this.stretchInspirationExpiresAt = 0L;
         this.alchemyDependencyPercent = 0;
@@ -139,6 +143,7 @@ public class WDEresident implements ConfigurationSerializable {
         this.activeCollapseExpiresAt = 0L;
         this.appliedBackgroundBonusIds = new HashSet<>();
         this.bondedAnimalUuids = new HashSet<>();
+        this.visitedTownUuids = new HashSet<>();
         this.flags = new HashSet<>();
     }
 
@@ -164,6 +169,7 @@ public class WDEresident implements ConfigurationSerializable {
         }
         this.flags = readStringSet(map.get("flags"));
         this.bondedAnimalUuids = readStringSet(map.get("bondedAnimalUuids"));
+        this.visitedTownUuids = readStringSet(map.get("visitedTownUuids"));
         String churchUuidValue = normalizeStringValue(map.get("churchUuid"));
         this.churchUuid = churchUuidValue.isBlank() ? null : UUID.fromString(churchUuidValue);
         Object rawChurchChangedAt = map.get("churchChangedAt");
@@ -194,6 +200,23 @@ public class WDEresident implements ConfigurationSerializable {
         Object rawComfortSleepTracking = map.get("comfortSleepTracking");
         this.comfortSleepTracking = rawComfortSleepTracking instanceof Boolean
                 && (Boolean) rawComfortSleepTracking;
+        Object rawDimensionTravelTrackingStartedAt =
+                map.get("dimensionTravelTrackingStartedAt");
+        this.dimensionTravelTrackingStartedAt =
+                rawDimensionTravelTrackingStartedAt instanceof Number number
+                        && number.longValue() > 0L
+                        ? number.longValue() : System.currentTimeMillis();
+        Object rawDimensionLastVisitAt = map.get("dimensionLastVisitAt");
+        if (rawDimensionLastVisitAt instanceof Map<?, ?> visits) {
+            for (Map.Entry<?, ?> entry : visits.entrySet()) {
+                String dimensionId = normalizeDimensionId(entry.getKey());
+                if (!(entry.getValue() instanceof Number timestamp)
+                        || dimensionId.isBlank() || timestamp.longValue() <= 0L) {
+                    continue;
+                }
+                dimensionLastVisitAt.put(dimensionId, timestamp.longValue());
+            }
+        }
         Object rawLastRitualParticipationAt = map.get("lastRitualParticipationAt");
         this.lastRitualParticipationAt = rawLastRitualParticipationAt instanceof Number number
                 && number.longValue() > 0L ? number.longValue() : System.currentTimeMillis();
@@ -338,6 +361,8 @@ public class WDEresident implements ConfigurationSerializable {
         map.put("lastComfortSleepPlayedTicks", lastComfortSleepPlayedTicks);
         map.put("comfortSleepTracking", comfortSleepTracking);
         map.put("lastRitualParticipationAt", lastRitualParticipationAt);
+        map.put("dimensionTravelTrackingStartedAt", dimensionTravelTrackingStartedAt);
+        map.put("dimensionLastVisitAt", new LinkedHashMap<>(dimensionLastVisitAt));
         map.put("stretchInspirationExpiresAt", stretchInspirationExpiresAt);
         map.put("alchemyDependencyPercent", alchemyDependencyPercent);
         map.put("alchemySatisfaction", alchemySatisfaction);
@@ -364,6 +389,7 @@ public class WDEresident implements ConfigurationSerializable {
         map.put("activeCollapseExpiresAt", activeCollapseExpiresAt);
         map.put("appliedBackgroundBonusIds", appliedBackgroundBonusIds);
         map.put("bondedAnimalUuids", bondedAnimalUuids);
+        map.put("visitedTownUuids", visitedTownUuids);
         map.put("flags", flags);
         return map;
     }
@@ -472,6 +498,28 @@ public class WDEresident implements ConfigurationSerializable {
 
     public void setLastRitualParticipationAt(long lastRitualParticipationAt) {
         this.lastRitualParticipationAt = Math.max(1L, lastRitualParticipationAt);
+    }
+
+    public long getDimensionTravelTrackingStartedAt() {
+        return dimensionTravelTrackingStartedAt;
+    }
+
+    public long getDimensionLastVisitAt(String dimensionId) {
+        String normalized = normalizeDimensionId(dimensionId);
+        return normalized.isBlank() ? 0L : dimensionLastVisitAt.getOrDefault(normalized, 0L);
+    }
+
+    public boolean recordDimensionVisit(String dimensionId, long visitedAt) {
+        String normalized = normalizeDimensionId(dimensionId);
+        if (normalized.isBlank() || visitedAt <= 0L
+                || visitedAt <= dimensionLastVisitAt.getOrDefault(normalized, 0L)) {
+            return false;
+        }
+        if (dimensionTravelTrackingStartedAt <= 0L) {
+            dimensionTravelTrackingStartedAt = visitedAt;
+        }
+        dimensionLastVisitAt.put(normalized, visitedAt);
+        return true;
     }
 
     public long getLastComfortSleepPlayedTicks() {
@@ -636,6 +684,18 @@ public class WDEresident implements ConfigurationSerializable {
 
     public boolean removeBondedAnimalUuid(UUID animalUuid) {
         return animalUuid != null && bondedAnimalUuids.remove(animalUuid.toString());
+    }
+
+    public Set<String> getVisitedTownUuids() {
+        return Set.copyOf(visitedTownUuids);
+    }
+
+    public boolean hasVisitedTown(UUID townUuid) {
+        return townUuid != null && visitedTownUuids.contains(townUuid.toString());
+    }
+
+    public boolean recordTownVisit(UUID townUuid) {
+        return townUuid != null && visitedTownUuids.add(townUuid.toString());
     }
 
     public String getFocusedWarKey() {
@@ -1103,6 +1163,12 @@ public class WDEresident implements ConfigurationSerializable {
 
     private String normalizeDiseaseId(Object value) {
         return normalizeStringValue(value).trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private static String normalizeDimensionId(Object value) {
+        String normalized = value == null ? "" : String.valueOf(value).trim()
+                .toLowerCase(java.util.Locale.ROOT);
+        return "nether".equals(normalized) || "end".equals(normalized) ? normalized : "";
     }
 
     private Set<String> readStringSet(Object rawValue) {

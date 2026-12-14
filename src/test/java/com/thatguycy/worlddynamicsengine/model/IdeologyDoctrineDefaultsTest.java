@@ -27,7 +27,9 @@ class IdeologyDoctrineDefaultsTest {
                 "meat_eating", "disgust_meat",
                 "mining", "disgust",
                 "rituals", "disgust",
-                "indoors", "love");
+                "indoors", "love",
+                "visit_nether", "hate",
+                "visit_end", "hate");
         YamlConfiguration config = ConfigTestFixtures.loadCulture();
         ConfigurationSection registry = config.getConfigurationSection("doctrines.registry");
         assertNotNull(registry);
@@ -73,8 +75,11 @@ class IdeologyDoctrineDefaultsTest {
                 assertTrue(fields.get("moodChange") instanceof Map, doctrineId + "/" + attitudeId);
                 Map<?, ?> moodChange = (Map<?, ?>) fields.get("moodChange");
                 int expected = List.of("neutral", "none", "unrestricted").contains(attitudeId) ? 0 : 1;
+                int expectedViolation = List.of("visit_nether", "visit_end").contains(
+                        doctrineId.substring(doctrineId.lastIndexOf('/') + 1)) ? 2 : expected;
                 assertEquals(expected, moodChange.get("compliant"), doctrineId + "/" + attitudeId);
-                assertEquals(expected, moodChange.get("violation"), doctrineId + "/" + attitudeId);
+                assertEquals(expectedViolation, moodChange.get("violation"),
+                        doctrineId + "/" + attitudeId);
                 checked++;
             }
         }

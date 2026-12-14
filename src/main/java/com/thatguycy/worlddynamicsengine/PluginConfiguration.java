@@ -13,6 +13,8 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 import com.thatguycy.worlddynamicsengine.manager.economy.EconomyBridge;
+import com.thatguycy.worlddynamicsengine.tools.ToolsConfiguration;
+import com.thatguycy.worlddynamicsengine.tools.ToolsLegacyXmlMigrator;
 
 /** 负责配置文件管理、磁盘重载、默认值修复及旧版配置迁移。 */
 final class PluginConfiguration {
@@ -20,6 +22,11 @@ final class PluginConfiguration {
     private final Supplier<FileConfiguration> rootConfig;
     private final Runnable saveRoot;
     private final Supplier<Logger> logger;
+    private ToolsConfiguration toolsConfiguration;
+    private boolean toolsYamlConfigExistedBeforeLoad;
+    private boolean townSpawnSettingExistedInToolsYaml;
+    private boolean resourcesEnsured;
+    private boolean toolsYamlWasPresentBeforeResourceExport;
 
     PluginConfiguration(JavaPlugin plugin) {
         this(plugin::getDataFolder, plugin::getConfig, plugin::saveConfig, plugin::saveResource, plugin::getLogger);
@@ -41,6 +48,13 @@ final class PluginConfiguration {
 
     void loadAndMigrate() {
         loadModuleConfigs();
+        migrateLegacyToolsXml();
+        migrateLegacyTownSpawnRequirement();
+        ensureToolsYamlDefaults();
+        toolsConfiguration = ToolsConfiguration.load(toolsYamlConfig);
+        toolsYamlConfigExistedBeforeLoad = true;
+        townSpawnSettingExistedInToolsYaml = true;
+        toolsYamlWasPresentBeforeResourceExport = true;
         migrateLegacyConfigIfNeeded();
         if (getConfig().contains("framework")) {
             getConfig().set("framework", null);
@@ -53,6 +67,37 @@ final class PluginConfiguration {
     private FileConfiguration getConfig() { return rootConfig.get(); }
     private Logger getLogger() { return logger.get(); }
     private void saveConfig() { saveRoot.run(); }
+
+    private void migrateLegacyTownSpawnRequirement() {
+        String legacyPath = "townSpawn.requirePriorVisit";
+        if (townConfig == null || !townConfig.contains(legacyPath)) return;
+        boolean required = townConfig.getBoolean(legacyPath, true);
+        String toolsPath = "town-spawn.require-prior-visit";
+        if (!toolsYamlConfigExistedBeforeLoad || !townSpawnSettingExistedInToolsYaml) {
+            toolsYamlConfig.set(toolsPath, required);
+            files.save(toolsYamlConfig, toolsYamlConfigFile);
+        }
+        townConfig.set(legacyPath, null);
+        ConfigurationSection townSpawn = townConfig.getConfigurationSection("townSpawn");
+        if (townSpawn != null && townSpawn.getKeys(false).isEmpty()) {
+            townConfig.set("townSpawn", null);
+        }
+        files.save(townConfig, townConfigFile);
+    }
+
+    private void migrateLegacyToolsXml() {
+        boolean changed = ToolsLegacyXmlMigrator.migrate(
+                files.resolve("config/tools.xml"),
+                toolsYamlConfig,
+                !toolsYamlConfigExistedBeforeLoad,
+                getLogger());
+        if (changed) files.save(toolsYamlConfig, toolsYamlConfigFile);
+    }
+
+    ToolsConfiguration getToolsConfiguration() {
+        return toolsConfiguration == null ? ToolsConfiguration.load(null)
+                : toolsConfiguration;
+    }
 
     private String defaultEconomyCurrency;
     private Map<String, BigDecimal> currencyExchangeRates = new LinkedHashMap<>();
@@ -77,6 +122,7 @@ final class PluginConfiguration {
     private File backgroundStagesConfigFile;
     private File dropsConfigFile;
     private File honorsConfigFile;
+    private File toolsYamlConfigFile;
     private FileConfiguration townConfig;
     private FileConfiguration nationConfig;
     private FileConfiguration organizationConfig;
@@ -86,8 +132,12 @@ final class PluginConfiguration {
     private FileConfiguration backgroundStagesConfig;
     private FileConfiguration dropsConfig;
     private FileConfiguration honorsConfig;
+    private FileConfiguration toolsYamlConfig;
     private long organizationMaintenanceIntervalHours;
     void ensureResources() {
+        toolsYamlWasPresentBeforeResourceExport =
+                files.resolve("config/tools.yml").isFile();
+        resourcesEnsured = true;
         files.ensureResources();
     }
 
@@ -394,9 +444,13 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
                 files.save(warConfig, warConfigFile);
             }
         }
-        if (townConfig != null && !townConfig.contains("allowRegularWarParticipation")) {
-            townConfig.set("allowRegularWarParticipation", false);
-            files.save(townConfig, townConfigFile);
+        if (townConfig != null) {
+            boolean townConfigChanged = false;
+            if (!townConfig.contains("allowRegularWarParticipation")) {
+                townConfig.set("allowRegularWarParticipation", false);
+                townConfigChanged = true;
+            }
+            if (townConfigChanged) files.save(townConfig, townConfigFile);
         }
         boolean historyChanged = false;
         for (var entry : Map.<String, Object>of("history.enabled", false, "history.clock", "REAL_TIME",
@@ -445,6 +499,10 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
         backgroundStagesConfigFile = files.resolve("config/background/stages.yml");
         dropsConfigFile = files.resolve("config/gameplay/drops.yml");
         honorsConfigFile = files.resolve("config/gameplay/honors.yml");
+        toolsYamlConfigFile = files.resolve("config/tools.yml");
+        toolsYamlConfigExistedBeforeLoad = resourcesEnsured
+                ? toolsYamlWasPresentBeforeResourceExport
+                : toolsYamlConfigFile.isFile();
         nationConfig = files.load(nationConfigFile);
         townConfig = files.load(townConfigFile);
         ensureRallyDefaults(nationConfig, nationConfigFile, "250.00", "62.50");
@@ -458,6 +516,10 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
         backgroundStagesConfig = files.load(backgroundStagesConfigFile);
         dropsConfig = files.load(dropsConfigFile);
         honorsConfig = files.load(honorsConfigFile);
+        toolsYamlConfig = files.load(toolsYamlConfigFile);
+        townSpawnSettingExistedInToolsYaml =
+                toolsYamlConfigExistedBeforeLoad
+                        && toolsYamlConfig.contains("town-spawn.require-prior-visit");
     }
 
     void saveModuleConfigs() {
@@ -470,6 +532,51 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
         files.save(backgroundStagesConfig, backgroundStagesConfigFile);
         files.save(dropsConfig, dropsConfigFile);
         files.save(honorsConfig, honorsConfigFile);
+        files.save(toolsYamlConfig, toolsYamlConfigFile);
+    }
+
+    private void ensureToolsYamlDefaults() {
+        if (toolsYamlConfig == null) return;
+        boolean changed = false;
+        if (!toolsYamlConfig.contains("town-spawn.require-prior-visit")) {
+            toolsYamlConfig.set("town-spawn.require-prior-visit", true);
+            changed = true;
+        }
+        if (!toolsYamlConfig.contains("enchantment-book-filter.enabled")) {
+            toolsYamlConfig.set("enchantment-book-filter.enabled", false);
+            changed = true;
+        }
+        if (!toolsYamlConfig.contains("enchantment-book-filter.blocked-enchantments")) {
+            toolsYamlConfig.set("enchantment-book-filter.blocked-enchantments",
+                    List.of("minecraft:mending"));
+            changed = true;
+        }
+        if (!toolsYamlConfig.contains("villager-enchantment-trades.enabled")) {
+            toolsYamlConfig.set("villager-enchantment-trades.enabled", true);
+            changed = true;
+        }
+        if (!toolsYamlConfig.contains("villager-enchantment-trades.blocked-enchantments")) {
+            toolsYamlConfig.set("villager-enchantment-trades.blocked-enchantments",
+                    List.of("minecraft:mending"));
+            changed = true;
+        }
+        Map<String, Double> defaultSpearMultipliers = Map.of(
+                "HORSE", 1.5D,
+                "MULE", 1.5D,
+                "DONKEY", 1.5D,
+                "PHANTOM", 1.5D,
+                "PLAYER", 0.8D);
+        if (!toolsYamlConfig.contains("spear-damage.enabled")) {
+            toolsYamlConfig.set("spear-damage.enabled", true);
+            changed = true;
+        }
+        for (var entry : defaultSpearMultipliers.entrySet()) {
+            String path = "spear-damage.multipliers." + entry.getKey();
+            if (toolsYamlConfig.contains(path)) continue;
+            toolsYamlConfig.set(path, entry.getValue());
+            changed = true;
+        }
+        if (changed) files.save(toolsYamlConfig, toolsYamlConfigFile);
     }
 
     private void ensureNationGovernmentDefaults() {
@@ -1223,6 +1330,10 @@ diplomacyVisitCostNeutralNoneCharge = readCharge(getConfig(), "economy.charges.d
     }
     FileConfiguration getTownConfig() {
         return townConfig;
+    }
+
+    FileConfiguration getToolsYamlConfig() {
+        return toolsYamlConfig;
     }
 
     FileConfiguration getNationConfig() {

@@ -49,6 +49,21 @@ class DefaultMoodCultureProfileTest {
     }
 
     @Test
+    void memeGatedTravelDoctrineDefaultsToItsFirstAvailableAttitude() {
+        String id = "gardin233:wder/visit_nether";
+        var hate = attitude(id, "hate");
+        var love = new IdeologyDoctrineAttitudeDefinition(
+                id + "/love", "喜爱", "", "", 1, 1, 2, "nether_love");
+        var doctrine = new IdeologyDoctrineDefinition(
+                id, "前往下界", "", "", List.of(hate, love), List.of(), "test");
+
+        Map<String, String> attitudes = DefaultMoodCultureProfile.doctrineAttitudes(
+                config("mood:\n  defaultCulture:\n    enabled: true\n"), List.of(doctrine));
+
+        assertEquals(id + "/hate", attitudes.get(id));
+    }
+
+    @Test
     void blankConfiguredAttitudeExplicitlyDisablesThatDoctrine() {
         var doctrine = doctrine("gardin233:wder/slaughter_animals", "neutral", "taboo");
         var config = config("""

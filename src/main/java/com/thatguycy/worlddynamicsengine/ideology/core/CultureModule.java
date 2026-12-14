@@ -16,6 +16,7 @@ import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.AnimalPersonh
 import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.AnimalResonanceDoctrineManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.BondingPainDoctrineManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.ComfortDoctrineManager;
+import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.DimensionTravelDoctrineManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.DisplayOfHeadsDoctrineManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.FieldBattleDoctrineManager;
 import com.thatguycy.worlddynamicsengine.manager.ideology.doctrine.FoodDoctrineManager;
@@ -59,6 +60,7 @@ public final class CultureModule {
     private MoodManager moodManager;
     private BondingPainDoctrineManager bondingPainDoctrineManager;
     private ComfortDoctrineManager comfortDoctrineManager;
+    private DimensionTravelDoctrineManager dimensionTravelDoctrineManager;
     private RoughingItDoctrineManager roughingItDoctrineManager;
     private LightingDoctrineManager lightingDoctrineManager;
     private IndoorsDoctrineManager indoorsDoctrineManager;
@@ -101,6 +103,7 @@ public final class CultureModule {
         warMoodDoctrineManager = new WarMoodDoctrineManager(plugin);
         bondingPainDoctrineManager = new BondingPainDoctrineManager(plugin);
         comfortDoctrineManager = new ComfortDoctrineManager(plugin);
+        dimensionTravelDoctrineManager = new DimensionTravelDoctrineManager(plugin);
         roughingItDoctrineManager = new RoughingItDoctrineManager(plugin);
         lightingDoctrineManager = new LightingDoctrineManager(plugin);
         indoorsDoctrineManager = new IndoorsDoctrineManager(plugin);
@@ -136,6 +139,7 @@ public final class CultureModule {
         register(faithConflictManager);
         register(bondingPainDoctrineManager);
         register(comfortDoctrineManager);
+        register(dimensionTravelDoctrineManager);
         register(roughingItDoctrineManager);
         register(lightingDoctrineManager);
         register(indoorsDoctrineManager);
@@ -179,6 +183,7 @@ public final class CultureModule {
         if (ritualMoodDoctrineManager != null) ritualMoodDoctrineManager.start();
         if (bondingPainDoctrineManager != null) bondingPainDoctrineManager.start();
         if (comfortDoctrineManager != null) comfortDoctrineManager.start();
+        if (dimensionTravelDoctrineManager != null) dimensionTravelDoctrineManager.start();
         if (warMoodDoctrineManager != null) warMoodDoctrineManager.start();
         if (lightingDoctrineManager != null) lightingDoctrineManager.start();
         if (indoorsDoctrineManager != null) indoorsDoctrineManager.start();
@@ -198,7 +203,12 @@ public final class CultureModule {
     public void scheduleRegistryReloads() {
         if (religionManager == null) return;
         plugin.getServer().getScheduler().runTask(plugin, () -> religionManager.reloadMemeRegistry());
-        plugin.getServer().getScheduler().runTask(plugin, () -> religionManager.reloadDoctrineRegistry());
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            religionManager.reloadDoctrineRegistry();
+            if (dimensionTravelDoctrineManager != null) {
+                dimensionTravelDoctrineManager.onRegistryReload();
+            }
+        });
     }
 
     public void prepareReload() {
@@ -223,6 +233,9 @@ public final class CultureModule {
         if (ideologyRitualManager != null) ideologyRitualManager.reload();
         if (goldenBullManager != null) goldenBullManager.reload();
         if (religionManager != null) religionManager.reconcileAllExcommunicationMoodEffects();
+        if (dimensionTravelDoctrineManager != null) {
+            dimensionTravelDoctrineManager.onRegistryReload();
+        }
     }
 
     public void evaluateOnlinePlayersNow() {
@@ -231,6 +244,7 @@ public final class CultureModule {
 
     public void stop() {
         if (nonhumanizationMoodManager != null) nonhumanizationMoodManager.stop();
+        if (dimensionTravelDoctrineManager != null) dimensionTravelDoctrineManager.stop();
         if (inspirationManager != null) inspirationManager.stopTasks();
         if (potionDoctrineManager != null) potionDoctrineManager.stop();
         prepareReload();

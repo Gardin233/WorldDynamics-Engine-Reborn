@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<guild-skill-tree type="general" title="综合行会科技树" width="720" height="420">
+  <nodes>
+    <node id="shared_standards" x="360" y="80" icon="CRAFTING_TABLE"/>
+    <node id="trade_network" x="360" y="190" icon="EMERALD"/>
+    <node id="master_crafts" x="360" y="300" icon="ANVIL"/>
+  </nodes>
+</guild-skill-tree>
