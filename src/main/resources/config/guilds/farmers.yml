@@ -24,3 +24,66 @@ skill-tree:
       requires: improved_tools
       skill-points: 3
       ai-reward-bonus: 0.25
+    fertilizer_studies:
+      name: 施肥学
+      description: 深入研究骨粉增效，解锁作物、树苗与竹子的施肥专精。
+      requires: seed_selection
+      skill-points: 2
+    fertilizer_crops:
+      name: 精准作物施肥
+      description: 骨粉有概率使多种作物额外生长阶段；+2 概率优先判定。
+      requires: fertilizer_studies
+      skill-points: 1
+      fertilizer-bonus:
+        crop-growth:
+          # CraftEngine crop block IDs can be added as namespaced keys:
+          # "my_pack:wheat_crop":
+          #   plus-one: 0.20
+          #   plus-two: 0.05
+          WHEAT:
+            plus-one: 0.20
+            plus-two: 0.05
+          POTATOES:
+            plus-one: 0.20
+            plus-two: 0.05
+          CARROTS:
+            plus-one: 0.20
+            plus-two: 0.05
+          BEETROOTS:
+            plus-one: 0.15
+            plus-two: 0.04
+          NETHER_WART:
+            plus-one: 0.15
+            plus-two: 0.04
+          COCOA:
+            plus-one: 0.15
+            plus-two: 0.04
+          MELON_STEM:
+            plus-one: 0.15
+            plus-two: 0.04
+          PUMPKIN_STEM:
+            plus-one: 0.15
+            plus-two: 0.04
+          SWEET_BERRY_BUSH:
+            plus-one: 0.15
+            plus-two: 0.04
+          TORCHFLOWER_CROP:
+            plus-one: 0.15
+            plus-two: 0.04
+          PITCHER_CROP:
+            plus-one: 0.15
+            plus-two: 0.04
+    fertilizer_saplings:
+      name: 苗圃培育
+      description: 骨粉催熟树苗时，有额外概率免费追加一次催熟尝试。
+      requires: fertilizer_studies
+      skill-points: 1
+      fertilizer-bonus:
+        sapling-extra-attempt: 0.15
+    fertilizer_bamboo:
+      name: 竹林管理
+      description: 骨粉催熟竹子时，有概率额外长高一格。
+      requires: fertilizer_studies
+      skill-points: 1
+      fertilizer-bonus:
+        bamboo-extra-height: 0.20

@@ -1,29 +1,21 @@
 package com.thatguycy.worlddynamicsengine.manager.menu;
 
 import com.thatguycy.worlddynamicsengine.WorldDynamicsEngine;
-import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.util.Collections;
-import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
-import java.util.zip.ZipOutputStream;
 import net.momirealms.craftengine.bukkit.api.event.AsyncResourcePackGenerateEvent;
+import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 
-/** Injects QTree's marked-glyph shader helper into CraftEngine's final resource pack. */
+/** Observes CraftEngine's generated pack; all assets are supplied through CraftEngine resources. */
 public final class GuildSkillTreeShaderPatch implements Listener {
-    private final WorldDynamicsEngine plugin;
     private final GuildSkillTreeFontPack fontPack;
     private final String snippet;
 
     public GuildSkillTreeShaderPatch(WorldDynamicsEngine plugin,
                                      GuildSkillTreeFontPack fontPack) {
-        this.plugin = plugin;
         this.fontPack = fontPack;
         try (var input = plugin.getResource("wde_guild_fly.vsh")) {
             snippet = input == null ? "" : new String(input.readAllBytes(), StandardCharsets.UTF_8);
@@ -41,77 +33,35 @@ public final class GuildSkillTreeShaderPatch implements Listener {
         try {
             String stamp = fontPack.packStamp();
             if (stamp == null) return;
-            PatchResult result = patchZip(event.zipFilePath());
-            if (result.ready()) {
+            boolean ready = packIsReady(event.zipFilePath(), stamp, textShaderName());
+            if (ready) {
                 fontPack.markShaderReady(stamp);
-                if (result.modified() > 0) {
-                    plugin.getLogger().info("QTree shader helper added to "
-                            + result.modified() + " CraftEngine text shader(s).");
-                }
             } else {
                 fontPack.markShaderUnavailable(
-                        "CraftEngine generated no compatible text shader");
-            }
-            if (!result.skipped().isEmpty()) {
-                plugin.getLogger().warning("Skipped incompatible text shader(s): "
-                        + String.join(", ", result.skipped()));
+                        "CraftEngine pack is missing the current font or managed text shader");
             }
         } catch (Exception exception) {
             fontPack.markShaderUnavailable(exception.getMessage());
         }
     }
 
-    private PatchResult patchZip(Path zipPath) throws Exception {
-        Path temporary = zipPath.resolveSibling(zipPath.getFileName() + ".wde-guild");
-        int modified = 0;
-        boolean ready = false;
-        var skipped = new java.util.ArrayList<String>();
-        try (ZipFile source = new ZipFile(zipPath.toFile());
-             ZipOutputStream output = new ZipOutputStream(new FileOutputStream(temporary.toFile()))) {
-            boolean fontFound = fontPack.containsCurrentFont(source);
-            for (ZipEntry entry : Collections.list(source.entries())) {
-                String name = entry.getName();
-                byte[] data;
-                try (var input = source.getInputStream(entry)) {
-                    data = input.readAllBytes();
-                }
-                if (fontFound && isTextShader(name)) {
-                    String shader = new String(data, StandardCharsets.UTF_8);
-                    if (shader.contains(GuildSkillTreeFontPack.SHADER_MARK)) {
-                        ready = true;
-                    } else {
-                        String patched = apply(shader, snippet);
-                        if (patched == null) {
-                            skipped.add(name);
-                        } else {
-                            data = patched.getBytes(StandardCharsets.UTF_8);
-                            modified++;
-                            ready = true;
-                        }
-                    }
-                }
-                output.putNextEntry(new ZipEntry(name));
-                output.write(data);
-                output.closeEntry();
+    static boolean packIsReady(Path zipPath, String stamp, String shaderName) throws java.io.IOException {
+        try (ZipFile archive = new ZipFile(zipPath.toFile())) {
+            if (stamp == null) return false;
+            var marker = archive.getEntry(stamp);
+            var font = archive.getEntry("assets/" + GuildSkillTreeFontPack.NAMESPACE + "/font/ui.json");
+            var shader = archive.getEntry("assets/minecraft/shaders/core/" + shaderName);
+            if (marker == null || font == null || shader == null) return false;
+            try (var input = archive.getInputStream(shader)) {
+                return new String(input.readAllBytes(), StandardCharsets.UTF_8)
+                        .contains(GuildSkillTreeFontPack.SHADER_MARK);
             }
-            ready &= fontFound;
         }
-        if (modified > 0) {
-            try {
-                Files.move(temporary, zipPath, StandardCopyOption.REPLACE_EXISTING,
-                        StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException exception) {
-                Files.move(temporary, zipPath, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } else {
-            Files.deleteIfExists(temporary);
-        }
-        return new PatchResult(modified, ready, skipped);
     }
 
-    static boolean isTextShader(String name) {
-        return name.endsWith("shaders/core/rendertype_text.vsh")
-                || name.endsWith("shaders/core/text.vsh");
+    static String textShaderName() {
+        return Bukkit.getMinecraftVersion().startsWith("1.")
+                ? "rendertype_text.vsh" : "text.vsh";
     }
 
     static String apply(String shader, String helper) {
@@ -160,5 +110,4 @@ public final class GuildSkillTreeShaderPatch implements Listener {
                 + shader.substring(mainStart, end) + tail + shader.substring(end);
     }
 
-    private record PatchResult(int modified, boolean ready, java.util.List<String> skipped) {}
 }

@@ -133,13 +133,14 @@ final class GuildSkillTreeDialogs implements Listener {
         var tree = pack == null ? null : pack.tree(guild.getTypeId());
         List<String> ids = guilds.skillIds(guild.getTypeId());
         GuildSkillTreeLayout layout = tree == null ? loadLayout(guild, ids) : null;
-        List<GuildSkillTreeLayout.TreeNode> skills = tree == null ? layout.orderedNodes(ids) : tree.skills();
-        int lastPage = Math.max(0, (skills.size() - 1) / GuildTreeGeometry.PER_PAGE);
+        List<GuildSkillTreeLayout.Tree> groups = tree == null
+                ? layout.orderedTrees(ids) : tree.groups();
+        int lastPage = Math.max(0, (groups.size() - 1) / GuildTreeGeometry.PER_PAGE);
         session.page = Math.clamp(session.page, 0, lastPage);
         int first = session.page * GuildTreeGeometry.PER_PAGE;
-        for (int i = first; tree == null && i < Math.min(skills.size(), first + GuildTreeGeometry.PER_PAGE); i++) {
-            var skill = skills.get(i);
-            buttons.add(button(name(guild, skill.id()), frame.action(g -> enter(player, g, session, skill.id())), 125));
+        for (int i = first; tree == null && i < Math.min(groups.size(), first + GuildTreeGeometry.PER_PAGE); i++) {
+            var group = groups.get(i);
+            buttons.add(button(group.name(), frame.action(g -> enter(player, g, session, group.id())), 125));
         }
         if (session.page > 0) buttons.add(button("\u25c0", frame.action(g -> {
             session.page--;
@@ -182,7 +183,7 @@ final class GuildSkillTreeDialogs implements Listener {
     }
 
     private void enter(Player player, WDEGuild guild, Session session, String id) {
-        if (!guilds.skillIds(guild.getTypeId()).contains(id)) {
+        if (findTree(guild, id) == null) {
             overview(player, guild, session, false);
             return;
         }
@@ -193,7 +194,8 @@ final class GuildSkillTreeDialogs implements Listener {
 
     private void branch(Player player, WDEGuild guild, Session session, boolean entering, int slide) {
         String id = session.branch;
-        if (id == null || !guilds.skillIds(guild.getTypeId()).contains(id)) {
+        GuildSkillTreeLayout.Tree group = id == null ? null : findTree(guild, id);
+        if (group == null) {
             overview(player, guild, session, false);
             return;
         }
@@ -202,23 +204,15 @@ final class GuildSkillTreeDialogs implements Listener {
         var tree = pack == null ? null : pack.tree(guild.getTypeId());
         var view = tree == null ? null : tree.branches().get(id);
         Key returnKey = frame.action(g -> overview(player, g, session, true));
-        Key skillKey = frame.action(g -> {
-            session.frame = null;
-            session.detailFrame = frame;
-            BooleanSupplier active = () -> sessions.get(player.getUniqueId()) == session
-                    && session.frame == null && session.detailFrame == frame;
-            details.open(player, g, id, active, () -> {
-                if (!active.getAsBoolean()) return;
-                var current = currentGuild(player, session);
-                if (current != null) branch(player, current, session, false, 0);
-            });
-        });
         List<ActionButton> buttons = new ArrayList<>();
         int width = 360;
-        Component body = tooltip(guild, id);
+        Component body = component(group.name());
         var pieces = new ArrayList<GuildSkillTreeFontPack.Piece>();
         if (view == null) {
-            buttons.add(button(name(guild, id), skillKey, 160));
+            for (var skill : group.nodes()) {
+                buttons.add(button(name(guild, skill.id()),
+                        skillAction(player, session, frame, guild, skill.id()), 160));
+            }
         } else {
             int max = view.geometry().maxOffset();
             int off = session.offset < 0 ? max : Math.clamp(session.offset, 0, max);
@@ -239,7 +233,7 @@ final class GuildSkillTreeDialogs implements Listener {
                 var overview = tree.overviews().get(session.page);
                 var center = overview.geometry().spots().getFirst();
                 for (var spot : overview.geometry().spots()) {
-                    if (spot.kind() == GuildTreeGeometry.Kind.HEAD && spot.id().equals(id)) {
+                    if (spot.kind() == GuildTreeGeometry.Kind.TREE && spot.id().equals(id)) {
                         from = spot;
                         continue;
                     }
@@ -254,21 +248,26 @@ final class GuildSkillTreeDialogs implements Listener {
             int mode = slide == 0 ? 0 : 1;
             long slideStart = start - LEAD - 1;
             tiles(pieces, view, off, entering ? 3 : mode, slide * 8, entering ? start + 11 : slideStart);
+            Map<String, Key> skillClicks = new HashMap<>();
             for (var spot : view.geometry().spots()) {
                 if (spot.y() < off || spot.y() + NODE > off + GuildTreeGeometry.VIEW_HEIGHT) continue;
-                boolean isHead = spot.kind() == GuildTreeGeometry.Kind.HEAD;
+                boolean isHead = spot.kind() == GuildTreeGeometry.Kind.TREE;
+                boolean isSkill = spot.kind() == GuildTreeGeometry.Kind.SKILL;
                 var origin = isHead && from != null ? from : head;
+                Key click = isHead ? returnKey : isSkill
+                        ? skillClicks.computeIfAbsent(spot.id(),
+                        skillId -> skillAction(player, session, frame, guild, skillId)) : null;
                 node(pieces, pack, guild, spot, off, entering ? 1 : mode,
                         entering ? (origin.x() - spot.x()) / 8 : 0,
                         entering ? (origin.y() - spot.y() + (origin == from ? off : 0)) / 8 : slide * 8,
                         entering ? (isHead ? start : start + 5 + 2L * spot.layer()) : slideStart,
-                        isHead ? returnKey : skillKey);
+                        click);
             }
             body = GuildSkillTreeFontPack.buildCanvas(width, pieces);
         }
         buttons.add(back(returnKey));
         boolean animated = view != null && (entering || slide != 0);
-        show(player, session, frame, name(guild, id), body, width, buttons, animated);
+        show(player, session, frame, group.name(), body, width, buttons, animated);
         if (animated) later(player, session, frame, g -> branch(player, g, session, false, 0));
     }
 
@@ -276,8 +275,11 @@ final class GuildSkillTreeDialogs implements Listener {
                       WDEGuild guild, GuildTreeGeometry.Spot spot, int off, int mode, int dx, int dy,
                       long start, Key click) {
         boolean center = spot.kind() == GuildTreeGeometry.Kind.CENTER;
+        boolean treeRoot = spot.kind() == GuildTreeGeometry.Kind.TREE
+                || spot.kind() == GuildTreeGeometry.Kind.TREE_PREVIEW;
         int state = spot.kind() == GuildTreeGeometry.Kind.SKILL ? state(guild, spot.id()) : GuildSkillTreeFontPack.ROOT;
-        Component hover = center ? component(guild.getName()) : tooltip(guild, spot.id());
+        Component hover = center ? component(guild.getName())
+                : treeRoot ? treeTooltip(guild, spot.id()) : tooltip(guild, spot.id());
         int x = spot.x(), y = spot.y() - off;
         pieces.add(new GuildSkillTreeFontPack.Piece(x, y,
                 events(GuildSkillTreeFontPack.glyph(pack.ring(state), mode, dx, dy, start), hover, click), NODE + 1));
@@ -317,6 +319,42 @@ final class GuildSkillTreeDialogs implements Listener {
                 + "\n" + plugin.formatLocaleMessage("guild_menu_skill_cost", guilds.skillCost(type, id))
                 + (requirement.isBlank() ? "" : "\n" + plugin.formatLocaleMessage(
                         "guild_skill_dialog_requires", name(guild, requirement))));
+    }
+
+    private Component treeTooltip(WDEGuild guild, String treeId) {
+        GuildSkillTreeLayout.Tree tree = findTree(guild, treeId);
+        if (tree == null) return component(treeId);
+        String skills = tree.nodes().stream().map(node -> name(guild, node.id()))
+                .collect(java.util.stream.Collectors.joining("\n"));
+        return component(tree.name() + (skills.isBlank() ? "" : "\n" + skills));
+    }
+
+    private Key skillAction(Player player, Session session, Frame frame,
+                            WDEGuild guild, String skillId) {
+        return frame.action(current -> {
+            session.frame = null;
+            session.detailFrame = frame;
+            BooleanSupplier active = () -> sessions.get(player.getUniqueId()) == session
+                    && session.frame == null && session.detailFrame == frame
+                    && session.branch != null
+                    && findTree(guild, session.branch) != null;
+            details.open(player, current, skillId, active, () -> {
+                if (!active.getAsBoolean()) return;
+                var currentGuild = currentGuild(player, session);
+                if (currentGuild != null) branch(player, currentGuild, session, false, 0);
+            });
+        });
+    }
+
+    private GuildSkillTreeLayout.Tree findTree(WDEGuild guild, String treeId) {
+        if (treeId == null) return null;
+        var fontPack = plugin.getGuildSkillTreeFontPack();
+        var rendered = fontPack == null ? null : fontPack.tree(guild.getTypeId());
+        List<GuildSkillTreeLayout.Tree> groups = rendered == null
+                ? loadLayout(guild, guilds.skillIds(guild.getTypeId()))
+                .orderedTrees(guilds.skillIds(guild.getTypeId()))
+                : rendered.groups();
+        return groups.stream().filter(tree -> tree.id().equals(treeId)).findFirst().orElse(null);
     }
 
     private int state(WDEGuild guild, String id) {

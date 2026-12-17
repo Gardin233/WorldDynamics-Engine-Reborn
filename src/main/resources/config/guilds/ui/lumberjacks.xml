@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <guild-skill-tree type="lumberjacks" title="伐木行会科技树" width="720" height="420">
   <nodes>
-    <node id="woodland_craft" x="360" y="80" icon="OAK_SAPLING"/>
-    <node id="sawmill" x="360" y="190" icon="IRON_AXE"/>
-    <node id="forest_stewardship" x="360" y="300" icon="OAK_LOG"/>
+    <tree id="forestry" name="林业技艺" icon="OAK_SAPLING">
+      <node id="woodland_craft" x="360" y="80" layer="1" icon="OAK_SAPLING"/>
+      <node id="sawmill" x="360" y="190" layer="2" icon="IRON_AXE"/>
+      <node id="forest_stewardship" x="360" y="300" layer="3" icon="OAK_LOG"/>
+    </tree>
   </nodes>
 </guild-skill-tree>

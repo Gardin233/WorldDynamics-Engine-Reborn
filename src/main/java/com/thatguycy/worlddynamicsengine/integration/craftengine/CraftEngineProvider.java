@@ -2,6 +2,7 @@ package com.thatguycy.worlddynamicsengine.integration.craftengine;
 
 import java.util.Set;
 import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -12,6 +13,10 @@ public interface CraftEngineProvider {
     String getItemId(ItemStack itemStack);
 
     String getBlockId(Block block);
+
+    String getBlockId(BlockData blockData);
+
+    BlockData growCrop(BlockData blockData, int stages);
 
     ItemStack createItemStack(String itemId, Player player);
 

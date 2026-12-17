@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.thatguycy.worlddynamicsengine.model.WDEGuild;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.math.BigDecimal;
@@ -12,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Set;
+import java.util.UUID;
 import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
@@ -63,11 +65,21 @@ class GuildConfigurationTest {
             assertFalse(typeConfig.getString("name", "").isBlank());
             assertFalse(typeConfig.getStringList("ai-materials").isEmpty());
             var skills = typeConfig.getConfigurationSection("skill-tree.nodes");
-            assertEquals(3, skills.getKeys(false).size());
+            assertEquals("farmers".equals(type) ? 7 : 3, skills.getKeys(false).size());
             assertTrue(new BigDecimal(typeConfig.getString("ai-experience-reward", "0")).signum() > 0);
             assertFalse(typeConfig.contains("technology"));
             for (String skill : skills.getKeys(false)) {
                 assertTrue(typeConfig.getInt("skill-tree.nodes." + skill + ".skill-points") > 0);
+            }
+            if ("farmers".equals(type)) {
+                assertEquals(0.20D, typeConfig.getDouble(
+                        "skill-tree.nodes.fertilizer_crops.fertilizer-bonus.crop-growth.WHEAT.plus-one"));
+                assertEquals(0.05D, typeConfig.getDouble(
+                        "skill-tree.nodes.fertilizer_crops.fertilizer-bonus.crop-growth.WHEAT.plus-two"));
+                assertEquals(0.15D, typeConfig.getDouble(
+                        "skill-tree.nodes.fertilizer_saplings.fertilizer-bonus.sapling-extra-attempt"));
+                assertEquals(0.20D, typeConfig.getDouble(
+                        "skill-tree.nodes.fertilizer_bamboo.fertilizer-bonus.bamboo-extra-height"));
             }
             for (String materialName : typeConfig.getStringList("ai-materials")) {
                 Material material;
@@ -135,6 +147,33 @@ class GuildConfigurationTest {
 
         assertEquals("独立文件名称", config.getString("types.farmers.name"));
         assertEquals(22, config.getInt("types.farmers.ai-amount-min"));
+        assertEquals(0.20D, config.getDouble(
+                "types.farmers.skill-tree.nodes.fertilizer_crops.fertilizer-bonus.crop-growth.WHEAT.plus-one"));
+    }
+
+    @Test
+    void fertilizerBonusesOnlyApplyAfterTheirFarmerSkillIsUnlocked() {
+        var config = loadFromResources(temporaryDirectory);
+        var farmerGuild = new WDEGuild(
+                UUID.randomUUID(), "farmers", "Farmer", UUID.randomUUID(), 1L);
+        assertEquals(0D, GuildManager.fertilizerChance(
+                farmerGuild, "crop-growth.WHEAT.plus-one", config));
+
+        farmerGuild.unlockSkill("fertilizer_crops");
+        assertEquals(0.20D, GuildManager.fertilizerChance(
+                farmerGuild, "crop-growth.WHEAT.plus-one", config));
+        assertEquals(0.05D, GuildManager.fertilizerChance(
+                farmerGuild, "crop-growth.WHEAT.plus-two", config));
+        config.set("types.farmers.skill-tree.nodes.fertilizer_crops.fertilizer-bonus."
+                + "crop-growth.my_pack:wheat_crop.plus-one", 0.35D);
+        assertEquals(0.35D, GuildManager.fertilizerChance(
+                farmerGuild, "crop-growth.my_pack:wheat_crop.plus-one", config));
+
+        var merchantGuild = new WDEGuild(
+                UUID.randomUUID(), "mercenaries", "Mercenary", UUID.randomUUID(), 1L);
+        merchantGuild.unlockSkill("fertilizer_crops");
+        assertEquals(0D, GuildManager.fertilizerChance(
+                merchantGuild, "crop-growth.WHEAT.plus-one", config));
     }
 
     @Test

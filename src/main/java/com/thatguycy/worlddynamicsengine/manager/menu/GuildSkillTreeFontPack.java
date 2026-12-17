@@ -43,7 +43,7 @@ public final class GuildSkillTreeFontPack {
                          int height, int ascent) {}
     record Tile(String character, int x, int y, int advance) {}
     record View(GuildTreeGeometry.View geometry, List<Tile> tiles) {}
-    record Tree(String title, List<GuildSkillTreeLayout.TreeNode> skills,
+    record Tree(String title, List<GuildSkillTreeLayout.Tree> groups,
                 List<View> overviews, Map<String, View> branches) {}
     record Piece(int x, int y, Component component, int advance) {}
 
@@ -123,21 +123,26 @@ public final class GuildSkillTreeFontPack {
                         new File(plugin.getDataFolder(), "config/guilds/ui/" + type + ".xml"),
                         skillIds, plugin.getLogger()::warning);
                 int width = GuildTreeGeometry.width(layout.width());
-                var skills = layout.orderedNodes(skillIds);
+                var groups = layout.orderedTrees(skillIds);
                 List<View> overviews = new ArrayList<>();
                 Map<String, View> branches = new LinkedHashMap<>();
-                for (int first = 0; first < Math.max(1, skills.size()); first += GuildTreeGeometry.PER_PAGE) {
-                    int end = Math.min(skills.size(), first + GuildTreeGeometry.PER_PAGE);
-                    overviews.add(buildView(GuildTreeGeometry.overview(width, skills.subList(first, end)), glyphs));
+                for (int first = 0; first < Math.max(1, groups.size()); first += GuildTreeGeometry.PER_PAGE) {
+                    int end = Math.min(groups.size(), first + GuildTreeGeometry.PER_PAGE);
+                    overviews.add(buildView(GuildTreeGeometry.overview(width, groups.subList(first, end)), glyphs));
                 }
-                for (var skill : skills) {
-                    branches.put(skill.id(), buildView(GuildTreeGeometry.branch(width, layout.width(),
-                            skill, layout.layer(skill.id())), glyphs));
+                for (var group : groups) {
+                    branches.put(group.id(), buildView(GuildTreeGeometry.branch(width, layout.width(),
+                            group, skillId -> guilds.skillRequirement(type, skillId)), glyphs));
                 }
-                generatedTrees.put(type, new Tree(layout.title(), skills, List.copyOf(overviews),
+                generatedTrees.put(type, new Tree(layout.title(), groups, List.copyOf(overviews),
                         Map.copyOf(branches)));
                 addIcon(generatedIcons, glyphs, client, craftEngineAssets, "ENCHANTED_BOOK");
-                for (var skill : skills) addIcon(generatedIcons, glyphs, client, craftEngineAssets, skill.icon());
+                for (var group : groups) {
+                    addIcon(generatedIcons, glyphs, client, craftEngineAssets, group.icon());
+                }
+                for (var skill : layout.orderedNodes(skillIds)) {
+                    addIcon(generatedIcons, glyphs, client, craftEngineAssets, skill.icon());
+                }
             }
             trees = Map.copyOf(generatedTrees);
             icons = Map.copyOf(generatedIcons);
@@ -257,7 +262,7 @@ public final class GuildSkillTreeFontPack {
     }
 
     private void addVanillaShader(java.util.zip.ZipFile client, Map<String, byte[]> files) throws IOException {
-        String name = Bukkit.getMinecraftVersion().startsWith("1.") ? "rendertype_text.vsh" : "text.vsh";
+        String name = GuildSkillTreeShaderPatch.textShaderName();
         String shader = GuildTreeClientAssets.shader(client, name);
         try (var helper = plugin.getResource("wde_guild_fly.vsh")) {
             if (shader == null || helper == null) return;
@@ -491,21 +496,13 @@ public final class GuildSkillTreeFontPack {
         return true;
     }
 
-    private boolean generatedPackIsReady() {
+    boolean generatedPackIsReady() {
         File zip = new File(plugin.getDataFolder().getParentFile(),
                 "CraftEngine/generated/resource_pack.zip");
         if (!zip.isFile()) return false;
-        try (java.util.zip.ZipFile archive = new java.util.zip.ZipFile(zip)) {
-            if (!containsCurrentFont(archive)) return false;
-            return archive.stream().filter(entry -> GuildSkillTreeShaderPatch.isTextShader(entry.getName()))
-                    .anyMatch(entry -> {
-                        try (var input = archive.getInputStream(entry)) {
-                            return new String(input.readAllBytes(), StandardCharsets.UTF_8)
-                                    .contains(SHADER_MARK);
-                        } catch (IOException ignored) {
-                            return false;
-                        }
-                    });
+        try {
+            return GuildSkillTreeShaderPatch.packIsReady(zip.toPath(), packStamp,
+                    GuildSkillTreeShaderPatch.textShaderName());
         } catch (IOException ignored) {
             return false;
         }

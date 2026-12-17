@@ -871,6 +871,11 @@ public class WorldDynamicsEngine extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new EnchantmentBookFilterListener(this), this);
         getServer().getPluginManager().registerEvents(new VillagerEnchantmentTradeListener(this), this);
         getServer().getPluginManager().registerEvents(new SpearDamageListener(this), this);
+        if (guildManager != null) {
+            getServer().getPluginManager().registerEvents(
+                    new com.thatguycy.worlddynamicsengine.tools.listener.GuildFertilizerListener(
+                            this, guildManager), this);
+        }
         cultureModule.registerListeners();
         getServer().getPluginManager().registerEvents(new TownyLifecycleListener(this), this);
         getServer().getPluginManager().registerEvents(new NeutralityListener(this), this);

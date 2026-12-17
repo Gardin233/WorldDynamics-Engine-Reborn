@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <guild-skill-tree type="miners" title="矿业行会科技树" width="720" height="420">
   <nodes>
-    <node id="ore_sorting" x="360" y="80" icon="IRON_PICKAXE"/>
-    <node id="reinforced_picks" x="360" y="190" icon="RAW_IRON"/>
-    <node id="deep_mining" x="360" y="300" icon="DEEPSLATE"/>
+    <tree id="mining" name="采矿技艺" icon="IRON_PICKAXE">
+      <node id="ore_sorting" x="360" y="80" layer="1" icon="IRON_PICKAXE"/>
+      <node id="reinforced_picks" x="360" y="190" layer="2" icon="RAW_IRON"/>
+      <node id="deep_mining" x="360" y="300" layer="3" icon="DEEPSLATE"/>
+    </tree>
   </nodes>
 </guild-skill-tree>

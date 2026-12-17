@@ -132,7 +132,7 @@
     <aside class="sidebar">
       <div class="section-head"><span>技能节点</span><button class="tool-button" id="addNodeButton" type="button" title="只添加界面节点">+</button></div>
       <div class="skill-list" id="skillList"></div>
-      <p class="side-note">一个技能对应一个分支。技能名称与前置关系从 YAML 读取；XML 只保存显示设置。</p>
+      <p class="side-note">每棵树包含多个技能节点。节点所属树可在右侧修改；技能名称与前置关系从 YAML 读取。</p>
     </aside>
     <section class="canvas-column">
       <div class="canvas-toolbar">
@@ -146,7 +146,7 @@
       <div class="stage-scroll" id="stageScroll">
         <div class="empty-canvas" id="emptyCanvas">
           <strong>导入技能定义和界面布局</strong>
-          <p>先选择行会 YAML，再导入对应的布局 XML。点击总览圆环进入分支，拖动分支内的技能圆环可调整横向位置。</p>
+          <p>先导入行会 YAML 与 XML。总览圆环对应一个 tree 分组；进入后可拖动同一棵竖树里的多个技能节点。</p>
           <button class="primary-button" id="emptyYamlButton" type="button">选择行会 YAML</button>
         </div>
         <div class="game-dialog" id="gameDialog" hidden>
@@ -167,15 +167,18 @@
           <label class="field"><span>排序坐标范围</span><input id="heightInput" type="number" min="240" max="900" step="10"></label>
         </div>
         <div class="divider"></div>
+        <label class="field"><span>所属树 ID</span><input id="treeIdInput" type="text" placeholder="例如 cultivation"></label>
+        <label class="field"><span>树显示名称</span><input id="treeNameInput" type="text" placeholder="例如 耕作技艺"></label>
+        <label class="field"><span>树根图标（仅显示）</span><input id="treeIconInput" type="text" placeholder="原版材质名或 ce:namespace:item_id"></label>
         <label class="field"><span>节点 ID</span><input id="nodeIdInput" type="text" readonly></label>
         <label class="field"><span>显示名称</span><input id="nodeNameInput" type="text" readonly></label>
         <label class="field"><span>物品图标</span><input id="iconInput" type="text" placeholder="IRON_PICKAXE 或 ce:命名空间:物品ID"></label>
         <div class="inspector-subtitle">CraftEngine 图标使用 ce:namespace:item_id；原版图标可直接填材质名。</div>
         <div class="pair">
-          <label class="field"><span>分支横向 X</span><input id="xInput" type="number" min="0" max="900"></label>
+        <label class="field"><span>树内横向 X</span><input id="xInput" type="number" min="0" max="900"></label>
           <label class="field"><span>总览排序 Y</span><input id="yInput" type="number" min="0" max="900"></label>
         </div>
-        <label class="field"><span>分支层数（从底部往上）</span><input id="layerInput" type="number" min="1" max="16"></label>
+        <label class="field"><span>树内层数（从底部往上）</span><input id="layerInput" type="number" min="1" max="16"></label>
       </form>
     </aside>
   </main>
@@ -193,12 +196,30 @@
     const state = {
       type: "farmers", title: "", width: 720, height: 420,
       nodes: [], selectedId: null, dragging: null, loadedYaml: false,
-      branchId: null, page: 0, offset: 0
+      treeOrder: [], treeNames: {}, treeIcons: {}, branchId: null, page: 0, offset: 0
     };
     const VIEW_HEIGHT = 189, LAYER = 63, PER_PAGE = 6, NODE = 24;
     const orderedNodes = () => [...state.nodes].sort((a, b) => a.y - b.y || a.x - b.x
       || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    const branchHeight = (node) => Math.max(VIEW_HEIGHT, LAYER * ((node.layer ?? 1) + 1));
+    const treeGroups = () => {
+      const groups = new Map();
+      for (const id of state.treeOrder) groups.set(id, []);
+      for (const node of state.nodes) {
+        const id = node.treeId || "main";
+        if (!groups.has(id)) groups.set(id, []);
+        groups.get(id).push(node);
+      }
+      return [...groups].map(([id, nodes]) => ({
+        id, name: state.treeNames[id] || id, icon: state.treeIcons[id] || "ENCHANTED_BOOK",
+        nodes: nodes.sort((a, b) => (a.layer ?? 1) - (b.layer ?? 1) || a.x - b.x || a.id.localeCompare(b.id))
+      })).filter(tree => tree.nodes.length)
+        .sort((a, b) => Math.min(...a.nodes.map(node => node.y)) - Math.min(...b.nodes.map(node => node.y))
+          || Math.min(...a.nodes.map(node => node.x)) - Math.min(...b.nodes.map(node => node.x))
+          || a.id.localeCompare(b.id));
+    };
+    const currentTree = () => treeGroups().find(tree => tree.id === state.branchId) ?? null;
+    const branchHeight = (tree) => Math.max(VIEW_HEIGHT,
+      LAYER * (Math.max(1, ...tree.nodes.map(node => node.layer ?? 1)) + 1));
     let toastTimer;
     const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g,
       (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -228,6 +249,9 @@
       state.height = 420;
       state.nodes = [];
       state.selectedId = null;
+      state.treeOrder = [];
+      state.treeNames = {};
+      state.treeIcons = {};
       state.branchId = null;
       state.page = 0;
       state.loadedYaml = false;
@@ -244,12 +268,14 @@
           id: skill.id,
           name: skill.name || skill.id,
           requires: skill.requires || "",
+          treeId: old?.treeId || state.treeOrder[0] || "main",
           icon: old?.icon || defaultIcon(index),
           x: old?.x ?? Math.round(state.width / 2),
           y: old?.y ?? Math.round(90 + index * Math.min(115, (state.height - 150) / count)),
           layer: old?.layer ?? 1
         };
       });
+      state.treeOrder = [...new Set(state.nodes.map(node => node.treeId))];
       state.loadedYaml = true;
       state.selectedId = state.nodes[0]?.id ?? null;
       render();
@@ -311,39 +337,70 @@
       state.title = root.getAttribute("title") || state.title;
       state.width = clampNumber(root.getAttribute("width"), 720, 400, 900);
       state.height = clampNumber(root.getAttribute("height"), 420, 240, 900);
-      const saved = new Map([...root.querySelectorAll("nodes > node")].map(node => [
-        node.getAttribute("id"),
-        {
-          id: node.getAttribute("id"),
-          name: node.getAttribute("id"),
+      const saved = new Map();
+      state.treeNames = {};
+      state.treeIcons = {};
+      state.treeOrder = [];
+      const addSavedNode = (node, treeId, fallbackLayer) => {
+        const id = node.getAttribute("id");
+        if (!id || saved.has(id)) return;
+        saved.set(id, {
+          id,
+          name: id,
+          treeId,
           icon: node.getAttribute("icon") || "ENCHANTED_BOOK",
           x: clampNumber(node.getAttribute("x"), state.width / 2, 0, state.width),
           y: clampNumber(node.getAttribute("y"), 100, 0, state.height),
-          layer: clampNumber(node.getAttribute("layer"), 1, 1, 16)
+          layer: clampNumber(node.getAttribute("layer"), fallbackLayer, 1, 16)
+        });
+      };
+      const groups = [...root.querySelectorAll("nodes > tree")];
+      if (groups.length) {
+        for (const tree of groups) {
+          const treeId = tree.getAttribute("id") || "main";
+          if (!state.treeOrder.includes(treeId)) state.treeOrder.push(treeId);
+          state.treeNames[treeId] = tree.getAttribute("name") || treeId;
+          state.treeIcons[treeId] = tree.getAttribute("icon") || "ENCHANTED_BOOK";
+          [...tree.querySelectorAll(":scope > node")].forEach((node, index) =>
+            addSavedNode(node, treeId, index + 1));
         }
-      ]));
+      } else {
+        state.treeOrder = ["main"];
+        state.treeNames.main = "main";
+        state.treeIcons.main = "ENCHANTED_BOOK";
+        [...root.querySelectorAll("nodes > node")].forEach((node, index) =>
+          addSavedNode(node, "main", index + 1));
+      }
       if (state.loadedYaml && state.nodes.length) {
         state.nodes = state.nodes.map(node => {
           const layout = saved.get(node.id);
-          return layout ? { ...node, icon: layout.icon, x: layout.x, y: layout.y, layer: layout.layer } : node;
+          return layout ? { ...node, ...layout, name: node.name, requires: node.requires } : node;
         });
       } else {
         state.nodes = [...saved.values()];
       }
+      for (const node of state.nodes) {
+        if (!node.treeId) node.treeId = state.treeOrder[0] || "main";
+        if (!state.treeOrder.includes(node.treeId)) state.treeOrder.push(node.treeId);
+      }
+      if (!state.treeOrder.length && state.nodes.length) state.treeOrder = ["main"];
       state.selectedId = state.nodes[0]?.id ?? null;
       state.branchId = null;
       state.page = 0;
     }
 
     function exportXml() {
-      const nodes = orderedNodes();
       const lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         `<guild-skill-tree type="${escapeXml(state.type)}" title="${escapeXml(state.title)}" width="${state.width}" height="${state.height}">`,
         "  <nodes>"
       ];
-      for (const node of nodes) {
-        lines.push(`    <node id="${escapeXml(node.id)}" x="${Math.round(node.x)}" y="${Math.round(node.y)}" layer="${node.layer ?? 1}" icon="${escapeXml(node.icon || "ENCHANTED_BOOK")}"/>`);
+      for (const tree of treeGroups()) {
+        lines.push(`    <tree id="${escapeXml(tree.id)}" name="${escapeXml(tree.name)}" icon="${escapeXml(tree.icon)}">`);
+        for (const node of tree.nodes) {
+          lines.push(`      <node id="${escapeXml(node.id)}" x="${Math.round(node.x)}" y="${Math.round(node.y)}" layer="${node.layer ?? 1}" icon="${escapeXml(node.icon || "ENCHANTED_BOOK")}"/>`);
+        }
+        lines.push("    </tree>");
       }
       lines.push("  </nodes>", "</guild-skill-tree>", "");
       const blob = new Blob([lines.join("\n")], { type: "application/xml;charset=utf-8" });
@@ -358,7 +415,8 @@
 
     function saveDraft() {
       localStorage.setItem(currentStorageKey(), JSON.stringify({
-        title: state.title, width: state.width, height: state.height, nodes: state.nodes
+        title: state.title, width: state.width, height: state.height, nodes: state.nodes,
+        treeOrder: state.treeOrder, treeNames: state.treeNames, treeIcons: state.treeIcons
       }));
       $("saveButton").classList.add("saved");
       setStatus("草稿已保存在当前浏览器。");
@@ -373,6 +431,12 @@
         state.width = clampNumber(draft.width, 720, 400, 900);
         state.height = clampNumber(draft.height, 420, 240, 900);
         state.nodes = Array.isArray(draft.nodes) ? draft.nodes : [];
+        state.treeOrder = Array.isArray(draft.treeOrder) ? draft.treeOrder : [];
+        state.treeNames = draft.treeNames || {};
+        state.treeIcons = draft.treeIcons || {};
+        for (const node of state.nodes) node.treeId ||= state.treeOrder[0] || "main";
+        if (!state.treeOrder.length) state.treeOrder = [...new Set(state.nodes.map(node => node.treeId))];
+        for (const treeId of state.treeOrder) state.treeIcons[treeId] ||= "ENCHANTED_BOOK";
         state.selectedId = state.nodes[0]?.id ?? null;
         render();
         setStatus("已恢复本机草稿；导出 XML 后才会更新服务器界面布局。");
@@ -384,12 +448,25 @@
     }
 
     function autoLayout() {
-      const rows = [...state.nodes].sort((a, b) => dependencyDepth(a) - dependencyDepth(b) || a.id.localeCompare(b.id));
-      rows.forEach((node, index) => {
-        node.y = Math.round(state.height * index / Math.max(1, rows.length - 1));
-      });
+      for (const tree of treeGroups()) {
+        const rows = [...tree.nodes].sort((a, b) => dependencyDepth(a) - dependencyDepth(b) || a.id.localeCompare(b.id));
+        const layers = new Map();
+        for (const node of rows) {
+          const layer = Math.max(1, dependencyDepth(node) + 1);
+          if (!layers.has(layer)) layers.set(layer, []);
+          layers.get(layer).push(node);
+        }
+        for (const [layer, nodes] of layers) {
+          const gap = Math.min(190, (state.width - 180) / Math.max(nodes.length - 1, 1));
+          nodes.forEach((node, index) => {
+            node.layer = Math.min(16, layer);
+            node.x = Math.round(state.width / 2 + (index - (nodes.length - 1) / 2) * gap);
+            node.y = Math.round((layer - 1) * 110 + 70);
+          });
+        }
+      }
       render();
-      setStatus("已按前置关系排列总览分支，未更改分支内的节点位置。");
+      setStatus("已在各树内按技能前置关系排列节点。");
     }
 
     function dependencyDepth(node, seen = new Set()) {
@@ -405,11 +482,13 @@
       let id = `new_skill_${index}`;
       while (state.nodes.some(node => node.id === id)) id = `new_skill_${++index}`;
       const node = {
-        id, name: id, requires: "", icon: "ENCHANTED_BOOK", layer: 1,
+        id, name: id, requires: "", treeId: currentTree()?.id || state.treeOrder[0] || "main",
+        icon: "ENCHANTED_BOOK", layer: 1,
         x: Math.round(state.width / 2), y: Math.min(state.height - 55, 90 + state.nodes.length * 70)
       };
+      if (!state.treeOrder.includes(node.treeId)) state.treeOrder.push(node.treeId);
       state.nodes.push(node);
-      openBranch(node);
+      openTree(node.treeId, id);
       setStatus("已添加界面节点。需要在对应 guilds/<type>.yml 中定义技能后，游戏才会显示其逻辑状态。");
     }
 
@@ -441,8 +520,8 @@
         const button = document.createElement("button");
         button.type = "button";
         button.className = `skill-item${node.id === state.selectedId ? " active" : ""}`;
-        button.innerHTML = `<span>${escapeHtml(node.name || node.id)}</span><small>${escapeHtml(node.id)}</small>`;
-        button.addEventListener("click", () => openBranch(node));
+        button.innerHTML = `<span>${escapeHtml(node.name || node.id)}</span><small>${escapeHtml(node.treeId || "main")} · ${escapeHtml(node.id)}</small>`;
+        button.addEventListener("click", () => openTree(node.treeId || "main", node.id));
         list.append(button);
       }
     }
@@ -450,15 +529,18 @@
     function renderInspector() {
       const node = state.nodes.find(candidate => candidate.id === state.selectedId);
       $("inspectorSubtitle").textContent = node
-        ? "X 和层数控制分支内位置；总览按 Y、X 与技能 ID 排序。"
+        ? "所属树 ID 决定该技能进入哪棵竖树；X 和层数控制树内节点位置。"
         : "选择节点后可调整显示位置和物品图标。";
+      $("treeIdInput").value = node?.treeId ?? "";
+      $("treeNameInput").value = node ? state.treeNames[node.treeId] || node.treeId : "";
+      $("treeIconInput").value = node ? state.treeIcons[node.treeId] || "ENCHANTED_BOOK" : "";
       $("nodeIdInput").value = node?.id ?? "";
       $("nodeNameInput").value = node?.name ?? "";
       $("iconInput").value = node?.icon ?? "";
       $("xInput").value = node?.x ?? "";
       $("yInput").value = node?.y ?? "";
       $("layerInput").value = node ? node.layer ?? 1 : "";
-      ["nodeIdInput", "nodeNameInput", "iconInput", "xInput", "yInput", "layerInput"].forEach(id => {
+      ["treeIdInput", "treeNameInput", "treeIconInput", "nodeIdInput", "nodeNameInput", "iconInput", "xInput", "yInput", "layerInput"].forEach(id => {
         $(id).disabled = !node;
       });
     }
@@ -467,6 +549,7 @@
       if (!state.nodes.length) return;
       const svg = $("treeCanvas");
       const width = Math.min(440, Math.floor(state.width / 2));
+      const tree = currentTree();
       svg.setAttribute("viewBox", `0 0 ${width} ${VIEW_HEIGHT}`);
       svg.setAttribute("width", width * 2);
       svg.setAttribute("height", VIEW_HEIGHT * 2);
@@ -485,54 +568,72 @@
       };
       const spot = (x, y, node, head, onClick, draggable = false) => {
         if (y - NODE / 2 < 0 || y + NODE / 2 > VIEW_HEIGHT) return;
+        const icon = iconMark(node?.icon);
         const group = addSvg("g", {
-          class: `node${draggable ? " draggable selected" : ""}`, "data-id": node?.id ?? "",
+          class: `node${draggable ? " draggable" : ""}${node?.id === state.selectedId ? " selected" : ""}`,
+          "data-id": node?.id ?? "",
           transform: `translate(${x},${y})`
         }, svg);
         addSvg("title", {}, group).textContent = node
-          ? `${node.name}${node.requires ? ` · 前置：${node.requires}` : ""}` : state.title;
+          ? node.nodes
+            ? `${node.name} · ${node.nodes.map(skill => skill.name).join("、")}`
+            : `${node.name}${node.requires ? ` · 前置：${node.requires}` : ""}`
+          : state.title;
         addSvg("circle", { r: 11, class: head ? "root-ring" : "node-ring" }, group);
         if (head) addSvg("circle", { r: 8.5, fill: "none", stroke: "#856a3e" }, group);
-        addSvg("text", { y: 3, class: "node-icon" }, group).textContent = node ? iconMark(node.icon) : "行";
+        addSvg("text", { y: 3, class: "node-icon" }, group).textContent = node ? icon : "行";
         if (onClick) group.addEventListener("click", onClick);
         if (draggable) group.addEventListener("pointerdown", startDrag);
       };
       const cx = Math.floor(width / 2);
-      const branch = state.nodes.find(node => node.id === state.branchId);
-      if (branch) {
-        const height = branchHeight(branch);
+      if (tree) {
+        const height = branchHeight(tree);
         const max = height - VIEW_HEIGHT;
         state.offset = Math.max(0, Math.min(state.offset, max));
         const headY = height - 33 - state.offset;
-        const skillY = headY - LAYER * (branch.layer ?? 1);
-        const x = clampNumber(branch.x * width / state.width, cx, NODE / 2, width - NODE / 2 - 1);
-        const mid = skillY + NODE / 2 + Math.floor((LAYER - NODE) / 2);
-        edge(`${cx},${headY - NODE / 2} ${cx},${mid} ${x},${mid} ${x},${skillY + NODE / 2}`);
-        spot(cx, headY, branch, true, showOverview);
-        spot(x, skillY, branch, false, null, true);
+        const root = tree;
+        const positions = new Map(tree.nodes.map(node => [node.id, {
+          x: clampNumber(node.x * width / state.width, cx, NODE / 2, width - NODE / 2 - 1),
+          y: headY - LAYER * (node.layer ?? 1)
+        }]));
+        for (const node of tree.nodes) {
+          const position = positions.get(node.id);
+          const parentId = node.requires;
+          const parent = positions.get(parentId) || { x: cx, y: headY };
+          const mid = Math.floor((parent.y + position.y) / 2);
+          edge(`${parent.x},${parent.y - NODE / 2} ${parent.x},${mid} ${position.x},${mid} ${position.x},${position.y + NODE / 2}`);
+        }
+        spot(cx, headY, root, true, showOverview);
+        for (const node of tree.nodes) {
+          const position = positions.get(node.id);
+          spot(position.x, position.y, node, false, () => {
+            state.selectedId = node.id;
+            render();
+          }, true);
+        }
         if (state.offset > 0) previewButton("▲", () => { state.offset -= LAYER; renderCanvas(); });
         if (state.offset < max) previewButton("▼", () => { state.offset += LAYER; renderCanvas(); });
         previewButton("返回总览", showOverview);
       } else {
         const cy = 93;
-        const nodes = orderedNodes();
-        const lastPage = Math.max(0, Math.ceil(nodes.length / PER_PAGE) - 1);
+        const trees = treeGroups();
+        const lastPage = Math.max(0, Math.ceil(trees.length / PER_PAGE) - 1);
         state.page = Math.min(state.page, lastPage);
-        const page = nodes.slice(state.page * PER_PAGE, (state.page + 1) * PER_PAGE);
+        const page = trees.slice(state.page * PER_PAGE, (state.page + 1) * PER_PAGE);
         const stretch = Math.min(1.55, (width / 2 - NODE / 2 - 1) / 84);
-        const radial = page.map((node, i) => {
+        const radial = page.map((group, i) => {
           const angle = (90 + 360 * (i + 0.5) / page.length) * Math.PI / 180;
           const at = (r) => [
             cx + Math.round(stretch * r * Math.cos(angle)),
             Math.max(0, Math.round((cy - Math.round(r * (VIEW_HEIGHT - NODE - 4) / 168 * Math.sin(angle)) - 12) / 9) * 9) + 12
           ];
-          return { node, head: at(46), preview: at(84) };
+          return { group, head: at(46), preview: at(84) };
         });
         radial.forEach(({ head, preview }) => edge(`${cx},${cy} ${head.join(",")} ${preview.join(",")}`));
         spot(cx, cy, null, true);
-        radial.forEach(({ node, head, preview }) => {
-          spot(...head, node, true, () => openBranch(node));
-          spot(...preview, node, false, () => openBranch(node));
+        radial.forEach(({ group, head, preview }) => {
+          spot(...head, group, true, () => openTree(group.id));
+          spot(...preview, group, false, () => openTree(group.id));
         });
         if (state.page > 0) previewButton("◀", () => { state.page--; renderCanvas(); });
         if (state.page < lastPage) previewButton("▶", () => { state.page++; renderCanvas(); });
@@ -548,10 +649,13 @@
       $("previewControls").append(button);
     }
 
-    function openBranch(node) {
-      state.selectedId = state.branchId = node.id;
-      state.page = Math.floor(orderedNodes().findIndex(item => item.id === node.id) / PER_PAGE);
-      state.offset = branchHeight(node) - VIEW_HEIGHT;
+    function openTree(treeId, selectedId) {
+      const tree = treeGroups().find(group => group.id === treeId);
+      if (!tree) return;
+      state.selectedId = selectedId || tree.nodes[0]?.id || null;
+      state.branchId = tree.id;
+      state.page = Math.floor(treeGroups().findIndex(group => group.id === tree.id) / PER_PAGE);
+      state.offset = branchHeight(tree) - VIEW_HEIGHT;
       render();
     }
 
@@ -655,21 +759,57 @@
     $("iconInput").addEventListener("input", event => {
       const node = state.nodes.find(item => item.id === state.selectedId);
       if (!node) return;
-      const value = event.target.value.trim();
-      node.icon = /^ce:/i.test(value)
-        ? `ce:${value.slice(value.indexOf(":") + 1).toLowerCase().replace(/[^a-z0-9_.:/-]/g, "")}`
-        : value.toUpperCase().replace(/[^A-Z0-9_]/g, "");
+      node.icon = normalizeIcon(event.target.value);
       renderCanvas();
       renderList();
     });
+    function normalizeIcon(value) {
+      value = String(value ?? "").trim();
+      return /^ce:/i.test(value)
+        ? `ce:${value.slice(value.indexOf(":") + 1).toLowerCase().replace(/[^a-z0-9_.:/-]/g, "")}`
+        : value.toUpperCase().replace(/[^A-Z0-9_]/g, "");
+    }
     $("xInput").addEventListener("change", event => updateNodeCoordinate("x", event.target.value));
     $("yInput").addEventListener("change", event => updateNodeCoordinate("y", event.target.value));
     $("layerInput").addEventListener("change", event => {
       const node = state.nodes.find(item => item.id === state.selectedId);
       if (!node) return;
       node.layer = clampNumber(event.target.value, node.layer ?? 1, 1, 16);
-      openBranch(node);
-      state.offset = 0;
+      openTree(node.treeId, node.id);
+    });
+    $("treeIdInput").addEventListener("change", event => {
+      const node = state.nodes.find(item => item.id === state.selectedId);
+      if (!node) return;
+      const oldId = node.treeId || "main";
+      const nextId = String(event.target.value || "main").trim().replace(/[^a-zA-Z0-9_-]/g, "_");
+      node.treeId = nextId || "main";
+      if (!state.treeOrder.includes(node.treeId)) state.treeOrder.push(node.treeId);
+      if (!state.nodes.some(item => item !== node && item.treeId === oldId)) {
+        state.treeOrder = state.treeOrder.filter(id => id !== oldId);
+        if (state.treeNames[oldId] && !state.treeNames[node.treeId]) {
+          state.treeNames[node.treeId] = state.treeNames[oldId];
+        }
+        if (state.treeIcons[oldId] && !state.treeIcons[node.treeId]) {
+          state.treeIcons[node.treeId] = state.treeIcons[oldId];
+        }
+      }
+      state.treeNames[node.treeId] ||= node.treeId;
+      state.treeIcons[node.treeId] ||= "ENCHANTED_BOOK";
+      state.branchId = node.treeId;
+      render();
+    });
+    $("treeNameInput").addEventListener("input", event => {
+      const node = state.nodes.find(item => item.id === state.selectedId);
+      if (!node) return;
+      state.treeNames[node.treeId] = event.target.value.trim() || node.treeId;
+      renderCanvasTitle();
+      renderCanvas();
+      renderList();
+    });
+    $("treeIconInput").addEventListener("input", event => {
+      const node = state.nodes.find(item => item.id === state.selectedId);
+      if (!node) return;
+      state.treeIcons[node.treeId] = normalizeIcon(event.target.value) || "ENCHANTED_BOOK";
       renderCanvas();
     });
 
@@ -681,10 +821,10 @@
     }
 
     function renderCanvasTitle() {
-      const branch = state.nodes.find(node => node.id === state.branchId);
-      $("dialogTitle").textContent = branch?.name || state.title || `${TYPE_NAMES[state.type]}科技树`;
+      const tree = currentTree();
+      $("dialogTitle").textContent = tree?.name || state.title || `${TYPE_NAMES[state.type]}科技树`;
       $("canvasTitle").textContent = state.nodes.length
-        ? `${TYPE_NAMES[state.type]} · ${branch ? "技能分支" : `${state.nodes.length} 个分支`}`
+        ? `${TYPE_NAMES[state.type]} · ${tree ? `${tree.nodes.length} 个技能节点` : `${treeGroups().length} 棵树`}`
         : "先导入行会 YAML 与布局 XML";
     }
 

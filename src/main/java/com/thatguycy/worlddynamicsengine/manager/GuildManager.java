@@ -728,6 +728,24 @@ public final class GuildManager {
                 + skillId + ".requires", "");
     }
 
+    public synchronized double fertilizerChance(WDEGuild guild, String chancePath) {
+        return fertilizerChance(guild, chancePath, config);
+    }
+
+    static double fertilizerChance(WDEGuild guild, String chancePath, FileConfiguration config) {
+        if (guild == null || !"farmers".equals(guild.getTypeId())
+                || chancePath == null || !chancePath.matches("[A-Za-z0-9_:/.-]+") || config == null) {
+            return 0D;
+        }
+        double chance = 0D;
+        String skillsPath = "types.farmers.skill-tree.nodes.";
+        for (String skill : guild.getUnlockedSkills()) {
+            chance += Math.max(0D, config.getDouble(skillsPath + skill
+                    + ".fertilizer-bonus." + chancePath, 0D));
+        }
+        return Math.min(1D, chance);
+    }
+
     private synchronized void rollAiOrders() {
         if (!config.getBoolean("ai-orders.enabled", true)) return;
         for (WDEGuild guild : guilds.values()) {

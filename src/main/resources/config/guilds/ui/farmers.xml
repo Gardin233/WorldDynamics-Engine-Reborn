@@ -1,8 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<guild-skill-tree type="farmers" title="农民行会科技树" width="720" height="420">
+<guild-skill-tree type="farmers" title="农民行会科技树" width="720" height="560">
   <nodes>
-    <node id="crop_rotation" x="360" y="80" icon="WHEAT"/>
-    <node id="improved_tools" x="360" y="190" icon="IRON_HOE"/>
-    <node id="seed_selection" x="360" y="300" icon="WHEAT_SEEDS"/>
+    <tree id="cultivation" name="耕作技艺" icon="WHEAT">
+      <node id="crop_rotation" x="360" y="80" layer="1" icon="WHEAT"/>
+      <node id="improved_tools" x="360" y="190" layer="2" icon="IRON_HOE"/>
+      <node id="seed_selection" x="360" y="300" layer="3" icon="WHEAT_SEEDS"/>
+    </tree>
+    <tree id="fertilizer" name="施肥技艺" icon="BONE_MEAL">
+      <node id="fertilizer_studies" x="360" y="400" layer="1" icon="BONE_MEAL"/>
+      <node id="fertilizer_crops" x="180" y="480" layer="2" icon="WHEAT"/>
+      <node id="fertilizer_saplings" x="360" y="480" layer="2" icon="OAK_SAPLING"/>
+      <node id="fertilizer_bamboo" x="540" y="480" layer="2" icon="BAMBOO"/>
+    </tree>
   </nodes>
 </guild-skill-tree>

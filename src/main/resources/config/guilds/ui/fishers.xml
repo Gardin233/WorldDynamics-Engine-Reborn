@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <guild-skill-tree type="fishers" title="渔业行会科技树" width="720" height="420">
   <nodes>
-    <node id="net_mending" x="360" y="80" icon="FISHING_ROD"/>
-    <node id="deep_water_fishing" x="360" y="190" icon="STRING"/>
-    <node id="fish_preservation" x="360" y="300" icon="BARREL"/>
+    <tree id="fishing" name="渔业技艺" icon="FISHING_ROD">
+      <node id="net_mending" x="360" y="80" layer="1" icon="FISHING_ROD"/>
+      <node id="deep_water_fishing" x="360" y="190" layer="2" icon="STRING"/>
+      <node id="fish_preservation" x="360" y="300" layer="3" icon="BARREL"/>
+    </tree>
   </nodes>
 </guild-skill-tree>
